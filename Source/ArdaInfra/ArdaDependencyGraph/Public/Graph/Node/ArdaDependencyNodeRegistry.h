@@ -14,7 +14,6 @@
 namespace arda
 {
 	class FArdaDependencyExecutionContext;
-	class FArdaCudaSequence;
 	class FArdaGraphEdit;
 	class FArdaSubgraphContext;
 	class FArdaGraphArchiveWriter;
@@ -67,9 +66,6 @@ namespace arda
 		eastl::function<FArdaDependencyNodeRequirements(const void*)> mGetRequirements;
 		/** Intrinsic execution-domain/stage requirements, separate from device-independent author requirements. */
 		eastl::function<void(FArdaDependencyNodeRequirements&)> mAddIntrinsicRequirements;
-		/** Optional immutable compute lowering of a CUDA definition. Selected before any preparation. */
-		eastl::shared_ptr<const FArdaDependencyNodeExecutable> mComputeAlternative;
-		eastl::function<bool(const IArdaRHIDevice*)> mSelectComputeAlternative;
 		/** Resolves node-owned outputs before canonical identity and preparation. */
 		eastl::function<TArdaRHIResult<eastl::shared_ptr<const void>>(FArdaDependencyResourceContext&,
 		    eastl::shared_ptr<const void>)>
@@ -99,7 +95,6 @@ namespace arda
 		eastl::function<TArdaRHIResult<eastl::shared_ptr<const void>>(const void*)> mCloneGraphicsParameters;
 		/** Optional explicit materialization adapter. Value contains frozen public parameters, not execution state. */
 		eastl::function<FArdaGraphBuffer(FArdaGraphEdit&, const void*, const FArdaStageBufferRequest&)> mFetchBuffer;
-		eastl::function<FArdaRHIStatus(FArdaDependencyExecutionContext&, const void*, FArdaCudaSequence&)> mPrepareCuda;
 	};
 
 	template <class T>

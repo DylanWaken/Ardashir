@@ -13,7 +13,6 @@ namespace arda
 	enum class EArdaNodeType : uint8_t
 	{
 		Compute,
-		Cuda,
 		Copy,
 		Synchronization,
 		Graphics,
@@ -51,7 +50,6 @@ namespace arda
 		using FArdaBase = node_detail::TArdaExecutionNode<Node, Parameters, EArdaDependencyNodeKind::Domain>;          \
 	}
 	ARDA_NODE_DEFINITION_DOMAIN(Compute, Compute);
-	ARDA_NODE_DEFINITION_DOMAIN(Cuda, Cuda);
 	ARDA_NODE_DEFINITION_DOMAIN(Copy, Copy);
 	ARDA_NODE_DEFINITION_DOMAIN(Synchronization, Synchronization);
 	ARDA_NODE_DEFINITION_DOMAIN(Graphics, Graphics);
@@ -96,8 +94,7 @@ namespace arda
 
 	/** Uniform CRTP authoring entry. All specializations share registration, parameter snapshots,
 	 * structured/positional invocation and ARDA_DECLARE_GRAPH_NODE/ARDA_DEFINE_GRAPH_NODE globals.
-	 * Compute/native operations implement Record; CUDA implements PrepareCuda and may supply
-	 * RecordComputeAlternative for devices without CUDA. All nodes inherit CheckRequiredFeatures.
+	 * Compute/native operations implement Record or PrepareNative. All nodes inherit CheckRequiredFeatures.
 	 * Graphics stages implement
 	 * ConfigureGraphics and return typed state. Ray providers return typed shader references, and a
 	 * ray-generation terminal implements Record to dispatch its assembled pipeline and shader table.

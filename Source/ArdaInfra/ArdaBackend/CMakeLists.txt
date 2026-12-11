@@ -88,13 +88,7 @@ if(ARDASHIR_BUILD_TESTS)
         ARDA_ENABLE_CHECKS
         ARDA_BACKEND_TEST_SHADER_DIR="${CMAKE_CURRENT_BINARY_DIR}/TestShaderCache"
         ARDA_BACKEND_TEST_SHADER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Tests")
-    if(ARDASHIR_BACKEND_VULKAN)
-        target_compile_definitions(ArdaBackendTests PRIVATE
-            ARDA_TEST_NATIVE_VULKAN)
-    endif()
     if(WIN32 AND ARDASHIR_BACKEND_D3D12)
-        target_compile_definitions(ArdaBackendTests PRIVATE
-            ARDA_TEST_NATIVE_D3D12)
         target_include_directories(ArdaBackendTests PRIVATE
             "${ARDASHIR_D3D12_AGILITY_INCLUDE_DIR}")
     endif()
@@ -106,16 +100,6 @@ if(ARDASHIR_BUILD_TESTS)
     endif()
     set_target_properties(ArdaBackendTests PROPERTIES FOLDER "Ardashir/Tests")
     gtest_discover_tests(ArdaBackendTests NO_PRETTY_VALUES)
-
-    if(ARDASHIR_BUILD_CUDA_KERNELS)
-        list(GET ARDASHIR_CUDA_ARCHITECTURES -1 ARDA_TEST_TUNED_ARCHITECTURE)
-        ardashir_add_cuda_kernels(ArdaTestCudaPortable PROFILE portable SOURCES Tests/ArdaCudaOperand.cu
-            DEPENDS Tests/ArdaCudaOperand.cuh Tests/ArdaTestComputeOperand.h)
-        ardashir_add_cuda_kernels(ArdaTestCudaTuned PROFILE tuned SOURCES Tests/ArdaCudaOperand.cu
-            DEPENDS Tests/ArdaCudaOperand.cuh Tests/ArdaTestComputeOperand.h ARCHITECTURES ${ARDA_TEST_TUNED_ARCHITECTURE} FAST_MATH)
-        target_link_libraries(ArdaBackendTests PRIVATE ArdaTestCudaPortable ArdaTestCudaTuned)
-        target_compile_definitions(ArdaBackendTests PRIVATE ARDA_TEST_PRECOMPILED_CUDA)
-    endif()
 
     add_executable(ArdaRHITests Tests/ArdaRHITests.cpp)
     ardashir_test_validation(ArdaRHITests)

@@ -1,28 +1,269 @@
 #include "Inductor/Compiler/ArdaInductorPch.h"
 #include "Graph/Node/ArdaDependencyGraphImpl.h"
 #include "Inductor/Runtime/ArdaDependencyExecutionContext.h"
-#include "Inductor/Compiler/ArdaInductorCommandProgramInternal.h"
-#include "Inductor/Runtime/ArdaInductorRuntimeStatus.h"
-#include "Inductor/Runtime/ArdaInductorInstancing.h"
+#include "Inductor/Compiler/ArdaInductorCommandProgram.h"
 #include "Inductor/Rules/ArdaInductorResourceStates.h"
 
 #include <EASTL/algorithm.h>
 #include <EASTL/sort.h>
-
 #include <EASTL/unordered_set.h>
 #include <cstring>
 
 namespace arda
 {
+	namespace
+	{
+		bool SameAttachment(const FArdaRHIFramebufferTarget& A, const FArdaRHIFramebufferTarget& B)
+		{
+			return A.mTexture == B.mTexture && A.mAttachment.mSubresources == B.mAttachment.mSubresources &&
+			    A.mAttachment.mFormat == B.mAttachment.mFormat && A.mAttachment.mbReadOnly == B.mAttachment.mbReadOnly;
+		}
+
+		bool SameFramebuffer(const FArdaRHIFramebufferRef& A, const FArdaRHIFramebufferRef& B)
+		{
+			if (A == B)
+			{
+				return true;
+			}
+			if (!A || !B)
+			{
+				return false;
+			}
+			const auto& Left = A->GetDesc();
+			const auto& Right = B->GetDesc();
+			if (Left.mColorAttachments.size() != Right.mColorAttachments.size() ||
+			    !SameAttachment(Left.mDepthAttachment, Right.mDepthAttachment))
+			{
+				return false;
+			}
+			for (size_t Index = 0; Index < Left.mColorAttachments.size(); ++Index)
+			{
+				if (!SameAttachment(Left.mColorAttachments[Index], Right.mColorAttachments[Index]))
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		bool SameBindingSet(const FArdaRHIBindingSetRef& A, const FArdaRHIBindingSetRef& B)
+		{
+			if (A == B)
+			{
+				return true;
+			}
+			if (!A || !B)
+			{
+				return false;
+			}
+			const auto& Left = A->GetDesc();
+			const auto& Right = B->GetDesc();
+			if (Left.mVariableDescriptorCount != Right.mVariableDescriptorCount ||
+			    Left.mItems.size() != Right.mItems.size() ||
+			    (Left.mLayout != Right.mLayout &&
+			        (!Left.mLayout || !Right.mLayout || !(Left.mLayout->GetDesc() == Right.mLayout->GetDesc()))))
+			{
+				return false;
+			}
+			for (size_t Index = 0; Index < Left.mItems.size(); ++Index)
+			{
+				const auto& L = Left.mItems[Index];
+				const auto& R = Right.mItems[Index];
+				if (L.mSlot != R.mSlot || L.mArrayElement != R.mArrayElement || L.mType != R.mType ||
+				    L.mResource != R.mResource || !(L.mView == R.mView))
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		bool SameState(const FArdaRHIGraphicsState& A, const FArdaRHIGraphicsState& B)
+		{
+			if ((A.mPipeline != B.mPipeline &&
+			        (!A.mPipeline || !B.mPipeline || !(A.mPipeline->GetDesc() == B.mPipeline->GetDesc()))) ||
+			    !SameFramebuffer(A.mFramebuffer, B.mFramebuffer) || A.mBindings.size() != B.mBindings.size() ||
+			    A.mIndexBuffer != B.mIndexBuffer || A.mIndexFormat != B.mIndexFormat ||
+			    A.mIndexOffset != B.mIndexOffset || A.mVertexBuffers.size() != B.mVertexBuffers.size() ||
+			    A.mViewports.size() != B.mViewports.size() || A.mScissors.size() != B.mScissors.size())
+			{
+				return false;
+			}
+			for (size_t Index = 0; Index < A.mBindings.size(); ++Index)
+			{
+				if (!SameBindingSet(A.mBindings[Index], B.mBindings[Index]))
+				{
+					return false;
+				}
+			}
+			for (size_t Index = 0; Index < A.mVertexBuffers.size(); ++Index)
+			{
+				const auto& Left = A.mVertexBuffers[Index];
+				const auto& Right = B.mVertexBuffers[Index];
+				if (Left.mBuffer != Right.mBuffer || Left.mSlot != Right.mSlot || Left.mOffset != Right.mOffset)
+				{
+					return false;
+				}
+			}
+			for (size_t Index = 0; Index < A.mViewports.size(); ++Index)
+			{
+				const auto& Left = A.mViewports[Index];
+				const auto& Right = B.mViewports[Index];
+				if (Left.mMinX != Right.mMinX || Left.mMaxX != Right.mMaxX || Left.mMinY != Right.mMinY ||
+				    Left.mMaxY != Right.mMaxY || Left.mMinZ != Right.mMinZ || Left.mMaxZ != Right.mMaxZ)
+				{
+					return false;
+				}
+			}
+			for (size_t Index = 0; Index < A.mScissors.size(); ++Index)
+			{
+				const auto& Left = A.mScissors[Index];
+				const auto& Right = B.mScissors[Index];
+				if (Left.mMinX != Right.mMinX || Left.mMaxX != Right.mMaxX || Left.mMinY != Right.mMinY ||
+				    Left.mMaxY != Right.mMaxY)
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		template <class Record, class Handle, class Access>
+		auto ResolveResourceForPass(FArdaInductorCommandProgram::FArdaImpl& Graph,
+		    FArdaInductorCommandHandle Pass,
+		    Record* Resource,
+		    const TArdaInductorRecordStore<Record, Handle>& Records,
+		    eastl::vector<Access> FArdaInductorCommandState::* Accesses,
+		    Handle Access::* ResourceHandle)
+		{
+			std::lock_guard<std::mutex> Lock(Graph.mPassAccessMutex);
+			const auto* Command = Graph.mPasses.TryGet(Pass);
+			if (!Resource || !Command || !Graph.mActivePassAccess.count(Pass.GetIndex()) ||
+			    Records.TryGet(Resource->GetHandle()) != Resource || !Resource->GetResource())
+			{
+				ARDA_CHECK_MSG("A pass requested an unavailable Inductor resource.");
+			}
+			const auto& Declared = Command->GetState().*Accesses;
+			if (eastl::none_of(Declared.begin(),
+			        Declared.end(),
+			        [&](const auto& State)
+			        {
+				        return State.*ResourceHandle == Resource->GetHandle();
+			        }))
+			{
+				ARDA_CHECK_MSG("A pass requested a resource absent from its declared accesses.");
+			}
+			return Resource->GetResource().Get();
+		}
+	}
+
+	bool TryMergeArdaGraphicsInstances(FArdaGraphicsWork& Accumulated, const FArdaGraphicsWork& Next) noexcept
+	{
+		const auto& Left = Accumulated.mDraw;
+		const auto& Right = Next.mDraw;
+		const uint64_t LeftEnd = uint64_t(Left.mStartInstance) + Left.mInstanceCount;
+		const uint64_t RightEnd = uint64_t(Right.mStartInstance) + Right.mInstanceCount;
+		const uint64_t CombinedCount = uint64_t(Left.mInstanceCount) + Right.mInstanceCount;
+		if (Accumulated.mbIndexed != Next.mbIndexed || Left.mVertexCount == 0 ||
+		    Left.mVertexCount != Right.mVertexCount || Left.mStartIndex != Right.mStartIndex ||
+		    Left.mStartVertex != Right.mStartVertex || Left.mInstanceCount == 0 || Right.mInstanceCount == 0 ||
+		    LeftEnd != Right.mStartInstance || RightEnd > uint64_t(UINT32_MAX) + 1 || CombinedCount > UINT32_MAX ||
+		    !SameState(Accumulated.mState, Next.mState))
+		{
+			return false;
+		}
+		Accumulated.mDraw.mInstanceCount = static_cast<uint32_t>(CombinedCount);
+		return true;
+	}
+
+	void FArdaInductorCommandProgram::BeginPassAccess(FArdaInductorCommandHandle Pass)
+	{
+		std::lock_guard<std::mutex> Lock(mImpl->mPassAccessMutex);
+		const FArdaInductorCommand* PassRecord = mImpl->mPasses.TryGet(Pass);
+		if (!mImpl->mbExecutionStarted || mImpl->mbExecuted || mImpl->mbFailed || PassRecord == nullptr ||
+		    PassRecord->GetState().mbSentinel || !mImpl->mActivePassAccess.insert(Pass.GetIndex()).second)
+		{
+			ARDA_CHECK_MSG("A Inductor command physical-access gate cannot be opened.");
+		}
+	}
+
+	void FArdaInductorCommandProgram::EndPassAccess(FArdaInductorCommandHandle Pass) noexcept
+	{
+		std::lock_guard<std::mutex> Lock(mImpl->mPassAccessMutex);
+		mImpl->mActivePassAccess.erase(Pass.GetIndex());
+	}
+
+	IArdaRHITexture* FArdaInductorCommandProgram::ResolveTextureForPass(FArdaInductorCommandHandle Pass,
+	    FArdaInductorTexture* Texture) const
+	{
+		return ResolveResourceForPass(*mImpl,
+		    Pass,
+		    Texture,
+		    mImpl->mTextures,
+		    &FArdaInductorCommandState::mTextureStates,
+		    &FArdaInductorTextureAccess::mTexture);
+	}
+
+	IArdaRHIBuffer* FArdaInductorCommandProgram::ResolveBufferForPass(FArdaInductorCommandHandle Pass,
+	    FArdaInductorBuffer* Buffer) const
+	{
+		return ResolveResourceForPass(*mImpl,
+		    Pass,
+		    Buffer,
+		    mImpl->mBuffers,
+		    &FArdaInductorCommandState::mBufferStates,
+		    &FArdaInductorBufferAccess::mBuffer);
+	}
+
+	IArdaRHIAccelStruct* FArdaInductorCommandProgram::ResolveAccelStructForPass(FArdaInductorCommandHandle Pass,
+	    FArdaInductorAccelerationStructure* AccelStruct) const
+	{
+		return ResolveResourceForPass(*mImpl,
+		    Pass,
+		    AccelStruct,
+		    mImpl->mAccelStructs,
+		    &FArdaInductorCommandState::mAccelStructStates,
+		    &FArdaInductorAccelerationStructureAccess::mAccelStruct);
+	}
+
+	FArdaInductorPassContext::FArdaInductorPassContext(FArdaInductorCommandProgram& Program,
+	    FArdaInductorCommandHandle Command,
+	    IArdaRHICommandList& Commands,
+	    EArdaRHIQueueType Queue)
+	    : mUnsafeRawCommandList(Commands),
+	      mQueue(Queue),
+	      mGraph(Program),
+	      mPass(Command)
+	{
+		mGraph.BeginPassAccess(mPass);
+	}
+
+	FArdaInductorPassContext::~FArdaInductorPassContext() noexcept
+	{
+		mGraph.EndPassAccess(mPass);
+	}
+
+	IArdaRHITexture* FArdaInductorPassContext::GetTexture(FArdaInductorTexture* Resource) const
+	{
+		return mGraph.ResolveTextureForPass(mPass, Resource);
+	}
+
+	IArdaRHIBuffer* FArdaInductorPassContext::GetBuffer(FArdaInductorBuffer* Resource) const
+	{
+		return mGraph.ResolveBufferForPass(mPass, Resource);
+	}
+
+	IArdaRHIAccelStruct* FArdaInductorPassContext::GetAccelStruct(FArdaInductorAccelerationStructure* Resource) const
+	{
+		return mGraph.ResolveAccelStructForPass(mPass, Resource);
+	}
+
 	FArdaInductorRecordFunction FArdaInductorRuntime::MakeNodeRecorder(const eastl::vector<FArdaGraphNodeHandle>& Nodes,
-	    bool bCuda,
-	    eastl::shared_ptr<FArdaCudaGraphCache> CudaCache,
 	    FArdaRHITimerQueryRef Timer,
-	    eastl::shared_ptr<FArdaCudaTimingQuery> CudaTimer,
 	    eastl::shared_ptr<FArdaInductorGraphBinding> Binding,
 	    FArdaInductorFrame* FramePtr)
 	{
-		return [Nodes, bCuda, CudaCache, Timer, CudaTimer, Binding, FramePtr](FArdaInductorPassContext& PassContext)
+		return [Nodes, Timer, Binding, FramePtr](FArdaInductorPassContext& PassContext)
 		{
 			auto* GraphPtr = Binding->mGraph;
 			const bool SampleTiming = FramePtr->mActive && FramePtr->mActive->mbSampleTiming;
@@ -49,11 +290,7 @@ namespace arda
 			Context.mGraph = GraphPtr;
 			Context.mFrame = FramePtr;
 			Context.mPass = &PassContext;
-			if (bCuda)
-			{
-				RecordLegacyCudaNodes(Nodes, Context, CudaCache, CudaTimer, SampleTiming);
-			}
-			else if (GraphPtr->mTopology.TryGetNode(Nodes.front())->mPayload.mDefinition->mKind ==
+			if (GraphPtr->mTopology.TryGetNode(Nodes.front())->mPayload.mDefinition->mKind ==
 			    EArdaDependencyNodeKind::Native)
 			{
 				FArdaNativeComputeSession Session;

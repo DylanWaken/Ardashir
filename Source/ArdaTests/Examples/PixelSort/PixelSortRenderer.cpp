@@ -34,9 +34,8 @@ namespace arda
 			// Match the sample's public selection/tile policy. Sorting is bounded
 			// by both dark pixels and tile edges; a global row sort would differ.
 			const uint32_t Tile = ArdaPixelSortItemsPerThread *
-			        (Vertical ? ArdaPixelSortColumnThreads : ArdaPixelSortRowThreads),
-			               Length = Vertical ? Height : Width,
-			               Lines = Vertical ? Width : Height;
+			    (Vertical ? ArdaPixelSortColumnThreads : ArdaPixelSortRowThreads),
+			               Length = Vertical ? Height : Width, Lines = Vertical ? Width : Height;
 			auto Expected = Input;
 			for (uint32_t Line = 0; Line < Lines; ++Line)
 			{
@@ -249,7 +248,7 @@ namespace arda
 
 		// Compile before replacing the cached graph so authoring failures leave it intact.
 		CheckArdaExampleStatus(Edit.Commit());
-		CheckArdaExampleStatus(Graph.CompileAndWait());
+		CheckArdaExampleStatus(Graph.Compile());
 		if (Found == mFrames.end())
 		{
 			mFrames.push_back(std::move(Frame));
@@ -283,7 +282,7 @@ namespace arda
 
 		// Submit asynchronous graph work and present the acquired image.
 		SwapChain.PrepareSubmit();
-		const auto Ticket = TakeArdaExampleValue(Frame.mGraph.SubmitAndWait());
+		const auto Ticket = TakeArdaExampleValue(Frame.mGraph.Submit());
 		if (!SwapChain.Present())
 		{
 			throw std::runtime_error(SwapChain.GetError().c_str());

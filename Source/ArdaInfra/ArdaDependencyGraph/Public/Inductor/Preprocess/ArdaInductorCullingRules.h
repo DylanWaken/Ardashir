@@ -12,11 +12,6 @@ namespace arda
 			return "FArdaCullUnreachableRule";
 		}
 
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return true;
-		}
-
 		FArdaRHIStatus Preprocess(FArdaInductorGraph& Graph) const;
 	};
 
@@ -27,11 +22,6 @@ namespace arda
 		static const char* GetRuleName() noexcept
 		{
 			return "FArdaKeepAllNodesRule";
-		}
-
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return true;
 		}
 
 		FArdaRHIStatus Preprocess(FArdaInductorGraph& Graph) const;

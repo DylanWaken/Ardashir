@@ -14,7 +14,6 @@ namespace arda
 		Graphics,
 		Compute,
 		Copy,
-		Cuda,
 		Synchronization,
 		Native
 	};

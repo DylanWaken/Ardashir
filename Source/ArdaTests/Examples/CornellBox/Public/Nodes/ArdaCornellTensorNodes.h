@@ -17,7 +17,7 @@ namespace arda
 			ARDA_SHADER_BUFFER_UAV(mDiffuse, 3, 0, EArdaRHIShaderStage::Compute)
 			ARDA_SHADER_BUFFER_UAV(mMotion, 4, 0, EArdaRHIShaderStage::Compute)
 			ARDA_SHADER_BUFFER_UAV(mMeanColor, 5, 0, EArdaRHIShaderStage::Compute)
-			ARDA_SHADER_UNIFORM_BUFFER(mFrame, 0, 0, EArdaRHIShaderStage::Compute)
+			ARDA_SHADER_CONSTANT_BUFFER(mFrame, 0, 0, EArdaRHIShaderStage::Compute)
 		ARDA_END_SHADER_PARAMETER_STRUCT()
 		ARDA_DECLARE_GLOBAL_SHADER(FArdaCornellNppdPackShader);
 	};
@@ -42,7 +42,7 @@ namespace arda
 		ARDA_BEGIN_SHADER_PARAMETER_STRUCT(FArdaParameters)
 			ARDA_SHADER_TEXTURE_SRV(mImage, 0, 0, EArdaRHIShaderStage::Compute)
 			ARDA_SHADER_BUFFER_UAV(mTensor, 0, 0, EArdaRHIShaderStage::Compute)
-			ARDA_SHADER_UNIFORM_BUFFER(mFrame, 0, 0, EArdaRHIShaderStage::Compute)
+			ARDA_SHADER_CONSTANT_BUFFER(mFrame, 0, 0, EArdaRHIShaderStage::Compute)
 		ARDA_END_SHADER_PARAMETER_STRUCT()
 		ARDA_DECLARE_GLOBAL_SHADER(FArdaCornellTensorPackShader);
 	};
@@ -53,7 +53,7 @@ namespace arda
 		ARDA_BEGIN_SHADER_PARAMETER_STRUCT(FArdaParameters)
 			ARDA_SHADER_BUFFER_SRV(mTensor, 0, 0, EArdaRHIShaderStage::Compute)
 			ARDA_SHADER_TEXTURE_UAV(mImage, 0, 0, EArdaRHIShaderStage::Compute)
-			ARDA_SHADER_UNIFORM_BUFFER(mFrame, 0, 0, EArdaRHIShaderStage::Compute)
+			ARDA_SHADER_CONSTANT_BUFFER(mFrame, 0, 0, EArdaRHIShaderStage::Compute)
 		ARDA_END_SHADER_PARAMETER_STRUCT()
 		ARDA_DECLARE_GLOBAL_SHADER(FArdaCornellTensorUnpackShader);
 	};

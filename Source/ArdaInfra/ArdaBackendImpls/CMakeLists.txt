@@ -6,18 +6,17 @@ add_subdirectory(NVAPI)
 add_dependencies(ArdaNativeComputePublicHeaders
     ArdaNativeComputeCudaPublicHeaders ArdaNativeComputeNvapiPublicHeaders)
 
-add_library(ArdaNativeComputeCiG STATIC EXCLUDE_FROM_ALL CiG/ArdaNativeCudaInGraphicsProvider.cpp)
+add_library(ArdaNativeComputeCiG INTERFACE)
 add_library(Ardashir::ArdaNativeComputeCiG ALIAS ArdaNativeComputeCiG)
-target_link_libraries(ArdaNativeComputeCiG PUBLIC Ardashir::ArdaNativeComputeCuda)
+target_link_libraries(ArdaNativeComputeCiG INTERFACE Ardashir::ArdaNativeComputeCuda)
 
-set_target_properties(ArdaNativeComputeCiG PROPERTIES FOLDER "Ardashir/NativeCompute")
-
-if(ARDASHIR_NATIVE_COMPUTE_CUDA)
+if(ARDASHIR_NATIVE_COMPUTE_CUDA OR ARDASHIR_NATIVE_COMPUTE_CIG)
     list(APPEND ARDASHIR_NATIVE_COMPUTE_MODULE_TARGETS Ardashir::ArdaNativeComputeCuda)
+endif()
+if(ARDASHIR_NATIVE_COMPUTE_CUDA)
     list(APPEND ARDASHIR_NATIVE_COMPUTE_REGISTRATION_FUNCTIONS RegisterArdaCudaNativeComputeProvider)
 endif()
 if(ARDASHIR_NATIVE_COMPUTE_CIG)
-    list(APPEND ARDASHIR_NATIVE_COMPUTE_MODULE_TARGETS Ardashir::ArdaNativeComputeCiG)
     list(APPEND ARDASHIR_NATIVE_COMPUTE_REGISTRATION_FUNCTIONS RegisterArdaCiGNativeComputeProvider)
 endif()
 if(ARDASHIR_NATIVE_COMPUTE_NVAPI)
@@ -49,7 +48,13 @@ endfunction()
 
 if(ARDASHIR_BACKEND_VULKAN)
     add_library(ArdaBackendVulkan STATIC
-        Vulkan/ArdaVulkanBackend.cpp)
+        Vulkan/ArdaVulkanConversions.cpp
+        Vulkan/ArdaVulkanResources.cpp
+        Vulkan/ArdaVulkanDescriptors.cpp
+        Vulkan/ArdaVulkanPipelines.cpp
+        Vulkan/ArdaVulkanRayTracing.cpp
+        Vulkan/ArdaVulkanCommandList.cpp
+        Vulkan/ArdaVulkanRuntime.cpp)
     add_library(Ardashir::ArdaBackendVulkan ALIAS ArdaBackendVulkan)
     ardashir_generate_feature_queries(ArdaBackendVulkan
         "${CMAKE_CURRENT_SOURCE_DIR}/Vulkan/GenerateArdaVulkanFeatures.py"
@@ -60,14 +65,7 @@ if(ARDASHIR_BACKEND_VULKAN)
     target_include_directories(ArdaBackendVulkan PRIVATE
         "${ARDA_BACKEND_PUBLIC_DIR}")
     target_link_libraries(ArdaBackendVulkan
-        PRIVATE Ardashir::ArdaBackend ArdaBackendCuda ${CMAKE_DL_LIBS})
-    if(TARGET Vulkan::Headers)
-        target_link_libraries(ArdaBackendVulkan PRIVATE Vulkan::Headers)
-    elseif(TARGET Vulkan-Headers)
-        target_link_libraries(ArdaBackendVulkan PRIVATE Vulkan-Headers)
-    else()
-        message(FATAL_ERROR "The native Vulkan backend requires Vulkan-Headers.")
-    endif()
+        PRIVATE Ardashir::ArdaBackend ArdaBackendCuda Ardashir::VulkanHeaders ${CMAKE_DL_LIBS})
     set_target_properties(ArdaBackendVulkan PROPERTIES
         FOLDER "Ardashir/Backends")
     list(APPEND ARDA_NATIVE_LINKED_TARGETS Ardashir::ArdaBackendVulkan)
@@ -76,7 +74,13 @@ endif()
 
 if(WIN32 AND ARDASHIR_BACKEND_D3D12)
     add_library(ArdaBackendD3D12 STATIC
-        D3D12/ArdaD3D12Backend.cpp)
+        D3D12/ArdaD3D12Conversions.cpp
+        D3D12/ArdaD3D12Resources.cpp
+        D3D12/ArdaD3D12Descriptors.cpp
+        D3D12/ArdaD3D12Pipelines.cpp
+        D3D12/ArdaD3D12RayTracing.cpp
+        D3D12/ArdaD3D12CommandList.cpp
+        D3D12/ArdaD3D12Runtime.cpp)
     add_library(Ardashir::ArdaBackendD3D12 ALIAS ArdaBackendD3D12)
     ardashir_generate_feature_queries(ArdaBackendD3D12
         "${CMAKE_CURRENT_SOURCE_DIR}/D3D12/GenerateArdaD3D12Features.py"

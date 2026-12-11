@@ -16,7 +16,7 @@ namespace arda::detail
 	    FArdaRHIDeviceImpl& Device,
 	    const eastl::vector<FArdaRHIRayTracingGeometryDesc>& Geometries);
 
-	template <typename Interface, typename Desc, EArdaRHIResourceType Type, EArdaRHIResourceState InitialState>
+	template <typename Interface, typename Desc, EArdaRHIResourceType Type>
 	class TArdaAccelerationResource : public FArdaResource, public Interface
 	{
 	public:
@@ -59,22 +59,23 @@ namespace arda::detail
 			return mBuildState;
 		}
 
+		FArdaProviderObjectRef GetProviderObject() const override
+		{
+			return mNative;
+		}
+
 		Desc mDesc;
 		FArdaProviderObjectRef mNative;
 		uint64_t mDeviceAddress = 0;
 		mutable std::mutex mStateMutex;
-		EArdaRHIResourceState mFacadeState = InitialState;
 		EArdaRHIAccelStructBuildState mBuildState = EArdaRHIAccelStructBuildState::Unbuilt;
 	};
 
 	using FArdaOpacityMicromap = TArdaAccelerationResource<IArdaRHIOpacityMicromap,
 	    FArdaRHIOpacityMicromapDesc,
-	    EArdaRHIResourceType::OpacityMicromap,
-	    EArdaRHIResourceState::OpacityMicromapWrite>;
-	using FArdaAccelStructBase = TArdaAccelerationResource<IArdaRHIAccelStruct,
-	    FArdaRHIAccelStructDesc,
-	    EArdaRHIResourceType::AccelStruct,
-	    EArdaRHIResourceState::AccelStructRead>;
+	    EArdaRHIResourceType::OpacityMicromap>;
+	using FArdaAccelStructBase =
+	    TArdaAccelerationResource<IArdaRHIAccelStruct, FArdaRHIAccelStructDesc, EArdaRHIResourceType::AccelStruct>;
 
 	class FArdaAccelStruct final : public FArdaAccelStructBase
 	{

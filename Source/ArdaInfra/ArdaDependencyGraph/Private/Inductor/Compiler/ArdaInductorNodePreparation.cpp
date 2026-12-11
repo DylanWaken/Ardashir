@@ -1,8 +1,4 @@
-#include "Inductor/Compiler/ArdaInductorNodePreparation.h"
-#include "Graph/Node/ArdaDependencyGraphImpl.h"
-#include "Graph/Node/ArdaNodeDeclarationOrigins.h"
-#include "Inductor/Rules/ArdaInductorBindingRules.h"
-#include "Inductor/Rules/ArdaInductorRequirements.h"
+#include "Inductor/Compiler/ArdaInductorCompilerInternal.h"
 
 namespace arda
 {

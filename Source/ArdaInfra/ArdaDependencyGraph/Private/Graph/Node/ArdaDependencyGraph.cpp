@@ -1,9 +1,12 @@
 #include "Graph/Node/ArdaDependencyGraphImpl.h"
 #include "Graph/Node/ArdaGraphRevisionState.h"
 #include "Graph/Node/ArdaGraphRecordingScope.h"
+#include "Graph/Node/ArdaSubgraph.h"
+#include "Inductor/Compiler/ArdaInductor.h"
 #include "Inductor/Runtime/ArdaInductorRuntime.h"
-#include "Inductor/Runtime/ArdaInductorTelemetry.h"
+#include <EASTL/algorithm.h>
 #include <EASTL/atomic.h>
+#include <cmath>
 
 namespace arda
 {
@@ -56,7 +59,6 @@ namespace arda
 	{
 		const auto Retire = [](FArdaImpl& Graph)
 		{
-			CancelArdaInductorTimingOptimization(Graph);
 			if (Graph.mCompile.mExecution->mRuntime)
 			{
 				(void)Graph.mCompile.mExecution->mRuntime->WaitAll();
@@ -144,5 +146,206 @@ namespace arda
 			}
 		}
 		return {};
+	}
+
+	FArdaRHIStatus FArdaDependencyGraph::SetOptions(const FArdaInductorOptions& O)
+	{
+		if (mImpl->mbCompiling || mImpl->mbPreprocessing)
+		{
+			return GraphCompiling();
+		}
+		if (!IsEditing())
+		{
+			return GraphNotEditing();
+		}
+		if (auto Status = ValidateArdaInductorRules(O.mRules); !Status)
+		{
+			return Status;
+		}
+		if (!O.mMinimumAsyncChain || !O.mMaxSearchStates || !O.mFramesInFlight || !O.mGpuTimingSampleInterval)
+		{
+			return GraphInvalid("Inductor chain, search and frame-slot limits must be positive.");
+		}
+		if (!std::isfinite(O.mGpuTimingEmaAlpha) || O.mGpuTimingEmaAlpha <= 0 || O.mGpuTimingEmaAlpha > 1)
+		{
+			return GraphInvalid("Telemetry requires EMA alpha in (0,1].");
+		}
+		if (O.mSearchMode > EArdaInductorSearchMode::Exhaustive || O.mObjective > EArdaInductorObjective::Memory ||
+		    O.mCudaGraphMode > EArdaCudaGraphMode::Require)
+		{
+			return GraphInvalid("Invalid Inductor scheduling or capture mode.");
+		}
+		mImpl->mOptions = O;
+		mImpl->mbPreprocessed = false;
+		mImpl->mCompilerSource.reset();
+		return {};
+	}
+
+	FArdaRHIStatus FArdaDependencyGraph::AddDependency(FArdaGraphNodeHandle P, FArdaGraphNodeHandle C)
+	{
+		auto& G = *mImpl;
+		if (G.mbCompiling || (G.mbPreprocessing && !G.mbPreprocessEditing))
+		{
+			return GraphCompiling();
+		}
+		if (!G.mbEditing)
+		{
+			return GraphNotEditing();
+		}
+		if (P == C || !G.mTopology.ContainsNode(P) || !G.mTopology.ContainsNode(C))
+		{
+			return GraphInvalid("Manual dependencies require distinct nodes from this graph.");
+		}
+		for (const auto& E : G.mManualEdges)
+		{
+			if (E.first == P && E.second == C)
+			{
+				return {};
+			}
+		}
+		G.mManualEdges.push_back({P, C});
+		(void)G.mTopology.AddEdge(P, C, {});
+		return {};
+	}
+
+	eastl::shared_ptr<FArdaDependencyGraph::FArdaImpl> CloneArdaGraphConstruction(
+	    const FArdaDependencyGraph::FArdaImpl& Source,
+	    bool bPreservePreprocessing)
+	{
+		const auto& Authored = !bPreservePreprocessing && Source.mCompilerSource ? *Source.mCompilerSource : Source;
+		auto Snapshot = eastl::make_shared<FArdaDependencyGraph::FArdaImpl>();
+		Snapshot->mIdentity = Authored.mIdentity;
+		Snapshot->mNextResourceGeneration = Authored.mNextResourceGeneration;
+		Snapshot->mNextAttachmentOrder = Authored.mNextAttachmentOrder;
+		Snapshot->mNextOperationName = Authored.mNextOperationName;
+		Snapshot->mOptions = Source.mOptions;
+		Snapshot->mTopology = Authored.mTopology.CloneSnapshot();
+		Snapshot->mNodePreparations = Authored.mNodePreparations;
+		Snapshot->mExternalValues = Authored.mExternalValues;
+		Snapshot->mArchiveNodes = Authored.mArchiveNodes;
+		Snapshot->mResources = Authored.mResources;
+		Snapshot->mCommittedEdits = Authored.mCommittedEdits;
+		Snapshot->mResourceGenerations = Authored.mResourceGenerations;
+		Snapshot->mResourceGenerationSource = Authored.mResourceGenerationSource;
+		Snapshot->mResourceRemaps = Authored.mResourceRemaps;
+		Snapshot->mCompiledResourceRemaps = Authored.mCompiledResourceRemaps;
+		Snapshot->mNodeRemaps = Authored.mNodeRemaps;
+		Snapshot->mGeneratedNames = Authored.mGeneratedNames;
+		Snapshot->mImportedBuffers = Authored.mImportedBuffers;
+		Snapshot->mImportedTextures = Authored.mImportedTextures;
+		Snapshot->mImportedAccelerationStructures = Authored.mImportedAccelerationStructures;
+		Snapshot->mResourceAliases = Authored.mResourceAliases;
+		Snapshot->mCompiledResourceAliases = Authored.mCompiledResourceAliases;
+		Snapshot->mNames = Authored.mNames;
+		Snapshot->mResourceNames = Authored.mResourceNames;
+		Snapshot->mManualEdges = Authored.mManualEdges;
+		Snapshot->mSubgraphAdmissions = Authored.mSubgraphAdmissions;
+		Snapshot->mbPreprocessed = Authored.mbPreprocessed;
+		if (bPreservePreprocessing)
+		{
+			Snapshot->mCompilerSource = Source.mCompilerSource;
+		}
+		Snapshot->mCompile.mExecution->mDevice = Source.mCompile.mExecution->mDevice;
+		Snapshot->mCompile.mExecution->mNextFrameSequence = Source.mCompile.mExecution->mNextFrameSequence;
+		return Snapshot;
+	}
+
+	FArdaSubgraphContext::FArdaSubgraphContext(FArdaGraphEdit& Edit, eastl::vector<FArdaDependencyNodeOutput> Outputs)
+	    : mEdit(Edit),
+	      mOutputs(eastl::move(Outputs))
+	{
+	}
+
+	FArdaGraphEdit& FArdaSubgraphContext::GetEdit() noexcept
+	{
+		return mEdit;
+	}
+
+	const FArdaRHIStatus& FArdaSubgraphContext::GetStatus() const noexcept
+	{
+		return mEdit.GetStatus();
+	}
+
+	FArdaDependencyResourceHandle FArdaSubgraphContext::FindInput(const eastl::string& Name)
+	{
+		for (const auto& Input : mInputs)
+		{
+			if (Input.mName == Name)
+			{
+				return Input.mResource;
+			}
+		}
+		mEdit.ReportError(GraphInvalid("Subgraph input must name a readable resource parameter."));
+		return {};
+	}
+
+	FArdaDependencyResourceHandle FArdaSubgraphContext::FindOutput(const eastl::string& Name)
+	{
+		for (const auto& Output : mOutputs)
+		{
+			if (Output.mName == Name)
+			{
+				return Output.mResource;
+			}
+		}
+		mEdit.ReportError(GraphInvalid("Subgraph output must name a declared output slot."));
+		return {};
+	}
+
+	FArdaGraphBuffer FArdaSubgraphContext::RequestBufferInput(const eastl::string& Name)
+	{
+		return mEdit.UseBuffer(FindInput(Name));
+	}
+
+	FArdaGraphTexture FArdaSubgraphContext::RequestTextureInput(const eastl::string& Name)
+	{
+		return mEdit.UseTexture(FindInput(Name));
+	}
+
+	FArdaGraphAccelerationStructure FArdaSubgraphContext::RequestAccelerationStructureInput(const eastl::string& Name)
+	{
+		return mEdit.UseAccelerationStructure(FindInput(Name));
+	}
+
+	FArdaGraphBuffer FArdaSubgraphContext::GetBufferOutput(const eastl::string& Name)
+	{
+		return mEdit.UseBuffer(FindOutput(Name));
+	}
+
+	FArdaGraphTexture FArdaSubgraphContext::GetTextureOutput(const eastl::string& Name)
+	{
+		return mEdit.UseTexture(FindOutput(Name));
+	}
+
+	FArdaRHIStatus FArdaSubgraphContext::DeclareOutput(const eastl::string& Name,
+	    FArdaDependencyResourceHandle Resource)
+	{
+		const auto Expected = FindOutput(Name);
+		if (!Resource || !mEdit.GetGraph().FindResource(Resource))
+		{
+			mEdit.ReportError(GraphInvalid("Subgraph output must refer to a live content resource."));
+		}
+		if (eastl::find(mDeclaredOutputs.begin(), mDeclaredOutputs.end(), Name) != mDeclaredOutputs.end())
+		{
+			mEdit.ReportError(GraphInvalid("Subgraph outputs must be declared exactly once."));
+		}
+		if (mEdit.GetStatus())
+		{
+			mDeclaredOutputs.push_back(Name);
+			mOutputBindings.push_back({Expected, Resource});
+		}
+		return mEdit.GetStatus();
+	}
+
+	FArdaRHIStatus FArdaSubgraphContext::ValidateOutputs()
+	{
+		for (const auto& Output : mOutputs)
+		{
+			if (eastl::find(mDeclaredOutputs.begin(), mDeclaredOutputs.end(), Output.mName) == mDeclaredOutputs.end())
+			{
+				mEdit.ReportError(GraphInvalid("Subgraph Build must declare every parent output."));
+			}
+		}
+		return mEdit.GetStatus();
 	}
 }

@@ -115,12 +115,6 @@ namespace
 			    "AddFallbackCS",
 			    FArdaStage::Compute,
 			    nullptr);
-			FArdaShaderTypeRegistration ResourceCollection("ArdaResourceCollection",
-			    StructSource.c_str(),
-			    "ArdaResourceCollection",
-			    "ResourceCollectionCS",
-			    FArdaStage::Compute,
-			    nullptr);
 			FArdaShaderTypeRegistration VulkanLayoutCompute("ArdaBackendTestVulkanLayoutCompute",
 			    StructSource.c_str(),
 			    "ArdaVulkanLayoutTest",

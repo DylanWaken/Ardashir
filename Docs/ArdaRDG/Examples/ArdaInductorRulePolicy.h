@@ -91,7 +91,6 @@ namespace arda::examples
 		    MakeArdaGraphRule<TArdaInductorOrderingRule<FArdaCostFirstReadyPolicy>>(),
 		    MakeArdaGraphRule<FArdaPlanMemoryRule>(),
 		    MakeArdaGraphRule<FArdaAssignQueuesRule>(),
-		    MakeArdaGraphRule<FArdaBatchCudaRule>(),
 		    MakeArdaGraphRule<FArdaBatchPipelinesRule>(),
 		    MakeArdaGraphRule<FArdaMergeDrawInstancesRule>(),
 		    MakeArdaGraphRule<FArdaFlattenDispatchesRule>(),

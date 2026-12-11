@@ -1,5 +1,4 @@
-#include "Graph/Node/ArdaGraphSemanticFields.h"
-#include "Graph/Node/ArdaGraphConstructionKey.h"
+#include "Graph/Node/ArdaGraphDescriptionArchive.h"
 #include "Graph/Node/ArdaDependencyGraphImpl.h"
 #include "Graph/Node/ArdaDependencyKey.h"
 #include <EASTL/sort.h>

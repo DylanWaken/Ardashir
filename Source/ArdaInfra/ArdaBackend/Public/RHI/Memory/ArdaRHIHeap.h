@@ -33,10 +33,6 @@ namespace arda
 	class IArdaRHIHeap : public virtual IArdaRHIResource
 	{
 	public:
-		/**
-         * Returns the desc.
-         * @return A reference to the requested value.
-         */
 		[[nodiscard]] virtual const FArdaRHIHeapDesc& GetDesc() const noexcept = 0;
 	};
 }

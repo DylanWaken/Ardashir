@@ -101,7 +101,8 @@ namespace arda
 					return nullptr;
 				}
 				auto* Separator = std::wcsrchr(Path, L'\\');
-				if (auto* ForwardSlash = std::wcsrchr(Path, L'/'); ForwardSlash && (!Separator || ForwardSlash > Separator))
+				if (auto* ForwardSlash = std::wcsrchr(Path, L'/');
+				    ForwardSlash && (!Separator || ForwardSlash > Separator))
 				{
 					Separator = ForwardSlash;
 				}
@@ -117,7 +118,9 @@ namespace arda
 					return nullptr;
 				}
 				// NVRTC opens this companion by name. Load the matching DLL without relying on PATH.
-				return LoadLibraryExW(Path, nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+				return LoadLibraryExW(Path,
+				    nullptr,
+				    LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
 			}
 
 		public:

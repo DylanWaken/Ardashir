@@ -2,9 +2,8 @@
 
 #include "NativeCompute/ArdaNativeCompute.h"
 #include "Graph/Node/ArdaDependencyKey.h"
-#include "Graph/Node/ArdaLegacyRuntimeKernel.h"
 #include "Inductor/Runtime/ArdaDependencyExecutionContext.h"
-#include "Inductor/Runtime/ArdaInductorNativeContract.h"
+#include "Inductor/Runtime/ArdaInductorRuntime.h"
 #include <EASTL/unordered_set.h>
 #include <cstring>
 
@@ -182,31 +181,6 @@ namespace arda
 				RuntimeArgumentFields(Archive, GetGraphicsBindingKind(Desc, Index), Parameters.mArguments[Index]);
 			}
 		}
-
-		FArdaRHIStatus ReadLegacyDefinition(FArdaGraphArchiveReader& Archive, FArdaRuntimeNodeDesc& Desc)
-		{
-			FArdaCudaModuleDesc Module;
-			Archive.Fields(Module.mFormat,
-			    Module.mImage,
-			    Module.mBuild.mName,
-			    Module.mBuild.mIdentity,
-			    Module.mBuild.mbFastMath);
-			const auto Count = Archive.ReadCount();
-			for (size_t Index = 0; Index < Count && Archive.GetStatus(); ++Index)
-			{
-				FArdaCudaArchitecture Architecture;
-				Archive.Fields(Architecture.mComputeCapability, Architecture.mbExact);
-				Module.mBuild.mArchitectures.push_back(Architecture);
-			}
-			eastl::string EntryPoint;
-			Archive.Fields(EntryPoint, Desc.mLayout.mParameterSize, Desc.mLayout.mParameterAlignment);
-			graph_detail::ReadLegacyKernelArguments(Archive, Desc);
-			if (auto Status = Archive.Finish(); !Status)
-			{
-				return Status;
-			}
-			return graph_detail::ImportLegacyRuntimeKernel(Desc, Module, EntryPoint);
-		}
 	}
 
 	TArdaRHIResult<eastl::string> FArdaRuntimeNodeDefinition::Serialize(const FArdaRuntimeNodeDesc& Desc)
@@ -277,14 +251,7 @@ namespace arda
 		FArdaRuntimeNodeDesc Desc;
 		uint32_t Version = 0;
 		Archive.Fields(Version, Desc.mName, Desc.mVersion);
-		if (Version == 1)
-		{
-			if (auto Status = ReadLegacyDefinition(Archive, Desc); !Status)
-			{
-				return {{}, eastl::move(Status)};
-			}
-		}
-		else if (Version >= 2 && Version <= 4)
+		if (Version >= 2 && Version <= 4)
 		{
 			auto& Key = Desc.mKernel;
 			Archive.Fields(Key.mLibrary,

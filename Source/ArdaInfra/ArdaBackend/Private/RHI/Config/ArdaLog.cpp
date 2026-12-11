@@ -1,11 +1,10 @@
-#include <mutex>
 #include "RHI/Config/ArdaBackendCorePch.h"
-
+#include "RHI/Config/ArdaDefaultMessageCallback.h"
 #include "RHI/Config/ArdaLog.h"
 #include "RHI/Config/ArdaStringFormat.h"
-
 #include <cstdarg>
 #include <cstdio>
+#include <mutex>
 
 namespace arda
 {
@@ -139,5 +138,22 @@ namespace arda
 		    line,
 		    function ? function : ""};
 		DispatchLogRecord(record);
+	}
+
+	ARDA_DEFINE_LOG_CATEGORY_NAMED(LogArdaBackend, "ArdaBackend", Log);
+
+	void FArdaDefaultMessageCallback::Message(EArdaDiagnosticSeverity severity, const char* messageText)
+	{
+		const auto Verbosity = severity == EArdaDiagnosticSeverity::Warning ? EArdaLogVerbosity::Warning
+		    : severity == EArdaDiagnosticSeverity::Error                    ? EArdaLogVerbosity::Error
+		    : severity == EArdaDiagnosticSeverity::Fatal                    ? EArdaLogVerbosity::Fatal
+		                                                                    : EArdaLogVerbosity::Log;
+		Logf(LogArdaBackend,
+		    Verbosity,
+		    __FILE__,
+		    static_cast<std::uint32_t>(__LINE__),
+		    __func__,
+		    "%s",
+		    messageText ? messageText : "");
 	}
 }

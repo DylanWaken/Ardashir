@@ -6,7 +6,6 @@
 #include "Graph/Node/ArdaGraphArchive.h"
 #include "Graph/Resources/ArdaGraphValue.h"
 #include "Graph/Resources/ArdaGraphTensor.h"
-#include "RHI/Shaders/ArdaComputeParameters.h"
 #include <EASTL/array.h>
 #include <EASTL/type_traits.h>
 #include <EASTL/utility.h>
@@ -34,47 +33,62 @@ namespace arda
 		}
 	};
 
-	template <>
-	struct TArdaNodeParameterKey<FArdaDependencyResourceHandle>
-	{
-		static constexpr bool mSupported = true;
+#define ARDA_DEFINE_NODE_PARAM_KEY(Type, ...)                                                                          \
+	template <>                                                                                                        \
+	struct TArdaNodeParameterKey<Type>                                                                                 \
+	{                                                                                                                  \
+		static constexpr bool mSupported = true;                                                                       \
+		static void Append(FArdaDependencyKeyBuilder& Key, const Type& Value)                                          \
+		{                                                                                                              \
+			__VA_ARGS__;                                                                                               \
+		}                                                                                                              \
+	}
 
-		static void Append(FArdaDependencyKeyBuilder& Key, FArdaDependencyResourceHandle Value)
-		{
-			Key.Resource(Value);
-		}
-	};
+	ARDA_DEFINE_NODE_PARAM_KEY(FArdaDependencyResourceHandle, Key.Resource(Value));
+	ARDA_DEFINE_NODE_PARAM_KEY(FArdaGraphStageValue, Key.Stage(Value));
+	ARDA_DEFINE_NODE_PARAM_KEY(eastl::string, Key.String(Value));
+	ARDA_DEFINE_NODE_PARAM_KEY(FArdaRHIBufferRange, Key.BufferRange(Value));
+	ARDA_DEFINE_NODE_PARAM_KEY(FArdaRHITextureSubresourceRange, Key.TextureRange(Value));
+	ARDA_DEFINE_NODE_PARAM_KEY(
+	    FArdaRHITensorDesc, Key.Value(Value.mDataType).Value(uint64_t(Value.mDimensions.size()));
+	    for (const auto Dimension : Value.mDimensions) { Key.Value(Dimension); } Key.Value(
+	        uint64_t(Value.mStrides.size()));
+	    for (const auto Stride : Value.mStrides) { Key.Value(Stride); } Key.Value(Value.mByteOffset));
+	ARDA_DEFINE_NODE_PARAM_KEY(FArdaGraphTensor, Key.Resource(Value.mBuffer);
+	    TArdaNodeParameterKey<FArdaRHITensorDesc>::Append(Key, Value.mDesc));
+	ARDA_DEFINE_NODE_PARAM_KEY(FArdaRHIViewDesc,
+	    Key.Value(Value.mFormat)
+	        .Value(Value.mDimension)
+	        .BufferRange(Value.mBufferRange)
+	        .TextureRange(Value.mTextureRange));
+	ARDA_DEFINE_NODE_PARAM_KEY(FArdaRHIColor, Key.Value(Value.mR).Value(Value.mG).Value(Value.mB).Value(Value.mA));
+	ARDA_DEFINE_NODE_PARAM_KEY(FArdaRHITextureSlice,
+	    Key.Value(Value.mX)
+	        .Value(Value.mY)
+	        .Value(Value.mZ)
+	        .Value(Value.mWidth)
+	        .Value(Value.mHeight)
+	        .Value(Value.mDepth)
+	        .Value(Value.mMipLevel)
+	        .Value(Value.mArraySlice)
+	        .Value(Value.mPlane));
+	ARDA_DEFINE_NODE_PARAM_KEY(FArdaRHITextureBufferLayout, Key.Value(Value.mByteOffset).Value(Value.mRowPitch));
+	ARDA_DEFINE_NODE_PARAM_KEY(FArdaRHITextureCopyExtent,
+	    Key.Value(Value.mWidth).Value(Value.mHeight).Value(Value.mDepth));
+	ARDA_DEFINE_NODE_PARAM_KEY(FArdaRHITextureBufferFootprint,
+	    TArdaNodeParameterKey<FArdaRHITextureCopyExtent>::Append(Key, Value.mExtent);
+	    TArdaNodeParameterKey<FArdaRHITextureBufferLayout>::Append(Key, Value.mLayout);
+	    Key.Value(Value.mRowBytes).Value(Value.mRowCount).Value(Value.mByteSize));
+#undef ARDA_DEFINE_NODE_PARAM_KEY
 
 	template <EArdaGraphResourceKind Kind>
 	struct TArdaNodeParameterKey<TArdaGraphValue<Kind>> : TArdaNodeParameterKey<FArdaDependencyResourceHandle>
 	{
 	};
 
-	template <>
-	struct TArdaNodeParameterKey<FArdaGraphStageValue>
-	{
-		static constexpr bool mSupported = true;
-
-		static void Append(FArdaDependencyKeyBuilder& Key, FArdaGraphStageValue Value)
-		{
-			Key.Stage(Value);
-		}
-	};
-
 	template <EArdaGraphStageValueKind Kind>
 	struct TArdaNodeParameterKey<TArdaGraphStageValue<Kind>> : TArdaNodeParameterKey<FArdaGraphStageValue>
 	{
-	};
-
-	template <>
-	struct TArdaNodeParameterKey<eastl::string>
-	{
-		static constexpr bool mSupported = true;
-
-		static void Append(FArdaDependencyKeyBuilder& Key, const eastl::string& Value)
-		{
-			Key.String(Value);
-		}
 	};
 
 	template <class T>
@@ -85,81 +99,6 @@ namespace arda
 		static void Append(FArdaDependencyKeyBuilder& Key, const TArdaGraphExternal<T>& Value)
 		{
 			Key.String(Value.mName);
-		}
-	};
-
-	template <>
-	struct TArdaNodeParameterKey<FArdaRHIBufferRange>
-	{
-		static constexpr bool mSupported = true;
-
-		static void Append(FArdaDependencyKeyBuilder& Key, const FArdaRHIBufferRange& Value)
-		{
-			Key.BufferRange(Value);
-		}
-	};
-
-	template <>
-	struct TArdaNodeParameterKey<FArdaRHITextureSubresourceRange>
-	{
-		static constexpr bool mSupported = true;
-
-		static void Append(FArdaDependencyKeyBuilder& Key, const FArdaRHITextureSubresourceRange& Value)
-		{
-			Key.TextureRange(Value);
-		}
-	};
-
-	/** Tensor identity uses shared Backend layout values, never allocation addresses. */
-	template <>
-	struct TArdaNodeParameterKey<FArdaRHITensorDesc>
-	{
-		/** All concrete tensor descriptor fields have canonical encodings. */
-		static constexpr bool mSupported = true;
-
-		/** Appends dtype, dimensions, strides and logical element origin. */
-		static void Append(FArdaDependencyKeyBuilder& Key, const FArdaRHITensorDesc& Value)
-		{
-			Key.Value(Value.mDataType).Value(uint64_t(Value.mDimensions.size()));
-			for (const auto Dimension : Value.mDimensions)
-			{
-				Key.Value(Dimension);
-			}
-			Key.Value(uint64_t(Value.mStrides.size()));
-			for (const auto Stride : Value.mStrides)
-			{
-				Key.Value(Stride);
-			}
-			Key.Value(Value.mByteOffset);
-		}
-	};
-
-	/** Tensor views share the underlying buffer's normalized logical identity. */
-	template <>
-	struct TArdaNodeParameterKey<FArdaGraphTensor>
-	{
-		/** Graph tensors have canonical value identities. */
-		static constexpr bool mSupported = true;
-
-		/** Appends the logical storage identity followed by the concrete tensor layout. */
-		static void Append(FArdaDependencyKeyBuilder& Key, const FArdaGraphTensor& Value)
-		{
-			Key.Resource(Value.mBuffer);
-			TArdaNodeParameterKey<FArdaRHITensorDesc>::Append(Key, Value.mDesc);
-		}
-	};
-
-	template <>
-	struct TArdaNodeParameterKey<FArdaRHIViewDesc>
-	{
-		static constexpr bool mSupported = true;
-
-		static void Append(FArdaDependencyKeyBuilder& Key, const FArdaRHIViewDesc& Value)
-		{
-			Key.Value(Value.mFormat)
-			    .Value(Value.mDimension)
-			    .BufferRange(Value.mBufferRange)
-			    .TextureRange(Value.mTextureRange);
 		}
 	};
 
@@ -205,7 +144,6 @@ namespace arda
 		ColorTarget,
 		DepthTarget,
 		ShaderResource,
-		CudaResource,
 		/** Tensor view using the same buffer resource and dependency machinery. */
 		Tensor
 	};
@@ -225,23 +163,14 @@ namespace arda
 		/** C++ graph field category and element count, independently checked against the source schema. */
 		EArdaGraphResourceKind mResourceKind = EArdaGraphResourceKind::Buffer;
 		uint32_t mElementCount = 1;
-		const FArdaComputeParameterMetadata* mComputeMetadata = nullptr;
-		const char* mComputeMember = nullptr;
 	};
 
 	/** Validate mappings against the referenced executable parameter schema before resource preparation. */
 	FArdaRHIStatus ValidateArdaNodeShaderParameter(const FArdaNodeParameterMember& Member);
-	FArdaRHIStatus ValidateArdaNodeCudaParameter(const FArdaNodeParameterMember& Member);
 	/** Validates concrete tensor layout and access semantics before mutating a node description. */
 	FArdaRHIStatus ValidateArdaNodeTensorParameter(const FArdaGraphTensor& Tensor,
 	    const FArdaNodeParameterMember& Member);
 	EArdaDependencyAccess GetArdaNodeShaderParameterAccess(const FArdaNodeParameterMember& Member);
-	EArdaDependencyAccess GetArdaNodeCudaParameterAccess(const FArdaNodeParameterMember& Member);
-	class FArdaDependencyExecutionContext;
-	FArdaRHIStatus ResolveArdaNodeCudaResource(FArdaDependencyExecutionContext& Context,
-	    const FArdaNodeParameterMember& Member,
-	    FArdaDependencyResourceHandle Resource,
-	    void* HostParameters);
 
 	/** Exact typed field identities; application wrappers must not masquerade as a resource mapping. */
 	template <class T>
@@ -262,18 +191,6 @@ namespace arda
 		static_assert(Count && Count <= UINT32_MAX, "Resource mapping arrays require a nonzero 32-bit count.");
 		static constexpr EArdaGraphResourceKind mKind = Kind;
 		static constexpr uint32_t mCount = uint32_t(Count);
-	};
-
-	/** CUDA schemas expose metadata in every domain; only their retained host storage may be resolved. */
-	template <class T, class = void>
-	struct TArdaNodeCudaHostStorage : eastl::true_type
-	{
-	};
-
-	template <class T>
-	struct TArdaNodeCudaHostStorage<T, eastl::void_t<typename T::FArdaDomain, typename T::FArdaParameters>>
-	    : eastl::is_same<T, typename T::FArdaParameters>
-	{
 	};
 
 	/** Typed callbacks retain pointer-to-member access rather than byte offsets into Parameters. */
@@ -324,15 +241,6 @@ namespace arda
 			        GetArdaNodeShaderParameterAccess(Member),
 			        Member.mView,
 			        {}});
-			return;
-		}
-		if (Member.mKind == EArdaNodeParameterKind::CudaResource)
-		{
-			Description.mAccesses.push_back({Resource,
-			    GetArdaNodeCudaParameterAccess(Member),
-			    EArdaRHIResourceState::UnorderedAccess,
-			    Member.mView.mBufferRange,
-			    Member.mView.mTextureRange});
 			return;
 		}
 		if (Member.mKind == EArdaNodeParameterKind::ColorTarget)
@@ -397,7 +305,7 @@ namespace arda
 		{
 			Archive.Read(Values.*Field);
 		};
-		if constexpr (Kind == EArdaNodeParameterKind::ShaderResource || Kind == EArdaNodeParameterKind::CudaResource)
+		if constexpr (Kind == EArdaNodeParameterKind::ShaderResource)
 		{
 			static_assert(TArdaNodeResourceField<FArdaValue>::value, "Schema mappings require typed graph resources.");
 			Member.mResourceKind = TArdaNodeResourceField<FArdaValue>::mKind;
@@ -570,13 +478,6 @@ namespace arda
 						return Status;
 					}
 				}
-				else if (Member.mKind == EArdaNodeParameterKind::CudaResource)
-				{
-					if (auto Status = ValidateArdaNodeCudaParameter(Member); !Status)
-					{
-						return Status;
-					}
-				}
 				for (const auto& Other : mMembers)
 				{
 					if (&Other == &Member)
@@ -587,10 +488,7 @@ namespace arda
 					    Other.mKind == Member.mKind && Member.mShaderMetadata == Other.mShaderMetadata &&
 					    std::strcmp(Member.mPipelineSlot, Other.mPipelineSlot) == 0 &&
 					    std::strcmp(Member.mShaderMember, Other.mShaderMember) == 0;
-					const bool SameCuda = Member.mKind == EArdaNodeParameterKind::CudaResource &&
-					    Other.mKind == Member.mKind && Member.mComputeMetadata == Other.mComputeMetadata &&
-					    std::strcmp(Member.mComputeMember, Other.mComputeMember) == 0;
-					if ((SameShader || SameCuda) &&
+					if (SameShader &&
 					    uint64_t(Member.mArrayElement) < uint64_t(Other.mArrayElement) + Other.mElementCount &&
 					    uint64_t(Other.mArrayElement) < uint64_t(Member.mArrayElement) + Member.mElementCount)
 					{
@@ -658,63 +556,6 @@ namespace arda
 			return {};
 		}
 
-		/** Resolves the same mapped fields used for dependency declarations into their operand schema.
-		 * Scalar host values are preserved; every resource member must have exactly one mapping.
-		 * The destination remains unchanged on failure. No CUDA work is submitted.
-		 */
-		template <class HostParameters>
-		FArdaRHIStatus ResolveCudaParameters(const Parameters& Values,
-		    FArdaDependencyExecutionContext& Context,
-		    HostParameters& Host) const
-		{
-			if (auto Status = GetStatus(); !Status)
-			{
-				return Status;
-			}
-			const auto& Schema = HostParameters::GetStaticMetadata();
-			if (auto Status = Schema.GetStatus(); !Status)
-			{
-				return Status;
-			}
-			if (!TArdaNodeCudaHostStorage<HostParameters>::value || !eastl::is_standard_layout_v<HostParameters> ||
-			    Schema.GetSize() != sizeof(HostParameters) || Schema.GetAlignment() != alignof(HostParameters))
-			{
-				return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
-				    "CUDA parameter resolution requires matching retained host storage, not device or rebound arguments.");
-			}
-			HostParameters Resolved = Host;
-			for (const auto& Required : Schema.GetMembers())
-			{
-				if (Required.mKind == EArdaComputeParameterKind::Value)
-				{
-					continue;
-				}
-				const TArdaNodeParameterMember<Parameters>* Mapping = nullptr;
-				for (const auto& Member : mMembers)
-				{
-					if (Member.mKind == EArdaNodeParameterKind::CudaResource && Member.mComputeMetadata == &Schema &&
-					    std::strcmp(Member.mComputeMember, Required.mName) == 0)
-					{
-						Mapping = &Member;
-						break;
-					}
-				}
-				if (!Mapping)
-				{
-					return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
-					    "CUDA operand resources require complete node parameter mappings from the same schema.");
-				}
-				if (auto Status =
-				        ResolveArdaNodeCudaResource(Context, *Mapping, Mapping->mGetResource(Values), &Resolved);
-				    !Status)
-				{
-					return Status;
-				}
-			}
-			Host = eastl::move(Resolved);
-			return {};
-		}
-
 		eastl::vector<FArdaGraphStageValue> GetStageInputs(const Parameters& Values) const
 		{
 			eastl::vector<FArdaGraphStageValue> Stages;
@@ -775,15 +616,6 @@ namespace arda
 	/** Fixed tensor-view arrays share the same declaration and key machinery. */
 	template <size_t Count>
 	using TArdaNodeTensorArray = eastl::array<FArdaGraphTensor, Count>;
-
-	/** Resolves CUDA resource fields using the node's canonical operand-member mappings. */
-	template <class Parameters, class HostParameters>
-	FArdaRHIStatus ResolveNodeCudaParameters(FArdaDependencyExecutionContext& Context,
-	    const Parameters& Values,
-	    HostParameters& Host)
-	{
-		return Parameters::GetNodeParameterMetadata().ResolveCudaParameters(Values, Context, Host);
-	}
 }
 
 /** Internal declaration chain. Every instance field stays public and aggregate-initializable. */
@@ -1072,37 +904,3 @@ public:                                                                         
 /** Internal aliases keep array type commas inside a parenthesized macro expansion. */
 #define ARDA_INTERNAL_NODE_BUFFER_ARRAY_TYPE(Count) ::arda::TArdaNodeBufferArray<Count>
 #define ARDA_INTERNAL_NODE_TEXTURE_ARRAY_TYPE(Count) ::arda::TArdaNodeTextureArray<Count>
-
-/** Internal CUDA mapping; source operand metadata owns resource type and access direction. */
-#define ARDA_INTERNAL_NODE_CUDA_RESOURCE(CppType, MemberName, CudaParameters, CudaMember, View)                        \
-	ARDA_INTERNAL_NODE_PARAMETER(CppType,                                                                              \
-	    MemberName,                                                                                                    \
-	    {},                                                                                                            \
-	    ::arda::EArdaNodeParameterKind::CudaResource,                                                                  \
-	    ::arda::EArdaDependencyAccess::AutoDeduction,                                                                  \
-	    ::arda::EArdaRHIResourceState::UnorderedAccess,                                                                \
-	    nullptr,                                                                                                       \
-	    nullptr,                                                                                                       \
-	    "default",                                                                                                     \
-	    0,                                                                                                             \
-	    View,                                                                                                          \
-	    ::arda::EArdaGraphResourceKind::Buffer,                                                                        \
-	    1,                                                                                                             \
-	    &CudaParameters::GetStaticMetadata(),                                                                          \
-	    #CudaMember)
-
-/** Binds a logical buffer to its CUDA operand member and inherits the schema's access direction. */
-#define ARDA_NODE_CUDA_BUFFER(MemberName, CudaParameters, CudaMember)                                                  \
-	ARDA_INTERNAL_NODE_CUDA_RESOURCE(::arda::FArdaGraphBuffer,                                                         \
-	    MemberName,                                                                                                    \
-	    CudaParameters,                                                                                                \
-	    CudaMember,                                                                                                    \
-	    ::arda::FArdaRHIViewDesc{})
-
-/** Binds a logical texture to its CUDA operand member and inherits the schema's access direction. */
-#define ARDA_NODE_CUDA_TEXTURE(MemberName, CudaParameters, CudaMember)                                                 \
-	ARDA_INTERNAL_NODE_CUDA_RESOURCE(::arda::FArdaGraphTexture,                                                        \
-	    MemberName,                                                                                                    \
-	    CudaParameters,                                                                                                \
-	    CudaMember,                                                                                                    \
-	    ::arda::FArdaRHIViewDesc{})

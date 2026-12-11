@@ -2,7 +2,6 @@
 
 #include "FileOperations/ArdaString.h"
 #include "FileOperations/ArdaFileOperations.h"
-#include "RHI/Context/ArdaShaderDirectoryContext.h"
 #include "RHI/Shaders/ArdaShaderDirectoriesPrivate.h"
 
 #include <EASTL/sort.h>
@@ -16,6 +15,17 @@ namespace arda
 {
 	namespace
 	{
+		struct FArdaShaderDirectoryContext
+		{
+			std::mutex mMutex;
+			eastl::vector<FArdaShaderSourceDirectory> mDirectories;
+			eastl::vector<FArdaShaderSourceFile> mFiles;
+			FArdaShaderDirectoryStatus mLastStatus;
+			bool mbFrozen = false;
+			bool mbRegistryInUse = false;
+			bool mbBackendInitialized = false;
+		};
+
 		FArdaShaderDirectoryContext& GetRegistry()
 		{
 			static FArdaShaderDirectoryContext Registry;
@@ -59,7 +69,8 @@ namespace arda
 
 		bool HasAcceptedExtension(const eastl::string& VirtualPath)
 		{
-			const eastl::string Extension = PortableKey(ToEastl(std::filesystem::path(VirtualPath.c_str()).extension().string()));
+			const eastl::string Extension =
+			    PortableKey(ToEastl(std::filesystem::path(VirtualPath.c_str()).extension().string()));
 			return Extension == ".hlsl" || Extension == ".hlsli" || Extension == ".usf" || Extension == ".ush";
 		}
 
@@ -134,8 +145,8 @@ namespace arda
 			}
 			const eastl::string VirtualRelative =
 			    ParentRoot == "/" ? ChildRoot.substr(1) : ChildRoot.substr(ParentRoot.size() + 1);
-			const eastl::string PhysicalRelative =
-			    PortableKey(ToEastl(Child.mPhysicalDirectory.lexically_relative(Parent.mPhysicalDirectory).generic_string()));
+			const eastl::string PhysicalRelative = PortableKey(
+			    ToEastl(Child.mPhysicalDirectory.lexically_relative(Parent.mPhysicalDirectory).generic_string()));
 			return PhysicalRelative == VirtualRelative;
 		}
 
@@ -250,7 +261,8 @@ namespace arda
 			for (const auto& Existing : Registry.mDirectories)
 			{
 				const bool SameRoot = PortableKey(Existing.mVirtualRoot) == RootKey;
-				const bool SamePhysical = fileops::IsPathContainedBy(CanonicalDirectory, Existing.mPhysicalDirectory, true) &&
+				const bool SamePhysical =
+				    fileops::IsPathContainedBy(CanonicalDirectory, Existing.mPhysicalDirectory, true) &&
 				    fileops::IsPathContainedBy(Existing.mPhysicalDirectory, CanonicalDirectory, true);
 				if (SameRoot && SamePhysical && Existing.mbExclusiveMapping == Exclusive)
 				{
@@ -266,7 +278,8 @@ namespace arda
 					return Publish(Registry, eastl::move(Status));
 				}
 
-				const bool PhysicalOverlap = fileops::IsPathContainedBy(CanonicalDirectory, Existing.mPhysicalDirectory, true) ||
+				const bool PhysicalOverlap =
+				    fileops::IsPathContainedBy(CanonicalDirectory, Existing.mPhysicalDirectory, true) ||
 				    fileops::IsPathContainedBy(Existing.mPhysicalDirectory, CanonicalDirectory, true);
 				if (PhysicalOverlap && !IsProperlyNestedRegistration(Existing, Candidate) &&
 				    !IsProperlyNestedRegistration(Candidate, Existing))

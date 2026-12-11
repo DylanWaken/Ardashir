@@ -21,9 +21,7 @@ namespace arda
 	{
 		Device,
 		Texture,
-		TextureReference,
 		Buffer,
-		UniformBuffer,
 		Heap,
 		StagingTexture,
 		EventQuery,
@@ -33,12 +31,10 @@ namespace arda
 		UnorderedAccessView,
 		Sampler,
 		Shader,
-		ShaderLibrary,
 		InputLayout,
 		BindingLayout,
 		BindingSet,
 		DescriptorTable,
-		ResourceCollection,
 		Framebuffer,
 		GraphicsPipeline,
 		ComputePipeline,
@@ -47,12 +43,8 @@ namespace arda
 		RayTracingPipeline,
 		ShaderTable,
 		WorkGraphPipeline,
-		ShaderBundle,
 		SamplerFeedbackTexture,
 		OpacityMicromap,
-		RasterState,
-		BlendState,
-		DepthStencilState,
 		CommandList,
 		Count
 	};
@@ -74,16 +66,8 @@ namespace arda
 		/** Performs the release operation. */
 		virtual void Release() noexcept = 0;
 
-		/**
-         * Returns the resource type.
-         * @return The requested value.
-         */
 		[[nodiscard]] virtual EArdaRHIResourceType GetResourceType() const noexcept = 0;
 
-		/**
-         * Returns the debug name.
-         * @return The requested object pointer.
-         */
 		[[nodiscard]] virtual const char* GetDebugName() const noexcept = 0;
 
 		/** Allocation metadata without GPU work or allocation; unknown is not a zero-byte allocation. */

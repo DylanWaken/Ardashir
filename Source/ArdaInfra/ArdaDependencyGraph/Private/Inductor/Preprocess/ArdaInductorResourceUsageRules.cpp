@@ -1,6 +1,5 @@
 #include "Inductor/Preprocess/ArdaInductorResourceUsageRules.h"
 #include "Inductor/Rules/ArdaInductorGraphInternal.h"
-#include "Inductor/Rules/ArdaInductorBindingArguments.h"
 
 namespace arda::inductor_detail
 {

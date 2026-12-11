@@ -33,30 +33,18 @@ namespace arda
 		{
 		}
 
-		/**
-         * Constructs an empty or retained RHI object reference.
-         * @param Pointer The pointer.
-         */
 		explicit TArdaRHIRef(T* Pointer) noexcept
 		    : mPointer(Pointer)
 		{
 			AddRef();
 		}
 
-		/**
-         * Constructs an empty or retained RHI object reference.
-         * @param Other The other.
-         */
 		TArdaRHIRef(const TArdaRHIRef& Other) noexcept
 		    : mPointer(Other.mPointer)
 		{
 			AddRef();
 		}
 
-		/**
-         * Constructs an empty or retained RHI object reference.
-         * @param Other The other.
-         */
 		template <typename U, typename = eastl::enable_if_t<eastl::is_convertible_v<U*, T*>>>
 		TArdaRHIRef(const TArdaRHIRef<U>& Other) noexcept
 		    : mPointer(Other.Get())
@@ -64,19 +52,11 @@ namespace arda
 			AddRef();
 		}
 
-		/**
-         * Constructs an empty or retained RHI object reference.
-         * @param Other The other.
-         */
 		TArdaRHIRef(TArdaRHIRef&& Other) noexcept
 		    : mPointer(Other.Detach())
 		{
 		}
 
-		/**
-         * Constructs an empty or retained RHI object reference.
-         * @param Other The other.
-         */
 		template <typename U, typename = eastl::enable_if_t<eastl::is_convertible_v<U*, T*>>>
 		TArdaRHIRef(TArdaRHIRef<U>&& Other) noexcept
 		    : mPointer(Other.Detach())
@@ -93,11 +73,6 @@ namespace arda
 		// Assignment
 		// ================================
 
-		/**
-         * Assigns another reference to this reference.
-         * @param Other The other.
-         * @return A reference to the requested value.
-         */
 		TArdaRHIRef& operator=(const TArdaRHIRef& Other) noexcept
 		{
 			TArdaRHIRef Copy(Other);
@@ -105,11 +80,6 @@ namespace arda
 			return *this;
 		}
 
-		/**
-         * Assigns another reference to this reference.
-         * @param Other The other.
-         * @return A reference to the requested value.
-         */
 		TArdaRHIRef& operator=(TArdaRHIRef&& Other) noexcept
 		{
 			TArdaRHIRef Moved(eastl::move(Other));
@@ -117,10 +87,6 @@ namespace arda
 			return *this;
 		}
 
-		/**
-         * Assigns another reference to this reference.
-         * @return A reference to the requested value.
-         */
 		TArdaRHIRef& operator=(std::nullptr_t) noexcept
 		{
 			Reset();
@@ -131,28 +97,16 @@ namespace arda
 		// Pointer access
 		// ================================
 
-		/**
-         * Returns the RHI object.
-         * @return The requested object pointer.
-         */
 		[[nodiscard]] T* Get() const noexcept
 		{
 			return mPointer;
 		}
 
-		/**
-         * Provides the operator-> operation.
-         * @return The requested object pointer.
-         */
 		[[nodiscard]] T* operator->() const noexcept
 		{
 			return mPointer;
 		}
 
-		/**
-         * Provides the operator* operation.
-         * @return A reference to the requested value.
-         */
 		[[nodiscard]] T& operator*() const noexcept
 		{
 			return *mPointer;
@@ -171,20 +125,12 @@ namespace arda
 		// Ownership changes
 		// ================================
 
-		/**
-         * Performs the reset operation.
-         * @param Pointer The pointer.
-         */
 		void Reset(T* Pointer = nullptr) noexcept
 		{
 			TArdaRHIRef Replacement(Pointer);
 			Swap(Replacement);
 		}
 
-		/**
-         * Performs the detach operation.
-         * @return The requested object pointer.
-         */
 		[[nodiscard]] T* Detach() noexcept
 		{
 			T* Result = mPointer;
@@ -192,10 +138,6 @@ namespace arda
 			return Result;
 		}
 
-		/**
-         * Performs the swap operation.
-         * @param Other The other.
-         */
 		void Swap(TArdaRHIRef& Other) noexcept
 		{
 			eastl::swap(mPointer, Other.mPointer);
@@ -205,23 +147,11 @@ namespace arda
 		// Reference comparison
 		// ================================
 
-		/**
-         * Compares two values for equality.
-         * @param A The a.
-         * @param B The b.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		friend bool operator==(const TArdaRHIRef& A, const TArdaRHIRef& B) noexcept
 		{
 			return A.mPointer == B.mPointer;
 		}
 
-		/**
-         * Compares two values for inequality.
-         * @param A The a.
-         * @param B The b.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		friend bool operator!=(const TArdaRHIRef& A, const TArdaRHIRef& B) noexcept
 		{
 			return !(A == B);

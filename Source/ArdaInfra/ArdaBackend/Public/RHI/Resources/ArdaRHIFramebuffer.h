@@ -67,10 +67,6 @@ namespace arda
 	class IArdaRHIFramebuffer : public virtual IArdaRHIResource
 	{
 	public:
-		/**
-         * Returns the desc.
-         * @return A reference to the requested value.
-         */
 		[[nodiscard]] virtual const FArdaRHIFramebufferDesc& GetDesc() const noexcept = 0;
 	};
 

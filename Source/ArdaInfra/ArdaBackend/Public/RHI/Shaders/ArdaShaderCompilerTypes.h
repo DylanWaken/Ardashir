@@ -71,7 +71,8 @@ namespace arda
          * @return True when the definition name was valid.
          */
 		template <typename Integer,
-		    eastl::enable_if_t<eastl::is_integral_v<Integer> && !eastl::is_same_v<eastl::remove_cv_t<Integer>, bool>, int> = 0>
+		    eastl::enable_if_t<eastl::is_integral_v<Integer> && !eastl::is_same_v<eastl::remove_cv_t<Integer>, bool>,
+		        int> = 0>
 		bool SetDefine(const eastl::string& Name, Integer Value)
 		{
 			const eastl::string Text = eastl::to_string(Value);

@@ -8,7 +8,6 @@
 #include "RHI/Resources/ArdaRHITensor.h"
 #include "RHI/Resources/ArdaRHITexture.h"
 #include "RHI/Config/ArdaCudaConfig.h"
-#include "RHI/Context/ArdaCudaExternalCallContext.h"
 #include "RHI/Scheduling/ArdaCudaGraph.h"
 #include <EASTL/unique_ptr.h>
 #include <typeinfo>
@@ -193,84 +192,6 @@ namespace arda
 		    size_t ParameterSize) const = 0;
 	};
 
-	/** Library state for an uncaptured recording or retained graph variant, such as handles,
-	 * descriptors and a frozen execution plan. Graph hits reuse the original prepared object.
-     * The provider retains this state through GPU completion and destroys it with the
-     * preparation context current, before destroying the borrowed stream. Own all native
-     * state here; do not share mutable handles or workspace across concurrent recordings.
-     */
-	class IArdaCudaPreparedCall
-	{
-	public:
-		/** Releases native state under the owning CUDA context after retirement or abandoned recording. */
-		virtual ~IArdaCudaPreparedCall() = default;
-
-		/** Enqueues one library operation, which may launch multiple internal kernels.
-         * Use only the supplied stream (the same stream as Prepare), preserve its ordering,
-         * and return library errors as status. Do not synchronize, select a device, begin
-         * capture, or call back into the RHI. GPU-visible state must survive in this object.
-         */
-		virtual FArdaRHIStatus Enqueue(void* Stream) = 0;
-	};
-
-	/** Reusable factory for externally defined CUDA calls; requires no compiled kernel manifest.
-     * Library headers and link dependencies belong to the adapter, not the public RHI.
-     * Factories must be thread-safe and must not own context-specific native state.
-     */
-	class IArdaCudaExternalCall
-	{
-	public:
-		/** Destroys the host-side factory; native state belongs in IArdaCudaPreparedCall. */
-		virtual ~IArdaCudaExternalCall() = default;
-
-		/** Exact plain parameter schema; addresses are resolved by the provider before Prepare. */
-		virtual FArdaCudaKernelSignature GetSignature() const noexcept = 0;
-
-		/** Host-only capability check. Default admits ContextSwitch and VulkanCiG, rejecting
-         * D3D12CiG until an adapter explicitly qualifies its library/version/operation.
-         * Must be deterministic, thread-safe, and must not initialize or call CUDA.
-         */
-		virtual FArdaRHIStatus GetSupport(const FArdaCudaCapabilities& Capabilities) const;
-
-		/** Explicit opt-in to capture and repeated replay. Enqueue must use only the supplied
-		 * stream, create no host callbacks or allocations, and leave all GPU-visible state alive
-		 * in the prepared call. Hidden configuration must be immutable or change the revision.
-		 * CiG adapters must also satisfy GetSupport's stricter restrictions. Defaults to false.
-		 */
-		virtual bool SupportsGraphCapture(const FArdaCudaCapabilities&) const noexcept
-		{
-			return false;
-		}
-
-		/** Change this value whenever hidden immutable configuration affects captured work. */
-		virtual uint64_t GetGraphCaptureRevision() const noexcept
-		{
-			return 0;
-		}
-
-		/** Calls the host support hook, translating adapter exceptions into an InvalidArgument status. */
-		[[nodiscard]] FArdaRHIStatus CheckSupport(const FArdaCudaCapabilities& Capabilities) const;
-
-		/** Optionally initializes a cache before first preparation on this context. Default returns
-         * null success for no cache. A non-null state retains this factory until device teardown;
-         * reuse stable factory instances to reuse caches. No declared resources may be accessed.
-         * The provider owns and destroys native state under this context, after all recordings retire.
-         */
-		virtual TArdaRHIResult<eastl::unique_ptr<IArdaCudaExternalCallState>> CreateContextState(
-		    const FArdaCudaExternalCallContext& Context) const;
-
-		/** Creates exclusive state under the supplied current context before any batch enqueue
-         * or CiG capture. Validate parameters and create handles/descriptors/plans here.
-         * Do not access declared resources or enqueue algorithm work: graphics may still own
-         * them. Copy Parameters; its storage is borrowed. Preparation may fail without
-         * executing earlier operations. A successful result must contain a non-null object.
-         */
-		virtual TArdaRHIResult<eastl::unique_ptr<IArdaCudaPreparedCall>> Prepare(
-		    const FArdaCudaExternalCallContext& Context,
-		    const void* Parameters,
-		    size_t ParameterSize) const = 0;
-	};
-
 	/** Patches one resource address/surface into the owned CUDA parameter object. */
 	struct FArdaCudaParameterPatch
 	{
@@ -291,8 +212,6 @@ namespace arda
 		eastl::vector<uint8_t> mParameters;
 		/** Native resource locations inside the parameter object. */
 		eastl::vector<FArdaCudaParameterPatch> mPatches;
-		/** External library factory, mutually exclusive with mEntry. May enqueue multiple internal kernels. */
-		eastl::shared_ptr<const IArdaCudaExternalCall> mExternalCall;
 		/** Optional common retained-graph metadata; ordinary raw dispatches leave this empty. */
 		eastl::shared_ptr<const FArdaCudaGraphBatch> mGraphBatch;
 	};

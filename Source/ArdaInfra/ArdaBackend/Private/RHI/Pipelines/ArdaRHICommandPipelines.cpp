@@ -1,5 +1,4 @@
 #include "RHI/Scheduling/ArdaRHICommandListImpl.h"
-#include "RHI/Resources/ArdaRHIFramebufferImpl.h"
 #include <cmath>
 #include <mutex>
 #include "RHI/Device/ArdaRHIDeviceImpl.h"
@@ -77,7 +76,7 @@ namespace arda::detail
 			}
 			auto* Resource = Cast<FArdaResource>(Empty->second.Get());
 			RetainOwned(Resource);
-			OutBindings.push_back(CaptureNativeBindings(Resource));
+			OutBindings.push_back(Resource->GetProviderObject());
 		}
 		return {};
 	}
@@ -130,8 +129,7 @@ namespace arda::detail
 		if (bIndexed)
 		{
 			const uint64_t IndexSize = mGraphicsState.mIndexFormat == EArdaRHIFormat::R16UInt ? 2u : 4u;
-			const uint64_t Available =
-			    mGraphicsState.mIndexBuffer->GetDesc().mByteSize - mGraphicsState.mIndexOffset;
+			const uint64_t Available = mGraphicsState.mIndexBuffer->GetDesc().mByteSize - mGraphicsState.mIndexOffset;
 			if ((uint64_t(Arguments.mStartIndex) + Arguments.mVertexCount) > Available / IndexSize)
 			{
 				return Invalid("Indexed draw exceeds the bound index-buffer range.");
@@ -256,9 +254,8 @@ namespace arda::detail
 		}
 		for (const auto& Viewport : State.mViewports)
 		{
-			if (!std::isfinite(Viewport.mMinX) || !std::isfinite(Viewport.mMaxX) ||
-			    !std::isfinite(Viewport.mMinY) || !std::isfinite(Viewport.mMaxY) ||
-			    !std::isfinite(Viewport.mMinZ) || !std::isfinite(Viewport.mMaxZ) ||
+			if (!std::isfinite(Viewport.mMinX) || !std::isfinite(Viewport.mMaxX) || !std::isfinite(Viewport.mMinY) ||
+			    !std::isfinite(Viewport.mMaxY) || !std::isfinite(Viewport.mMinZ) || !std::isfinite(Viewport.mMaxZ) ||
 			    Viewport.mMinX >= Viewport.mMaxX || Viewport.mMinY >= Viewport.mMaxY || Viewport.mMinZ < 0.f ||
 			    Viewport.mMinZ > 1.f || Viewport.mMaxZ < 0.f || Viewport.mMaxZ > 1.f)
 			{
@@ -341,8 +338,7 @@ namespace arda::detail
 		Native.mIndexOffset = State.mIndexOffset;
 		Native.mViewports = State.mViewports;
 		Native.mScissors = State.mScissors;
-		if (auto Status = ResolveBindings(State.mBindings, Native.mBindings, Pipeline->mDesc.mBindingLayouts);
-		    !Status)
+		if (auto Status = ResolveBindings(State.mBindings, Native.mBindings, Pipeline->mDesc.mBindingLayouts); !Status)
 		{
 			return Status;
 		}
@@ -426,8 +422,7 @@ namespace arda::detail
 		}
 		FArdaProviderComputeState Native;
 		Native.mPipeline = Pipeline->mNative;
-		if (auto Status = ResolveBindings(State.mBindings, Native.mBindings, Pipeline->mDesc.mBindingLayouts);
-		    !Status)
+		if (auto Status = ResolveBindings(State.mBindings, Native.mBindings, Pipeline->mDesc.mBindingLayouts); !Status)
 		{
 			return Status;
 		}
@@ -441,41 +436,60 @@ namespace arda::detail
 		return Status;
 	}
 
+	TArdaRHIResult<FArdaBuffer*> FArdaCommandList::ValidateIndirectBuffer(IArdaRHIBuffer& Arguments,
+	    uint64_t Offset,
+	    uint64_t MinBytes,
+	    const char* RangeError,
+	    const char* StateError) const
+	{
+		auto* Buffer = Cast<FArdaBuffer>(&Arguments);
+		if (!Buffer || !RetainOwned(Buffer))
+		{
+			return Failure<FArdaBuffer*>(WrongDevice());
+		}
+		if (!HasAnyFlags(Buffer->mDesc.mUsage, EArdaRHIBufferUsage::Indirect) || Offset % sizeof(uint32_t) ||
+		    Offset > Buffer->mDesc.mByteSize || MinBytes > Buffer->mDesc.mByteSize - Offset)
+		{
+			return Failure<FArdaBuffer*>(Invalid(RangeError));
+		}
+		const auto State = QueryBufferState(*Buffer);
+		if (!State)
+		{
+			return Failure<FArdaBuffer*>(State.mStatus);
+		}
+		if (!State.mValue.IsConsistent() ||
+		    !HasAnyFlags(State.mValue.mFacadeState, EArdaRHIResourceState::IndirectArgument))
+		{
+			return Failure<FArdaBuffer*>(FArdaRHIStatus::Error(EArdaRHIResult::InvalidState, StateError));
+		}
+		return {Buffer, {}};
+	}
+
 	FArdaRHIStatus FArdaCommandList::DrawIndirect(IArdaRHIBuffer& Arguments,
 	    uint64_t Offset,
 	    uint32_t DrawCount,
 	    uint32_t Stride)
 	{
-		auto* Buffer = Cast<FArdaBuffer>(&Arguments);
 		constexpr uint32_t ArgumentSize = 4u * sizeof(uint32_t);
 		const uint32_t ResolvedStride = Stride ? Stride : ArgumentSize;
-		if (!Buffer || !RetainOwned(Buffer))
-		{
-			return WrongDevice();
-		}
-		if (!HasAnyFlags(Buffer->mDesc.mUsage, EArdaRHIBufferUsage::Indirect) || DrawCount == 0 ||
-		    Offset % sizeof(uint32_t) || ResolvedStride % sizeof(uint32_t) || ResolvedStride < ArgumentSize ||
-		    Offset > Buffer->mDesc.mByteSize ||
-		    static_cast<uint64_t>(DrawCount - 1) * ResolvedStride + ArgumentSize > Buffer->mDesc.mByteSize - Offset)
+		if (DrawCount == 0 || ResolvedStride % sizeof(uint32_t) || ResolvedStride < ArgumentSize)
 		{
 			return Invalid("Indirect draw arguments require DWORD alignment, valid ranges, and Indirect usage.");
 		}
-		const auto State = QueryBufferState(*Buffer);
-		if (!State)
+		auto Buffer = ValidateIndirectBuffer(Arguments,
+		    Offset,
+		    static_cast<uint64_t>(DrawCount - 1) * ResolvedStride + ArgumentSize,
+		    "Indirect draw arguments require DWORD alignment, valid ranges, and Indirect usage.",
+		    "Indirect draw arguments must be in IndirectArgument state across facade, backend, and native tracking.");
+		if (!Buffer)
 		{
-			return State.mStatus;
-		}
-		if (!State.mValue.IsConsistent() ||
-		    !HasAnyFlags(State.mValue.mFacadeState, EArdaRHIResourceState::IndirectArgument))
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState,
-			    "Indirect draw arguments must be in IndirectArgument state across facade, backend, and native tracking.");
+			return Buffer.mStatus;
 		}
 		if (auto Status = ValidateWork(EArdaPipelineKind::Graphics); !Status)
 		{
 			return Status;
 		}
-		return mNative->DrawIndirect(Buffer->mNative, Offset, DrawCount, ResolvedStride);
+		return mNative->DrawIndirect(Buffer.mValue->mNative, Offset, DrawCount, ResolvedStride);
 	}
 
 	FArdaRHIStatus FArdaCommandList::DrawIndexedIndirect(IArdaRHIBuffer& Arguments,
@@ -483,31 +497,21 @@ namespace arda::detail
 	    uint32_t DrawCount,
 	    uint32_t Stride)
 	{
-		auto* Buffer = Cast<FArdaBuffer>(&Arguments);
 		constexpr uint32_t ArgumentSize = 5u * sizeof(uint32_t);
 		const uint32_t ResolvedStride = Stride ? Stride : ArgumentSize;
-		if (!Buffer || !RetainOwned(Buffer))
-		{
-			return WrongDevice();
-		}
-		if (!HasAnyFlags(Buffer->mDesc.mUsage, EArdaRHIBufferUsage::Indirect) || DrawCount == 0 ||
-		    Offset % sizeof(uint32_t) || ResolvedStride % sizeof(uint32_t) || ResolvedStride < ArgumentSize ||
-		    Offset > Buffer->mDesc.mByteSize ||
-		    static_cast<uint64_t>(DrawCount - 1) * ResolvedStride + ArgumentSize > Buffer->mDesc.mByteSize - Offset)
+		if (DrawCount == 0 || ResolvedStride % sizeof(uint32_t) || ResolvedStride < ArgumentSize)
 		{
 			return Invalid(
 			    "Indexed indirect draw arguments require DWORD alignment, valid ranges, and Indirect usage.");
 		}
-		const auto State = QueryBufferState(*Buffer);
-		if (!State)
+		auto Buffer = ValidateIndirectBuffer(Arguments,
+		    Offset,
+		    static_cast<uint64_t>(DrawCount - 1) * ResolvedStride + ArgumentSize,
+		    "Indexed indirect draw arguments require DWORD alignment, valid ranges, and Indirect usage.",
+		    "Indexed indirect draw arguments must be in IndirectArgument state across facade, backend, and native tracking.");
+		if (!Buffer)
 		{
-			return State.mStatus;
-		}
-		if (!State.mValue.IsConsistent() ||
-		    !HasAnyFlags(State.mValue.mFacadeState, EArdaRHIResourceState::IndirectArgument))
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState,
-			    "Indexed indirect draw arguments must be in IndirectArgument state across facade, backend, and native tracking.");
+			return Buffer.mStatus;
 		}
 		if (auto Status = ValidateWork(EArdaPipelineKind::Graphics); !Status)
 		{
@@ -517,39 +521,25 @@ namespace arda::detail
 		{
 			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState, "Indexed draws require an index buffer.");
 		}
-		return mNative->DrawIndexedIndirect(Buffer->mNative, Offset, DrawCount, ResolvedStride);
+		return mNative->DrawIndexedIndirect(Buffer.mValue->mNative, Offset, DrawCount, ResolvedStride);
 	}
 
 	FArdaRHIStatus FArdaCommandList::DispatchIndirect(IArdaRHIBuffer& Arguments, uint64_t Offset)
 	{
-		auto* Buffer = Cast<FArdaBuffer>(&Arguments);
-		constexpr uint64_t ArgumentSize = 3u * sizeof(uint32_t);
-		if (!Buffer || !RetainOwned(Buffer))
+		auto Buffer = ValidateIndirectBuffer(Arguments,
+		    Offset,
+		    3u * sizeof(uint32_t),
+		    "Indirect dispatch arguments require DWORD alignment, a valid range, and Indirect usage.",
+		    "Indirect dispatch arguments must be in IndirectArgument state across facade, backend, and native tracking.");
+		if (!Buffer)
 		{
-			return WrongDevice();
-		}
-		if (!HasAnyFlags(Buffer->mDesc.mUsage, EArdaRHIBufferUsage::Indirect) || Offset % sizeof(uint32_t) ||
-		    Offset > Buffer->mDesc.mByteSize || ArgumentSize > Buffer->mDesc.mByteSize - Offset)
-		{
-			return Invalid(
-			    "Indirect dispatch arguments require DWORD alignment, a valid range, and Indirect usage.");
-		}
-		const auto State = QueryBufferState(*Buffer);
-		if (!State)
-		{
-			return State.mStatus;
-		}
-		if (!State.mValue.IsConsistent() ||
-		    !HasAnyFlags(State.mValue.mFacadeState, EArdaRHIResourceState::IndirectArgument))
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState,
-			    "Indirect dispatch arguments must be in IndirectArgument state across facade, backend, and native tracking.");
+			return Buffer.mStatus;
 		}
 		if (auto Status = ValidateWork(EArdaPipelineKind::Compute); !Status)
 		{
 			return Status;
 		}
-		return mNative->DispatchIndirect(Buffer->mNative, Offset);
+		return mNative->DispatchIndirect(Buffer.mValue->mNative, Offset);
 	}
 
 	FArdaRHIStatus FArdaCommandList::SetMeshletState(const FArdaRHIMeshletState& State)
@@ -577,8 +567,7 @@ namespace arda::detail
 		Native.mFramebuffer = Framebuffer->mNative;
 		Native.mViewports = State.mViewports;
 		Native.mScissors = State.mScissors;
-		if (auto Status = ResolveBindings(State.mBindings, Native.mBindings, Pipeline->mDesc.mBindingLayouts);
-		    !Status)
+		if (auto Status = ResolveBindings(State.mBindings, Native.mBindings, Pipeline->mDesc.mBindingLayouts); !Status)
 		{
 			return Status;
 		}
@@ -635,9 +624,8 @@ namespace arda::detail
 			}
 			Native.mShaderTable = Table->mNative;
 		}
-		if (auto Status = ResolveBindings(State.mBindings,
-		        Native.mBindings,
-		        Table->mPipeline->GetDesc().mGlobalBindingLayouts);
+		if (auto Status =
+		        ResolveBindings(State.mBindings, Native.mBindings, Table->mPipeline->GetDesc().mGlobalBindingLayouts);
 		    !Status)
 		{
 			return Status;
@@ -686,90 +674,20 @@ namespace arda::detail
 		{
 			return Unsupported("Indirect ray dispatch is unsupported by this device.");
 		}
-		auto* Buffer = Cast<FArdaBuffer>(&Arguments);
-		if (!Buffer || !RetainOwned(Buffer))
+		auto Buffer = ValidateIndirectBuffer(Arguments,
+		    Offset,
+		    3u * sizeof(uint32_t),
+		    "Indirect ray-dispatch arguments are invalid.",
+		    "Indirect ray-dispatch arguments must be in IndirectArgument state across facade, backend, and native tracking.");
+		if (!Buffer)
 		{
-			return WrongDevice();
-		}
-		if (!HasAnyFlags(Buffer->mDesc.mUsage, EArdaRHIBufferUsage::Indirect) || Offset % sizeof(uint32_t) ||
-		    Offset > Buffer->mDesc.mByteSize || sizeof(uint32_t) * 3 > Buffer->mDesc.mByteSize - Offset)
-		{
-			return Invalid("Indirect ray-dispatch arguments are invalid.");
-		}
-		const auto State = QueryBufferState(*Buffer);
-		if (!State)
-		{
-			return State.mStatus;
-		}
-		if (!State.mValue.IsConsistent() ||
-		    !HasAnyFlags(State.mValue.mFacadeState, EArdaRHIResourceState::IndirectArgument))
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState,
-			    "Indirect ray-dispatch arguments must be in IndirectArgument state across facade, backend, and native tracking.");
+			return Buffer.mStatus;
 		}
 		if (auto Status = ValidateWork(EArdaPipelineKind::RayTracing); !Status)
 		{
 			return Status;
 		}
-		return mNative->DispatchRaysIndirect(Buffer->mNative, Offset);
-	}
-
-	FArdaRHIStatus FArdaCommandList::DispatchShaderBundle(IArdaRHIShaderBundle& Resource)
-	{
-		auto* Bundle = Cast<FArdaShaderBundle>(&Resource);
-		if (!Bundle || !RetainOwned(Bundle))
-		{
-			return WrongDevice();
-		}
-		if (!mDevice->GetCapabilities().mbShaderBundleDispatch)
-		{
-			return Unsupported("Shader bundles are unsupported by this device.");
-		}
-		std::lock_guard<std::mutex> Lock(Bundle->mMutex);
-		for (const auto& Record : Bundle->mRecords)
-		{
-			FArdaRHIStatus Status;
-			if (Record.mComputePipeline)
-			{
-				FArdaRHIComputeState State;
-				State.mPipeline = Record.mComputePipeline;
-				State.mBindings = Record.mBindings;
-				Status = SetComputeState(State);
-			}
-			else
-			{
-				if (!mMeshletState.mFramebuffer)
-				{
-					return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState,
-					    "Mesh bundles require an active mesh framebuffer and raster state.");
-				}
-				FArdaRHIMeshletState State = mMeshletState;
-				State.mPipeline = Record.mMeshPipeline;
-				State.mBindings = Record.mBindings;
-				Status = SetMeshletState(State);
-			}
-			if (!Status)
-			{
-				return Status;
-			}
-			if (!Record.mLocalArguments.empty())
-			{
-				SetPushConstants(Record.mLocalArguments.data(), Record.mLocalArguments.size());
-			}
-			if (Record.mComputePipeline)
-			{
-				Dispatch(Record.mGroupsX, Record.mGroupsY, Record.mGroupsZ);
-			}
-			else
-			{
-				Status = DispatchMesh(Record.mGroupsX, Record.mGroupsY, Record.mGroupsZ);
-				if (!Status)
-				{
-					return Status;
-				}
-			}
-		}
-		return {};
+		return mNative->DispatchRaysIndirect(Buffer.mValue->mNative, Offset);
 	}
 
 	FArdaRHIStatus FArdaCommandList::DispatchWorkGraph(IArdaRHIWorkGraphPipeline& Resource,
@@ -800,8 +718,7 @@ namespace arda::detail
 		{
 			return Status;
 		}
-		const auto Status =
-		    mNative->DispatchWorkGraph(Pipeline->mNative, Records, RecordCount, RecordStride, Bindings);
+		const auto Status = mNative->DispatchWorkGraph(Pipeline->mNative, Records, RecordCount, RecordStride, Bindings);
 		if (Status)
 		{
 			mPipelineKind = EArdaPipelineKind::None;

@@ -1,25 +1,7 @@
-# Reuse the existing Cornell renderer, shaders and window loop; only launcher defaults differ.
-get_target_property(CORNELL_DENOISING_SOURCES CornellBox SOURCES)
-add_executable(CornellDenoising ${CORNELL_DENOISING_SOURCES})
-target_compile_features(CornellDenoising PRIVATE cxx_std_17)
-target_compile_definitions(CornellDenoising PRIVATE GLFW_INCLUDE_NONE ARDA_CORNELL_REQUIRE_DENOISING)
-target_include_directories(CornellDenoising PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}/../CornellBox/Private"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../CornellBox/Public")
-target_precompile_headers(CornellDenoising PRIVATE ../CornellBox/Private/ArdaCornellBoxPch.h)
-target_link_libraries(CornellDenoising PRIVATE
-    ArdaExampleNodes Ardashir::ArdaBackend Ardashir::ArdaDependencyGraph Ardashir::ArdaMath glfw)
-if(WIN32)
-    target_compile_definitions(CornellDenoising PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
-endif()
-if(ARDASHIR_BACKEND_VULKAN)
-    target_compile_definitions(CornellDenoising PRIVATE ARDA_TEST_WITH_VULKAN)
-endif()
-if(TARGET Vulkan::Headers)
-    target_link_libraries(CornellDenoising PRIVATE Vulkan::Headers)
-elseif(TARGET Vulkan-Headers)
-    target_link_libraries(CornellDenoising PRIVATE Vulkan-Headers)
-endif()
+# Reuse the compiled CornellBoxCore library; only launcher defaults differ.
+add_executable(CornellDenoising ../CornellBox/ArdaCornellBoxMain.cpp)
+target_compile_definitions(CornellDenoising PRIVATE ARDA_CORNELL_REQUIRE_DENOISING)
+target_link_libraries(CornellDenoising PRIVATE CornellBoxCore)
 ardashir_test_validation(CornellDenoising OPTIONAL)
 if(WIN32 AND ARDASHIR_BACKEND_D3D12)
     ardashir_deploy_d3d12_agility(CornellDenoising)

@@ -15,11 +15,6 @@ namespace arda
 			return "FArdaCheckRequiredFeaturesRule";
 		}
 
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return true;
-		}
-
 		FArdaRHIStatus Compile(const FArdaInductorGraph& Graph, FArdaInductorCompileResult& Result) const;
 	};
 }

@@ -49,8 +49,7 @@ namespace arda::inductor_detail
 		const auto QueueAvailable = [&](EArdaRHIQueueType Queue)
 		{
 			return !G.mDevice ||
-			    (G.mDevice->IsQueueSupported(Queue) &&
-			        G.mDevice->GetFeatures()->Supports("queue.gpu-waits"));
+			    (G.mDevice->IsQueueSupported(Queue) && G.mDevice->GetFeatures()->Supports("queue.gpu-waits"));
 		};
 		const bool CopyAvailable =
 		    !GraphicsOnly && EnableCopy && G.mOptions.mbEnableCopyQueue && QueueAvailable(EArdaRHIQueueType::Copy);
@@ -165,33 +164,6 @@ namespace arda::inductor_detail
 		}
 	}
 
-	void BuildCudaBatches(const FArdaDependencyGraph::FArdaImpl& Graph, FArdaInductorCompileResult& R)
-	{
-		R.mCudaBatches.clear();
-		eastl::vector<FArdaHandle> Batch;
-		for (const auto Handle : R.mExecutionOrder)
-		{
-			const auto& Node = Graph.mTopology.TryGetNode(Handle)->mPayload;
-			if (IsDeclaration(Graph, Node))
-			{
-				continue;
-			}
-			if (Node.mDefinition->mKind == EArdaDependencyNodeKind::Cuda)
-			{
-				Batch.push_back(Handle);
-			}
-			else if (!Batch.empty())
-			{
-				R.mCudaBatches.push_back(eastl::move(Batch));
-				Batch.clear();
-			}
-		}
-		if (!Batch.empty())
-		{
-			R.mCudaBatches.push_back(eastl::move(Batch));
-		}
-	}
-
 	FArdaRHIStatus ValidateQueueAssignment(const FArdaInductorQueueContext& Graph,
 	    const FArdaInductorCompileResult& Result)
 	{
@@ -215,7 +187,8 @@ namespace arda::inductor_detail
 			}
 			if (Graph.mDevice &&
 			    (!Graph.mDevice->IsQueueSupported(Queue) ||
-			        (Queue != EArdaRHIQueueType::Graphics && !Graph.mDevice->GetFeatures()->Supports("queue.gpu-waits"))))
+			        (Queue != EArdaRHIQueueType::Graphics &&
+			            !Graph.mDevice->GetFeatures()->Supports("queue.gpu-waits"))))
 			{
 				return Error("A queue rule selected a queue without the required device support or GPU waits.");
 			}
@@ -285,8 +258,7 @@ namespace arda::inductor_detail
 			return Error("The Inductor queue rule threw an exception; compilation was not published.");
 		}
 		if (Candidate.mExecutionOrder != Result.mExecutionOrder ||
-		    Candidate.mMemoryDependencies != Result.mMemoryDependencies ||
-		    Candidate.mCudaBatches != Result.mCudaBatches)
+		    Candidate.mMemoryDependencies != Result.mMemoryDependencies)
 		{
 			return Error("A queue rule must preserve the selected node order and memory dependencies.");
 		}
@@ -312,7 +284,6 @@ namespace arda::inductor_detail
 				}
 			}
 		}
-		BuildCudaBatches(Graph, Result);
 		return {};
 	}
 }

@@ -63,26 +63,11 @@ namespace arda
 		/** Stores the debug name. */
 		eastl::string mDebugName;
 
-		/**
-         * Compares two values for equality.
-         * @param O The o.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		bool operator==(const FArdaRHISamplerDesc& O) const noexcept;
 	};
 
-	/**
-     * Tests for the requested h value.
-     * @param Value The value.
-     * @return The requested numeric value.
-     */
 	[[nodiscard]] size_t HashValue(const FArdaRHISamplerDesc& Value) noexcept;
 
-	/**
-     * Validates the descriptor.
-     * @param Value The value.
-     * @return A status describing whether the operation succeeded.
-     */
 	[[nodiscard]] FArdaRHIStatus Validate(const FArdaRHISamplerDesc& Value) noexcept;
 
 	// ================================
@@ -93,10 +78,6 @@ namespace arda
 	class IArdaRHISampler : public virtual IArdaRHIResource
 	{
 	public:
-		/**
-         * Returns the desc.
-         * @return A reference to the requested value.
-         */
 		[[nodiscard]] virtual const FArdaRHISamplerDesc& GetDesc() const noexcept = 0;
 	};
 }

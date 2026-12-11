@@ -54,10 +54,6 @@ namespace arda
 	class IArdaRHIBindingSet : public virtual IArdaRHIResource
 	{
 	public:
-		/**
-         * Returns the desc.
-         * @return A reference to the requested value.
-         */
 		[[nodiscard]] virtual const FArdaRHIBindingSetDesc& GetDesc() const noexcept = 0;
 	};
 }

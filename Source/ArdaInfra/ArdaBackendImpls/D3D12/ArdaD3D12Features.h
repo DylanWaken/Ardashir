@@ -58,14 +58,14 @@ namespace arda
 		};
 
 		template <class T>
-		struct TD3D12NamedValue
+		struct TArdaD3D12NamedValue
 		{
 			T mValue;
 			const char* mName;
 		};
 
 		template <class T>
-		struct TD3D12VideoLevel
+		struct TArdaD3D12VideoLevel
 		{
 			T mValue;
 			uint64_t mLevel;
@@ -102,7 +102,7 @@ namespace arda
 		void ReadD3D12VideoProfiles(FArdaBackendFeatureList& Features,
 		    ID3D12VideoDevice& Video,
 		    UINT Node,
-		    const TD3D12NamedValue<D3D12_VIDEO_ENCODER_CODEC>& Codec,
+		    const TArdaD3D12NamedValue<D3D12_VIDEO_ENCODER_CODEC>& Codec,
 		    const ProfilesType& Profiles,
 		    const LevelsType& Levels,
 		    LevelType,

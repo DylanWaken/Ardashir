@@ -1,5 +1,5 @@
 #include "RHI/Config/ArdaRHICapabilities.h"
-#include "RHI/Config/ArdaRHIStatus.h"
+#include "RHI/Config/ArdaRHIValidation.h"
 #include "RHI/Resources/ArdaRHIFormat.h"
 #include "RHI/Resources/ArdaRHITexture.h"
 #include "RHI/Scheduling/ArdaRHIResourceStates.h"
@@ -14,10 +14,8 @@ namespace arda
 {
 	namespace
 	{
-		FArdaRHIStatus Invalid(const char* Message)
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, Message);
-		}
+		using detail::Invalid;
+		using detail::Unsupported;
 
 		template <typename Descriptor, typename Usage>
 		bool AllowsInitialState(const Descriptor& Desc, EArdaRHIResourceState State, Usage RequiredUsage)
@@ -261,10 +259,6 @@ namespace arda
 		{
 			return Status;
 		}
-		const auto Unsupported = [](const char* Message)
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, Message);
-		};
 		const bool b1D = D.mDimension == EArdaRHITextureDimension::Texture1D ||
 		    D.mDimension == EArdaRHITextureDimension::Texture1DArray;
 		const bool b3D = D.mDimension == EArdaRHITextureDimension::Texture3D;

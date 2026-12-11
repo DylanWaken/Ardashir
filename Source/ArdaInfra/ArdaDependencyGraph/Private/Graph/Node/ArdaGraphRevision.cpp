@@ -1,16 +1,12 @@
 #include "Graph/Node/ArdaDependencyGraph.h"
 #include "Graph/Node/ArdaGraphEdit.h"
+#include "Graph/Node/ArdaGraphDescriptionArchive.h"
 #include "Graph/Node/ArdaGraphRevisionState.h"
-#include "Graph/Node/ArdaGraphConstructionKey.h"
-#include "Graph/Node/ArdaGraphClone.h"
-#include "Graph/Node/ArdaGraphExternalValues.h"
-#include "Graph/Node/ArdaGraphEditOrdering.h"
 #include "Graph/Node/ArdaGraphRecordingScope.h"
 #include "Inductor/Preprocess/ArdaPreprocessor.h"
 #include "Graph/Node/ArdaDependencyKey.h"
-#include "Graph/Node/ArdaDependencyGraphStatus.h"
 #include "Inductor/Compiler/ArdaInductor.h"
-#include "Inductor/Rules/ArdaInductorRequirements.h"
+#include "Inductor/Rules/ArdaInductorGraphInternal.h"
 #include "ArdaBackend.h"
 
 namespace arda
@@ -20,7 +16,6 @@ namespace arda
 		void RetireCachedRevision(FArdaDependencyGraph::FArdaImpl& Graph,
 		    const FArdaDependencyGraph::FArdaImpl* Persistent)
 		{
-			CancelArdaInductorTimingOptimization(Graph);
 			if (&Graph != Persistent && Graph.mCompile.mExecution->mRuntime)
 			{
 				// A copied compile result may retain execution ownership after cache eviction.
@@ -437,7 +432,6 @@ namespace arda
 		// A revision switch must retire shared imports and mutable node state before another runtime uses them.
 		if (State.mPersistent && State.mPersistent != Selected)
 		{
-			CancelArdaInductorTimingOptimization(*State.mPersistent);
 			if (State.mPersistent->mCompile.mExecution->mRuntime)
 			{
 				if (auto Status = State.mPersistent->mCompile.mExecution->mRuntime->WaitAll(); !Status)

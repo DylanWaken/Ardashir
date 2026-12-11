@@ -2,35 +2,12 @@
 #pragma once
 
 #include "RHI/Providers/ArdaProviderObject.h"
-#include "RHI/Resources/ArdaComputeAccess.h"
 #include "RHI/Resources/ArdaRHIAccelerationStructures.h"
 #include "RHI/Scheduling/ArdaRHIDrawTypes.h"
-#include "RHI/Scheduling/ArdaRHINativeOperation.h"
 #include <EASTL/vector.h>
 
 namespace arda
 {
-	// ================================
-	// Native operation packets
-	// ================================
-
-	/** Backend object and resolved view of one declared native operation binding. */
-	struct FArdaProviderNativeOperationBinding
-	{
-		FArdaProviderObjectRef mObject;
-		EArdaRHIResourceType mType = EArdaRHIResourceType::Buffer;
-		EArdaComputeAccess mAccess = EArdaComputeAccess::Read;
-		FArdaRHIBufferRange mBufferRange;
-		FArdaRHITextureSubresourceRange mTextureRange;
-	};
-
-	/** Recordable operation packet. Its shared owner retains the original RHI resource references. */
-	struct FArdaProviderNativeOperation
-	{
-		eastl::shared_ptr<const IArdaRHINativeOperation> mOperation;
-		eastl::vector<FArdaProviderNativeOperationBinding> mBindings;
-	};
-
 	// ================================
 	// Graphics and compute command state
 	// ================================

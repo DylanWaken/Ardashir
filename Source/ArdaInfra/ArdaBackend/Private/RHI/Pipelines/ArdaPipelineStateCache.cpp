@@ -1,12 +1,10 @@
-#include <EASTL/algorithm.h>
-#include <EASTL/type_traits.h>
-#include <EASTL/unique_ptr.h>
+#include "RHI/Config/ArdaRHIValidation.h"
 #include "RHI/Device/ArdaRHIDevice.h"
 #include "RHI/Pipelines/ArdaPipelineStateCache.h"
-#include "RHI/Context/ArdaPipelineCacheContext.h"
+#include "RHI/Pipelines/ArdaRHIPipelineHash.h"
 
-#include "RHI/Resources/ArdaHash.h"
-
+#include <EASTL/unique_ptr.h>
+#include <EASTL/unordered_map.h>
 #include <condition_variable>
 #include <mutex>
 
@@ -14,242 +12,16 @@ namespace arda
 {
 	namespace
 	{
+		using detail::Invalid;
 
-		FArdaRHIStatus Invalid(const char* Message)
+		struct FArdaPipelineDescHash
 		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, Message);
-		}
-
-		class FArdaStablePipelineHasher
-		{
-		public:
-			template <typename T,
-			    eastl::enable_if_t<eastl::is_integral_v<T> && !eastl::is_same_v<eastl::remove_cv_t<T>, bool>, int> = 0>
-			void Add(T Value) noexcept
+			template <typename Desc>
+			size_t operator()(const Desc& Value) const noexcept
 			{
-				AddUnsigned(static_cast<uint64_t>(Value));
+				return arda::HashValue(Value);
 			}
-
-			void Add(bool Value) noexcept
-			{
-				AddUnsigned(Value ? 1u : 0u);
-			}
-
-			template <typename T>
-			void AddEnum(T Value) noexcept
-			{
-				AddUnsigned(static_cast<uint64_t>(Value));
-			}
-
-			void AddString(const eastl::string& Value) noexcept
-			{
-				Add(Value.size());
-				AppendArdaFnv1a64(mHash, Value.data(), Value.size());
-			}
-
-			uint64_t Finish() const noexcept
-			{
-				return FinishArdaPersistentHash(mHash);
-			}
-
-		private:
-			void AddUnsigned(uint64_t Value) noexcept
-			{
-				AppendArdaFnv1a64LittleEndian(mHash, Value);
-			}
-
-			uint64_t mHash = arda::ArdaFnv1a64OffsetBasis;
 		};
-
-		void HashShader(FArdaStablePipelineHasher& Hash, const FArdaRHIShaderRef& Shader) noexcept
-		{
-			Hash.Add(Shader ? Shader->GetPersistentCacheHash() : 0);
-		}
-
-		void HashBindingLayout(FArdaStablePipelineHasher& Hash, const FArdaRHIBindingLayoutRef& Layout) noexcept
-		{
-			if (!Layout)
-			{
-				Hash.Add(0);
-				return;
-			}
-			Hash.Add(1);
-			const auto& Desc = Layout->GetDesc();
-			const auto* Bindless = Layout->GetBindlessDesc();
-			Hash.Add(Bindless != nullptr);
-			if (Bindless)
-			{
-				Bindless->VisitSemantics(
-				    [&Hash](uint64_t Value)
-				    {
-					    Hash.Add(Value);
-				    });
-			}
-			Hash.AddEnum(Desc.mVisibility);
-			Hash.Add(Desc.mRegisterSpace);
-			Hash.Add(Desc.mbRegisterSpaceIsDescriptorSet);
-			Hash.Add(Desc.mItems.size());
-			for (const auto& Item : Desc.mItems)
-			{
-				Hash.Add(Item.mSlot);
-				Hash.Add(Item.mArraySize);
-				Hash.AddEnum(Item.mType);
-			}
-		}
-
-		void HashInputLayout(FArdaStablePipelineHasher& Hash, const FArdaRHIInputLayoutRef& Layout) noexcept
-		{
-			if (!Layout)
-			{
-				Hash.Add(0);
-				return;
-			}
-			Hash.Add(1);
-			const auto& Desc = Layout->GetDesc();
-			Hash.Add(Desc.mAttributes.size());
-			for (const auto& Attribute : Desc.mAttributes)
-			{
-				Hash.AddString(Attribute.mSemanticName);
-				Hash.AddEnum(Attribute.mFormat);
-				Hash.Add(Attribute.mArraySize);
-				Hash.Add(Attribute.mBufferIndex);
-				Hash.Add(Attribute.mOffset);
-				Hash.Add(Attribute.mElementStride);
-				Hash.Add(Attribute.mbInstanced);
-			}
-		}
-
-		void HashLayouts(FArdaStablePipelineHasher& Hash,
-		    const eastl::vector<FArdaRHIBindingLayoutRef>& Layouts) noexcept
-		{
-			Hash.Add(Layouts.size());
-			for (const auto& Layout : Layouts)
-			{
-				HashBindingLayout(Hash, Layout);
-			}
-		}
-
-		template <typename PipelineDesc>
-		void HashRasterFixedFunctionState(FArdaStablePipelineHasher& Hash, const PipelineDesc& Desc) noexcept
-		{
-			Hash.Add(Desc.mBlendState.mbAlphaToCoverage);
-			for (const auto& Target : Desc.mBlendState.mTargets)
-			{
-				Hash.Add(Target.mbEnable);
-				Hash.AddEnum(Target.mSourceColor);
-				Hash.AddEnum(Target.mDestinationColor);
-				Hash.AddEnum(Target.mSourceAlpha);
-				Hash.AddEnum(Target.mDestinationAlpha);
-			}
-			Hash.AddEnum(Desc.mRasterState.mFillMode);
-			Hash.AddEnum(Desc.mRasterState.mCullMode);
-			Hash.Add(Desc.mRasterState.mbFrontCounterClockwise);
-			Hash.Add(Desc.mRasterState.mbDepthClip);
-			Hash.Add(Desc.mRasterState.mbScissor);
-			Hash.Add(Desc.mDepthStencilState.mbDepthTest);
-			Hash.Add(Desc.mDepthStencilState.mbDepthWrite);
-			Hash.AddEnum(Desc.mDepthStencilState.mDepthFunc);
-			Hash.Add(Desc.mColorFormats.size());
-			for (auto Format : Desc.mColorFormats)
-			{
-				Hash.AddEnum(Format);
-			}
-			Hash.AddEnum(Desc.mDepthFormat);
-			Hash.Add(Desc.mSampleCount);
-		}
-
-		uint64_t PersistentKey(const FArdaRHIComputePipelineDesc& Desc) noexcept
-		{
-			FArdaStablePipelineHasher Hash;
-			Hash.Add(0x434F4D50555445ull);
-			HashShader(Hash, Desc.mComputeShader);
-			HashLayouts(Hash, Desc.mBindingLayouts);
-			if (!Desc.mExtension.mId.empty())
-			{
-				Hash.AddString(Desc.mExtension.mId);
-				Hash.Add(Desc.mExtension.mArguments.size());
-				for (const auto Word : Desc.mExtension.mArguments)
-				{
-					Hash.Add(Word);
-				}
-			}
-			return Hash.Finish();
-		}
-
-		uint64_t PersistentKey(const FArdaRHIGraphicsPipelineDesc& Desc) noexcept
-		{
-			FArdaStablePipelineHasher Hash;
-			Hash.Add(0x47524150484943ull);
-			Hash.AddEnum(Desc.mTopology);
-			Hash.Add(Desc.mPatchControlPoints);
-			HashInputLayout(Hash, Desc.mInputLayout);
-			HashShader(Hash, Desc.mVertexShader);
-			HashShader(Hash, Desc.mHullShader);
-			HashShader(Hash, Desc.mDomainShader);
-			HashShader(Hash, Desc.mGeometryShader);
-			HashShader(Hash, Desc.mPixelShader);
-			HashLayouts(Hash, Desc.mBindingLayouts);
-			HashRasterFixedFunctionState(Hash, Desc);
-			return Hash.Finish();
-		}
-
-		uint64_t PersistentKey(const FArdaRHIMeshletPipelineDesc& Desc) noexcept
-		{
-			FArdaStablePipelineHasher Hash;
-			Hash.Add(0x4D4553484C4554ull);
-			Hash.AddEnum(Desc.mTopology);
-			HashShader(Hash, Desc.mAmplificationShader);
-			HashShader(Hash, Desc.mMeshShader);
-			HashShader(Hash, Desc.mPixelShader);
-			HashLayouts(Hash, Desc.mBindingLayouts);
-			HashRasterFixedFunctionState(Hash, Desc);
-			return Hash.Finish();
-		}
-
-		uint64_t PersistentKey(const FArdaRHIRayTracingPipelineDesc& Desc) noexcept
-		{
-			FArdaStablePipelineHasher Hash;
-			Hash.Add(0x52415954524143ull);
-			Hash.Add(Desc.mShaders.size());
-			for (const auto& Shader : Desc.mShaders)
-			{
-				Hash.AddString(Shader.mExportName);
-				HashShader(Hash, Shader.mShader);
-				HashBindingLayout(Hash, Shader.mLocalBindingLayout);
-			}
-			Hash.Add(Desc.mHitGroups.size());
-			for (const auto& Group : Desc.mHitGroups)
-			{
-				Hash.AddString(Group.mExportName);
-				HashShader(Hash, Group.mClosestHitShader);
-				HashShader(Hash, Group.mAnyHitShader);
-				HashShader(Hash, Group.mIntersectionShader);
-				HashBindingLayout(Hash, Group.mLocalBindingLayout);
-				Hash.Add(Group.mbProceduralPrimitive);
-			}
-			HashLayouts(Hash, Desc.mGlobalBindingLayouts);
-			Hash.Add(Desc.mMaxPayloadSize);
-			Hash.Add(Desc.mMaxAttributeSize);
-			Hash.Add(Desc.mMaxRecursionDepth);
-			Hash.Add(Desc.mbAllowOpacityMicromaps);
-			return Hash.Finish();
-		}
-
-		uint64_t PersistentKey(const FArdaRHIWorkGraphPipelineDesc& Desc) noexcept
-		{
-			FArdaStablePipelineHasher Hash;
-			Hash.Add(0x574F524B475241ull);
-			Hash.AddString(Desc.mProgramName);
-			Hash.AddString(Desc.mEntryPoint);
-			Hash.Add(Desc.mShaders.size());
-			for (const auto& Shader : Desc.mShaders)
-			{
-				HashShader(Hash, Shader);
-			}
-			HashLayouts(Hash, Desc.mGlobalBindingLayouts);
-			Hash.Add(Desc.mMaxInputRecords);
-			return Hash.Finish();
-		}
 
 		auto CreatePipeline(IArdaRHIDevice& Device, const FArdaRHIComputePipelineDesc& Desc)
 		{
@@ -295,7 +67,7 @@ namespace arda
 			eastl::vector<EArdaRHIFormat> ColorFormats;
 			ColorFormats.reserve(FramebufferDesc.mColorAttachments.size());
 			uint32_t SampleCount = 0;
-			auto consumeAttachment = [&SampleCount](const FArdaRHIFramebufferTarget& Target,
+			auto ConsumeAttachment = [&SampleCount](const FArdaRHIFramebufferTarget& Target,
 			                             EArdaRHIFormat& OutFormat) -> FArdaRHIStatus
 			{
 				if (!Target.mTexture)
@@ -320,7 +92,7 @@ namespace arda
 			for (const auto& Target : FramebufferDesc.mColorAttachments)
 			{
 				EArdaRHIFormat Format = EArdaRHIFormat::Unknown;
-				if (auto Status = consumeAttachment(Target, Format); !Status)
+				if (auto Status = ConsumeAttachment(Target, Format); !Status)
 				{
 					return Status;
 				}
@@ -330,7 +102,7 @@ namespace arda
 			EArdaRHIFormat DepthFormat = EArdaRHIFormat::Unknown;
 			if (FramebufferDesc.mDepthAttachment.mTexture)
 			{
-				if (auto Status = consumeAttachment(FramebufferDesc.mDepthAttachment, DepthFormat); !Status)
+				if (auto Status = ConsumeAttachment(FramebufferDesc.mDepthAttachment, DepthFormat); !Status)
 				{
 					return Status;
 				}
@@ -371,164 +143,186 @@ namespace arda
 		}
 	}
 
-	template <typename Entry>
-	void FArdaPipelineStateCache::FArdaImpl::EvictTo(eastl::vector<Entry>& Entries, size_t Capacity)
+	struct FArdaPipelineStateCache::FArdaImpl
 	{
-		while (Entries.size() > Capacity)
+		template <typename Pipeline>
+		struct TArdaEntry
 		{
-			auto Victim = Entries.end();
-			for (auto It = Entries.begin(); It != Entries.end(); ++It)
+			Pipeline mPipeline;
+			uint64_t mLastUse = 0;
+			bool mbInFlight = false;
+		};
+
+		template <typename Desc, typename Pipeline>
+		using TArdaEntryMap = eastl::unordered_map<Desc, TArdaEntry<Pipeline>, FArdaPipelineDescHash>;
+
+		explicit FArdaImpl(FArdaRHIDeviceRef InDevice, FArdaPipelineStateCacheConfiguration InConfiguration)
+		    : mDevice(eastl::move(InDevice)),
+		      mConfiguration(InConfiguration)
+		{
+		}
+
+		template <typename Map>
+		static void EvictTo(Map& Entries, size_t Capacity)
+		{
+			while (Entries.size() > Capacity)
 			{
-				if (It->mbInFlight)
+				auto Victim = Entries.end();
+				for (auto It = Entries.begin(); It != Entries.end(); ++It)
 				{
-					continue;
+					if (It->second.mbInFlight)
+					{
+						continue;
+					}
+					if (Victim == Entries.end() || It->second.mLastUse < Victim->second.mLastUse)
+					{
+						Victim = It;
+					}
 				}
-				if (Victim == Entries.end() || It->mLastUse < Victim->mLastUse)
+				if (Victim == Entries.end())
 				{
-					Victim = It;
+					break;
 				}
+				Entries.erase(Victim);
 			}
-			if (Victim == Entries.end())
+		}
+
+		void AddDiagnostic(EArdaPipelineStateKind Kind,
+		    const FArdaRHIStatus& Status,
+		    size_t Hash,
+		    const eastl::string& DebugName)
+		{
+			if (mConfiguration.mMaxDiagnostics == 0)
 			{
-				break;
+				return;
 			}
-			Entries.erase(Victim);
-		}
-	}
-
-	void FArdaPipelineStateCache::FArdaImpl::AddDiagnostic(EArdaPipelineStateKind Kind,
-	    const arda::FArdaRHIStatus& Status,
-	    size_t Hash,
-	    const eastl::string& DebugName)
-	{
-		if (mConfiguration.mMaxDiagnostics == 0)
-		{
-			return;
-		}
-		if (mDiagnostics.size() == mConfiguration.mMaxDiagnostics)
-		{
-			mDiagnostics.erase(mDiagnostics.begin());
-		}
-		mDiagnostics.push_back({Kind, Status.mCode, Hash, DebugName, Status.mMessage});
-	}
-
-	arda::FArdaRHIStatus FArdaPipelineStateCache::FArdaImpl::CheckDevice(const arda::IArdaRHIDevice* RequestingDevice,
-	    EArdaPipelineStateKind Kind,
-	    size_t Hash,
-	    const eastl::string& DebugName)
-	{
-		if (!mDevice)
-		{
-			auto Status = arda::FArdaRHIStatus::Error(arda::EArdaRHIResult::InvalidState,
-			    "Pipeline state cache has no device.");
-			AddDiagnostic(Kind, Status, Hash, DebugName);
-			return Status;
-		}
-		if (RequestingDevice != nullptr && RequestingDevice != mDevice.Get())
-		{
-			auto Status = arda::FArdaRHIStatus::Error(arda::EArdaRHIResult::WrongDevice,
-			    "Pipeline state cache was used with a different device.");
-			AddDiagnostic(Kind, Status, Hash, DebugName);
-			return Status;
-		}
-		return {};
-	}
-
-	template <typename Entry, typename Desc, typename Pipeline>
-	arda::FArdaRHIStatus FArdaPipelineStateCache::FArdaImpl::GetOrCreate(eastl::vector<Entry>& Entries,
-	    const Desc& CanonicalDesc,
-	    const arda::FArdaRHIStatus& PreparationStatus,
-	    EArdaPipelineStateKind Kind,
-	    size_t Capacity,
-	    Pipeline& OutPipeline,
-	    const arda::IArdaRHIDevice* RequestingDevice)
-	{
-		OutPipeline.Reset();
-		const size_t Hash = arda::HashValue(CanonicalDesc);
-		std::unique_lock<std::mutex> Lock(mMutex);
-		if (auto Status = CheckDevice(RequestingDevice, Kind, Hash, CanonicalDesc.mDebugName); !Status)
-		{
-			return Status;
-		}
-		if (!PreparationStatus)
-		{
-			AddDiagnostic(Kind, PreparationStatus, Hash, CanonicalDesc.mDebugName);
-			return PreparationStatus;
-		}
-
-		for (;;)
-		{
-			auto It = eastl::find_if(Entries.begin(),
-			    Entries.end(),
-			    [&CanonicalDesc](const Entry& Candidate)
-			    {
-				    return Candidate.mDesc == CanonicalDesc;
-			    });
-			if (It == Entries.end())
+			if (mDiagnostics.size() == mConfiguration.mMaxDiagnostics)
 			{
-				break;
+				mDiagnostics.erase(mDiagnostics.begin());
 			}
-			if (It->mbInFlight)
+			mDiagnostics.push_back({Kind, Status.mCode, Hash, DebugName, Status.mMessage});
+		}
+
+		FArdaRHIStatus CheckDevice(const IArdaRHIDevice* RequestingDevice,
+		    EArdaPipelineStateKind Kind,
+		    size_t Hash,
+		    const eastl::string& DebugName)
+		{
+			if (!mDevice)
 			{
-				++mWaits;
-				mChanged.wait(Lock,
-				    [this, &Entries, &CanonicalDesc]
-				    {
-					    const auto Pending = eastl::find_if(Entries.begin(),
-					        Entries.end(),
-					        [&CanonicalDesc](const Entry& Candidate)
-					        {
-						        return Candidate.mDesc == CanonicalDesc;
-					        });
-					    return Pending == Entries.end() || !Pending->mbInFlight;
-				    });
-				continue;
+				auto Status =
+				    FArdaRHIStatus::Error(EArdaRHIResult::InvalidState, "Pipeline state cache has no device.");
+				AddDiagnostic(Kind, Status, Hash, DebugName);
+				return Status;
 			}
-			++mHits;
-			It->mLastUse = ++mUseSerial;
-			OutPipeline = It->mPipeline;
+			if (RequestingDevice != nullptr && RequestingDevice != mDevice.Get())
+			{
+				auto Status = FArdaRHIStatus::Error(EArdaRHIResult::WrongDevice,
+				    "Pipeline state cache was used with a different device.");
+				AddDiagnostic(Kind, Status, Hash, DebugName);
+				return Status;
+			}
 			return {};
 		}
 
-		++mMisses;
-		++mInFlight;
-		Entries.push_back({CanonicalDesc, {}, ++mUseSerial, true});
-		Lock.unlock();
-		auto CreationDesc = CanonicalDesc;
-		CreationDesc.mPersistentCacheKey = PersistentKey(CreationDesc);
-		auto Created = CreatePipeline(*mDevice, CreationDesc);
-		Lock.lock();
-		--mInFlight;
-		auto Pending = eastl::find_if(Entries.begin(),
-		    Entries.end(),
-		    [&CanonicalDesc](const Entry& Candidate)
-		    {
-			    return Candidate.mbInFlight && Candidate.mDesc == CanonicalDesc;
-		    });
-		if (!Created)
+		template <typename Map, typename Desc, typename Pipeline>
+		FArdaRHIStatus GetOrCreate(Map& Entries,
+		    const Desc& CanonicalDesc,
+		    const FArdaRHIStatus& PreparationStatus,
+		    EArdaPipelineStateKind Kind,
+		    size_t Capacity,
+		    Pipeline& OutPipeline,
+		    const IArdaRHIDevice* RequestingDevice)
 		{
-			++mCreateFailures;
-			AddDiagnostic(Kind, Created.mStatus, Hash, CanonicalDesc.mDebugName);
-			if (Pending != Entries.end())
+			OutPipeline.Reset();
+			const size_t Hash = arda::HashValue(CanonicalDesc);
+			std::unique_lock<std::mutex> Lock(mMutex);
+			if (auto Status = CheckDevice(RequestingDevice, Kind, Hash, CanonicalDesc.mDebugName); !Status)
 			{
-				Entries.erase(Pending);
+				return Status;
 			}
-			mChanged.notify_all();
-			return Created.mStatus;
-		}
-		OutPipeline = Created.mValue;
-		if (Pending != Entries.end())
-		{
-			Pending->mPipeline = Created.mValue;
-			Pending->mbInFlight = false;
-			Pending->mLastUse = ++mUseSerial;
-		}
-		EvictTo(Entries, Capacity);
-		mChanged.notify_all();
-		return {};
-	}
+			if (!PreparationStatus)
+			{
+				AddDiagnostic(Kind, PreparationStatus, Hash, CanonicalDesc.mDebugName);
+				return PreparationStatus;
+			}
 
-	FArdaPipelineStateCache::FArdaPipelineStateCache(arda::FArdaRHIDeviceRef Device,
+			for (;;)
+			{
+				auto It = Entries.find(CanonicalDesc);
+				if (It == Entries.end())
+				{
+					break;
+				}
+				if (It->second.mbInFlight)
+				{
+					++mWaits;
+					mChanged.wait(Lock,
+					    [&Entries, &CanonicalDesc]
+					    {
+						    const auto Pending = Entries.find(CanonicalDesc);
+						    return Pending == Entries.end() || !Pending->second.mbInFlight;
+					    });
+					continue;
+				}
+				++mHits;
+				It->second.mLastUse = ++mUseSerial;
+				OutPipeline = It->second.mPipeline;
+				return {};
+			}
+
+			++mMisses;
+			++mInFlight;
+			Entries.emplace(CanonicalDesc, TArdaEntry<Pipeline>{{}, ++mUseSerial, true});
+			Lock.unlock();
+			auto CreationDesc = CanonicalDesc;
+			CreationDesc.mPersistentCacheKey = PersistentPipelineKey(CreationDesc);
+			auto Created = CreatePipeline(*mDevice, CreationDesc);
+			Lock.lock();
+			--mInFlight;
+			auto Pending = Entries.find(CanonicalDesc);
+			if (!Created)
+			{
+				++mCreateFailures;
+				AddDiagnostic(Kind, Created.mStatus, Hash, CanonicalDesc.mDebugName);
+				if (Pending != Entries.end() && Pending->second.mbInFlight)
+				{
+					Entries.erase(Pending);
+				}
+				mChanged.notify_all();
+				return Created.mStatus;
+			}
+			OutPipeline = Created.mValue;
+			if (Pending != Entries.end() && Pending->second.mbInFlight)
+			{
+				Pending->second.mPipeline = Created.mValue;
+				Pending->second.mbInFlight = false;
+				Pending->second.mLastUse = ++mUseSerial;
+			}
+			EvictTo(Entries, Capacity);
+			mChanged.notify_all();
+			return {};
+		}
+
+		FArdaRHIDeviceRef mDevice;
+		FArdaPipelineStateCacheConfiguration mConfiguration;
+		mutable std::mutex mMutex;
+		std::condition_variable mChanged;
+		TArdaEntryMap<FArdaRHIComputePipelineDesc, FArdaRHIComputePipelineRef> mCompute;
+		TArdaEntryMap<FArdaRHIGraphicsPipelineDesc, FArdaRHIGraphicsPipelineRef> mGraphics;
+		TArdaEntryMap<FArdaRHIMeshletPipelineDesc, FArdaRHIMeshletPipelineRef> mMeshlet;
+		TArdaEntryMap<FArdaRHIRayTracingPipelineDesc, FArdaRHIRayTracingPipelineRef> mRayTracing;
+		TArdaEntryMap<FArdaRHIWorkGraphPipelineDesc, FArdaRHIWorkGraphPipelineRef> mWorkGraph;
+		eastl::vector<FArdaPipelineStateDiagnostic> mDiagnostics;
+		uint64_t mUseSerial = 0;
+		uint64_t mHits = 0;
+		uint64_t mMisses = 0;
+		uint64_t mWaits = 0;
+		uint64_t mCreateFailures = 0;
+		size_t mInFlight = 0;
+	};
+
+	FArdaPipelineStateCache::FArdaPipelineStateCache(FArdaRHIDeviceRef Device,
 	    FArdaPipelineStateCacheConfiguration Configuration)
 	    : mImpl(eastl::make_unique<FArdaImpl>(eastl::move(Device), Configuration))
 	{
@@ -536,27 +330,26 @@ namespace arda
 
 	FArdaPipelineStateCache::~FArdaPipelineStateCache() = default;
 
-	arda::FArdaRHIStatus FArdaPipelineStateCache::GetOrCreateCompute(
-	    const FArdaComputePipelineStateInitializer& Initializer,
-	    arda::FArdaRHIComputePipelineRef& OutPipeline,
-	    const arda::IArdaRHIDevice* RequestingDevice)
+	FArdaRHIStatus FArdaPipelineStateCache::GetOrCreateCompute(const FArdaComputePipelineStateInitializer& Initializer,
+	    FArdaRHIComputePipelineRef& OutPipeline,
+	    const IArdaRHIDevice* RequestingDevice)
 	{
 		return mImpl->GetOrCreate(mImpl->mCompute,
 		    Initializer.mDesc,
-		    arda::FArdaRHIStatus::Success(),
+		    FArdaRHIStatus::Success(),
 		    EArdaPipelineStateKind::Compute,
 		    mImpl->mConfiguration.mMaxComputeEntries,
 		    OutPipeline,
 		    RequestingDevice);
 	}
 
-	arda::FArdaRHIStatus FArdaPipelineStateCache::GetOrCreateGraphics(
+	FArdaRHIStatus FArdaPipelineStateCache::GetOrCreateGraphics(
 	    const FArdaGraphicsPipelineStateInitializer& Initializer,
-	    const arda::FArdaRHIFramebufferRef& Framebuffer,
-	    arda::FArdaRHIGraphicsPipelineRef& OutPipeline,
-	    const arda::IArdaRHIDevice* RequestingDevice)
+	    const FArdaRHIFramebufferRef& Framebuffer,
+	    FArdaRHIGraphicsPipelineRef& OutPipeline,
+	    const IArdaRHIDevice* RequestingDevice)
 	{
-		arda::FArdaRHIGraphicsPipelineDesc Completed;
+		FArdaRHIGraphicsPipelineDesc Completed;
 		auto CompletionStatus = CompleteFramebufferDesc(Initializer.mDesc, Framebuffer, Completed);
 		if (!CompletionStatus)
 		{
@@ -571,13 +364,12 @@ namespace arda
 		    RequestingDevice);
 	}
 
-	arda::FArdaRHIStatus FArdaPipelineStateCache::GetOrCreateMeshlet(
-	    const FArdaMeshletPipelineStateInitializer& Initializer,
-	    const arda::FArdaRHIFramebufferRef& Framebuffer,
-	    arda::FArdaRHIMeshletPipelineRef& OutPipeline,
-	    const arda::IArdaRHIDevice* RequestingDevice)
+	FArdaRHIStatus FArdaPipelineStateCache::GetOrCreateMeshlet(const FArdaMeshletPipelineStateInitializer& Initializer,
+	    const FArdaRHIFramebufferRef& Framebuffer,
+	    FArdaRHIMeshletPipelineRef& OutPipeline,
+	    const IArdaRHIDevice* RequestingDevice)
 	{
-		arda::FArdaRHIMeshletPipelineDesc Completed;
+		FArdaRHIMeshletPipelineDesc Completed;
 		auto CompletionStatus = CompleteFramebufferDesc(Initializer.mDesc, Framebuffer, Completed);
 		if (!CompletionStatus)
 		{
@@ -592,95 +384,91 @@ namespace arda
 		    RequestingDevice);
 	}
 
-	arda::FArdaRHIStatus FArdaPipelineStateCache::GetOrCreateRayTracing(
+	FArdaRHIStatus FArdaPipelineStateCache::GetOrCreateRayTracing(
 	    const FArdaRayTracingPipelineStateInitializer& Initializer,
-	    arda::FArdaRHIRayTracingPipelineRef& OutPipeline,
-	    const arda::IArdaRHIDevice* RequestingDevice)
+	    FArdaRHIRayTracingPipelineRef& OutPipeline,
+	    const IArdaRHIDevice* RequestingDevice)
 	{
 		return mImpl->GetOrCreate(mImpl->mRayTracing,
 		    Initializer.mDesc,
-		    arda::FArdaRHIStatus::Success(),
+		    FArdaRHIStatus::Success(),
 		    EArdaPipelineStateKind::RayTracing,
 		    mImpl->mConfiguration.mMaxRayTracingEntries,
 		    OutPipeline,
 		    RequestingDevice);
 	}
 
-	arda::FArdaRHIStatus FArdaPipelineStateCache::GetOrCreateWorkGraph(
+	FArdaRHIStatus FArdaPipelineStateCache::GetOrCreateWorkGraph(
 	    const FArdaWorkGraphPipelineStateInitializer& Initializer,
-	    arda::FArdaRHIWorkGraphPipelineRef& OutPipeline,
-	    const arda::IArdaRHIDevice* RequestingDevice)
+	    FArdaRHIWorkGraphPipelineRef& OutPipeline,
+	    const IArdaRHIDevice* RequestingDevice)
 	{
 		return mImpl->GetOrCreate(mImpl->mWorkGraph,
 		    Initializer.mDesc,
-		    arda::FArdaRHIStatus::Success(),
+		    FArdaRHIStatus::Success(),
 		    EArdaPipelineStateKind::WorkGraph,
 		    mImpl->mConfiguration.mMaxWorkGraphEntries,
 		    OutPipeline,
 		    RequestingDevice);
 	}
 
-	arda::FArdaRHIStatus FArdaPipelineStateCache::PrecacheCompute(
-	    const FArdaComputePipelineStateInitializer& Initializer,
-	    const arda::IArdaRHIDevice* RequestingDevice)
+	FArdaRHIStatus FArdaPipelineStateCache::PrecacheCompute(const FArdaComputePipelineStateInitializer& Initializer,
+	    const IArdaRHIDevice* RequestingDevice)
 	{
-		arda::FArdaRHIComputePipelineRef Pipeline;
+		FArdaRHIComputePipelineRef Pipeline;
 		return GetOrCreateCompute(Initializer, Pipeline, RequestingDevice);
 	}
 
-	arda::FArdaRHIStatus FArdaPipelineStateCache::PrecacheGraphics(
-	    const FArdaGraphicsPipelineStateInitializer& Initializer,
-	    const arda::FArdaRHIFramebufferRef& Framebuffer,
-	    const arda::IArdaRHIDevice* RequestingDevice)
+	FArdaRHIStatus FArdaPipelineStateCache::PrecacheGraphics(const FArdaGraphicsPipelineStateInitializer& Initializer,
+	    const FArdaRHIFramebufferRef& Framebuffer,
+	    const IArdaRHIDevice* RequestingDevice)
 	{
-		arda::FArdaRHIGraphicsPipelineRef Pipeline;
+		FArdaRHIGraphicsPipelineRef Pipeline;
 		return GetOrCreateGraphics(Initializer, Framebuffer, Pipeline, RequestingDevice);
 	}
 
-	arda::FArdaRHIStatus FArdaPipelineStateCache::PrecacheMeshlet(
-	    const FArdaMeshletPipelineStateInitializer& Initializer,
-	    const arda::FArdaRHIFramebufferRef& Framebuffer,
-	    const arda::IArdaRHIDevice* RequestingDevice)
+	FArdaRHIStatus FArdaPipelineStateCache::PrecacheMeshlet(const FArdaMeshletPipelineStateInitializer& Initializer,
+	    const FArdaRHIFramebufferRef& Framebuffer,
+	    const IArdaRHIDevice* RequestingDevice)
 	{
-		arda::FArdaRHIMeshletPipelineRef Pipeline;
+		FArdaRHIMeshletPipelineRef Pipeline;
 		return GetOrCreateMeshlet(Initializer, Framebuffer, Pipeline, RequestingDevice);
 	}
 
-	arda::FArdaRHIStatus FArdaPipelineStateCache::PrecacheRayTracing(
+	FArdaRHIStatus FArdaPipelineStateCache::PrecacheRayTracing(
 	    const FArdaRayTracingPipelineStateInitializer& Initializer,
-	    const arda::IArdaRHIDevice* RequestingDevice)
+	    const IArdaRHIDevice* RequestingDevice)
 	{
-		arda::FArdaRHIRayTracingPipelineRef Pipeline;
+		FArdaRHIRayTracingPipelineRef Pipeline;
 		return GetOrCreateRayTracing(Initializer, Pipeline, RequestingDevice);
 	}
 
-	arda::FArdaRHIStatus FArdaPipelineStateCache::PrecacheWorkGraph(
-	    const FArdaWorkGraphPipelineStateInitializer& Initializer,
-	    const arda::IArdaRHIDevice* RequestingDevice)
+	FArdaRHIStatus FArdaPipelineStateCache::PrecacheWorkGraph(const FArdaWorkGraphPipelineStateInitializer& Initializer,
+	    const IArdaRHIDevice* RequestingDevice)
 	{
-		arda::FArdaRHIWorkGraphPipelineRef Pipeline;
+		FArdaRHIWorkGraphPipelineRef Pipeline;
 		return GetOrCreateWorkGraph(Initializer, Pipeline, RequestingDevice);
 	}
 
-	arda::FArdaRHIStatus FArdaPipelineStateCache::SetComputePipelineState(arda::IArdaRHICommandList& CommandList,
+	FArdaRHIStatus FArdaPipelineStateCache::SetComputePipelineState(IArdaRHICommandList& CommandList,
 	    const FArdaComputePipelineStateInitializer& Initializer,
-	    arda::FArdaRHIComputeState State)
+	    FArdaRHIComputeState State)
 	{
 		auto Status = GetOrCreateCompute(Initializer, State.mPipeline, CommandList.GetDevice());
 		return Status ? CommandList.SetComputeState(State) : Status;
 	}
 
-	arda::FArdaRHIStatus FArdaPipelineStateCache::SetGraphicsPipelineState(arda::IArdaRHICommandList& CommandList,
+	FArdaRHIStatus FArdaPipelineStateCache::SetGraphicsPipelineState(IArdaRHICommandList& CommandList,
 	    const FArdaGraphicsPipelineStateInitializer& Initializer,
-	    arda::FArdaRHIGraphicsState State)
+	    FArdaRHIGraphicsState State)
 	{
 		auto Status = GetOrCreateGraphics(Initializer, State.mFramebuffer, State.mPipeline, CommandList.GetDevice());
 		return Status ? CommandList.SetGraphicsState(State) : Status;
 	}
 
-	arda::FArdaRHIStatus FArdaPipelineStateCache::SetMeshletPipelineState(arda::IArdaRHICommandList& CommandList,
+	FArdaRHIStatus FArdaPipelineStateCache::SetMeshletPipelineState(IArdaRHICommandList& CommandList,
 	    const FArdaMeshletPipelineStateInitializer& Initializer,
-	    arda::FArdaRHIMeshletState State)
+	    FArdaRHIMeshletState State)
 	{
 		auto Status = GetOrCreateMeshlet(Initializer, State.mFramebuffer, State.mPipeline, CommandList.GetDevice());
 		return Status ? CommandList.SetMeshletState(State) : Status;
@@ -688,27 +476,12 @@ namespace arda
 
 	void FArdaPipelineStateCache::Trim(size_t MaxComputeEntries, size_t MaxGraphicsEntries)
 	{
-		std::unique_lock<std::mutex> Lock(mImpl->mMutex);
-		mImpl->mChanged.wait(Lock,
-		    [this]
-		    {
-			    return mImpl->mInFlight == 0;
-		    });
-		FArdaImpl::EvictTo(mImpl->mCompute, MaxComputeEntries);
-		FArdaImpl::EvictTo(mImpl->mGraphics, MaxGraphicsEntries);
+		Trim(MaxComputeEntries, MaxGraphicsEntries, SIZE_MAX, SIZE_MAX, SIZE_MAX);
 	}
 
 	void FArdaPipelineStateCache::Trim(size_t MaxComputeEntries, size_t MaxGraphicsEntries, size_t MaxMeshletEntries)
 	{
-		std::unique_lock<std::mutex> Lock(mImpl->mMutex);
-		mImpl->mChanged.wait(Lock,
-		    [this]
-		    {
-			    return mImpl->mInFlight == 0;
-		    });
-		FArdaImpl::EvictTo(mImpl->mCompute, MaxComputeEntries);
-		FArdaImpl::EvictTo(mImpl->mGraphics, MaxGraphicsEntries);
-		FArdaImpl::EvictTo(mImpl->mMeshlet, MaxMeshletEntries);
+		Trim(MaxComputeEntries, MaxGraphicsEntries, MaxMeshletEntries, SIZE_MAX, SIZE_MAX);
 	}
 
 	void FArdaPipelineStateCache::Trim(size_t MaxComputeEntries,
@@ -732,17 +505,7 @@ namespace arda
 
 	void FArdaPipelineStateCache::Clear()
 	{
-		std::unique_lock<std::mutex> Lock(mImpl->mMutex);
-		mImpl->mChanged.wait(Lock,
-		    [this]
-		    {
-			    return mImpl->mInFlight == 0;
-		    });
-		FArdaImpl::EvictTo(mImpl->mCompute, 0);
-		FArdaImpl::EvictTo(mImpl->mGraphics, 0);
-		FArdaImpl::EvictTo(mImpl->mMeshlet, 0);
-		FArdaImpl::EvictTo(mImpl->mRayTracing, 0);
-		FArdaImpl::EvictTo(mImpl->mWorkGraph, 0);
+		Trim(0, 0, 0, 0, 0);
 	}
 
 	FArdaPipelineStateCacheStats FArdaPipelineStateCache::GetStats() const
@@ -766,7 +529,7 @@ namespace arda
 		return mImpl->mDiagnostics;
 	}
 
-	const arda::IArdaRHIDevice* FArdaPipelineStateCache::GetDevice() const noexcept
+	const IArdaRHIDevice* FArdaPipelineStateCache::GetDevice() const noexcept
 	{
 		return mImpl->mDevice.Get();
 	}

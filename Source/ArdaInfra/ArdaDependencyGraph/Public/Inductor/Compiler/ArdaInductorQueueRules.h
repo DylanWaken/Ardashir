@@ -54,11 +54,6 @@ namespace arda
 			return "AssignQueues";
 		}
 
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return true;
-		}
-
 		FArdaRHIStatus Assign(const FArdaInductorQueueContext&, FArdaInductorCompileResult&) const override;
 		bool mbEnableCopy, mbEnableCompute;
 	};
@@ -69,11 +64,6 @@ namespace arda
 		const char* GetName() const noexcept override
 		{
 			return "GraphicsQueue";
-		}
-
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return true;
 		}
 
 		FArdaRHIStatus Assign(const FArdaInductorQueueContext&, FArdaInductorCompileResult&) const override;

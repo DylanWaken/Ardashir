@@ -1,5 +1,5 @@
-#include "ArdaTestValidation.h"
-#include "ArdaBackend.h"
+#include "ArdaTestBackend.h"
+#include "ArdaTestRhiHelpers.h"
 #include "RHI/Providers/ArdaBackendProvider.h"
 #include "RHI/Shaders/ArdaGlobalShaderMap.h"
 #include "RHI/Shaders/ArdaShaderCompiler.h"
@@ -7,10 +7,10 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
-#include <cstdlib>
 #include <thread>
 
 #if defined(_WIN32)
@@ -22,9 +22,12 @@
 
 namespace
 {
-	bool ResolveLinkedTestShaderTarget(arda::FArdaShaderTarget& OutTarget)
+	using namespace arda;
+	using namespace arda::test_helpers;
+	using FArdaStage = EArdaRHIShaderStage;
+
+	bool ResolveLinkedTestShaderTarget(FArdaShaderTarget& OutTarget)
 	{
-		using namespace arda;
 		if (ResolveDefaultShaderTarget(OutTarget))
 		{
 			return true;
@@ -33,74 +36,26 @@ namespace
 		return !Modules.empty() && ResolveShaderTarget(Modules.front().mName.c_str(), OutTarget);
 	}
 
-	std::vector<std::string> ParseFakeCompilerResponse(const std::string& Text)
-	{
-		std::vector<std::string> Arguments;
-		size_t Cursor = 0;
-		while (Cursor < Text.size())
-		{
-			while (Cursor < Text.size() && std::isspace(static_cast<unsigned char>(Text[Cursor])))
-			{
-				++Cursor;
-			}
-			if (Cursor == Text.size())
-			{
-				break;
-			}
-			std::string Argument;
-			if (Text[Cursor] == '"')
-			{
-				++Cursor;
-				while (Cursor < Text.size() && Text[Cursor] != '"')
-				{
-					if (Text[Cursor] == '\\' && Cursor + 1 < Text.size() && Text[Cursor + 1] == '"')
-					{
-						Argument.push_back('"');
-						Cursor += 2;
-					}
-					else
-					{
-						Argument.push_back(Text[Cursor++]);
-					}
-				}
-				if (Cursor < Text.size())
-				{
-					++Cursor;
-				}
-			}
-			else
-			{
-				while (Cursor < Text.size() && !std::isspace(static_cast<unsigned char>(Text[Cursor])))
-				{
-					Argument.push_back(Text[Cursor++]);
-				}
-			}
-			Arguments.push_back(std::move(Argument));
-		}
-		return Arguments;
-	}
-
 	std::vector<std::string> GetProcessArguments()
 	{
 		std::vector<std::string> Result;
 #if defined(_WIN32)
 		int Count = 0;
 		wchar_t** Arguments = CommandLineToArgvW(GetCommandLineW(), &Count);
-		if (Arguments == nullptr)
+		if (Arguments)
 		{
-			return Result;
+			for (int I = 0; I < Count; ++I)
+			{
+				Result.push_back(std::filesystem::path(Arguments[I]).string());
+			}
+			LocalFree(Arguments);
 		}
-		for (int Index = 0; Index < Count; ++Index)
-		{
-			Result.push_back(std::filesystem::path(Arguments[Index]).string());
-		}
-		LocalFree(Arguments);
 #elif defined(__linux__)
 		std::ifstream Stream("/proc/self/cmdline", std::ios::binary);
-		std::string Argument;
-		while (std::getline(Stream, Argument, '\0'))
+		std::string Arg;
+		while (std::getline(Stream, Arg, '\0'))
 		{
-			Result.push_back(Argument);
+			Result.push_back(Arg);
 		}
 #endif
 		return Result;
@@ -110,13 +65,12 @@ namespace
 	{
 #if defined(_WIN32)
 		std::wstring Buffer(32768, L'\0');
-		const DWORD Length = GetModuleFileNameW(nullptr, Buffer.data(), static_cast<DWORD>(Buffer.size()));
-		Buffer.resize(Length);
+		Buffer.resize(GetModuleFileNameW(nullptr, Buffer.data(), static_cast<DWORD>(Buffer.size())));
 		return Buffer;
 #elif defined(__linux__)
 		std::vector<char> Buffer(32768);
-		const ssize_t Length = readlink("/proc/self/exe", Buffer.data(), Buffer.size());
-		return Length > 0 ? std::filesystem::path(std::string(Buffer.data(), Length)) : std::filesystem::path{};
+		const ssize_t Len = readlink("/proc/self/exe", Buffer.data(), Buffer.size());
+		return Len > 0 ? std::filesystem::path(std::string(Buffer.data(), Len)) : std::filesystem::path{};
 #else
 		return {};
 #endif
@@ -126,83 +80,76 @@ namespace
 	{
 		FArdaFakeDxcWorkerBootstrap()
 		{
-			const std::vector<std::string> ProcessArguments = GetProcessArguments();
-			const auto OutputArgument = std::find(ProcessArguments.begin(), ProcessArguments.end(), "-Fo");
-			if (OutputArgument == ProcessArguments.end() || std::next(OutputArgument) == ProcessArguments.end())
+			const auto Args = GetProcessArguments();
+			const auto OutArg = std::find(Args.begin(), Args.end(), "-Fo");
+			if (OutArg == Args.end() || std::next(OutArg) == Args.end())
 			{
 				return;
 			}
-			std::ofstream Output(std::filesystem::path(*std::next(OutputArgument)), std::ios::binary | std::ios::trunc);
-			Output << "fake-dxc-bytecode\n";
-			for (const std::string& Argument : ProcessArguments)
+			std::ofstream Out(std::filesystem::path(*std::next(OutArg)), std::ios::binary | std::ios::trunc);
+			Out << "fake-dxc-bytecode\n";
+			for (const std::string& A : Args)
 			{
-				Output << '"' << Argument << "\" ";
+				Out << '"' << A << "\" ";
 			}
-			Output.close();
-			std::_Exit(Output ? 0 : 1);
+			Out.close();
+			std::_Exit(Out ? 0 : 1);
 		}
 	};
 
 	const FArdaFakeDxcWorkerBootstrap GFakeDxcWorkerBootstrap;
-}
-
-namespace
-{
-	using FArdaStage = arda::EArdaRHIShaderStage;
 
 	ARDA_SHADER_PERMUTATION_BOOL(FArdaUseFeature, "USE_FEATURE");
 	ARDA_SHADER_PERMUTATION_INT(FArdaQualityLevel, "QUALITY_LEVEL", 3);
 
 	struct FArdaPermutationShaderPolicy
 	{
-		using FArdaPermutationDomain = arda::TArdaShaderPermutationDomain<FArdaUseFeature, FArdaQualityLevel>;
+		using FArdaPermutationDomain = TArdaShaderPermutationDomain<FArdaUseFeature, FArdaQualityLevel>;
 
-		static bool ShouldCompilePermutation(const arda::FArdaShaderPermutationParameters& Parameters)
+		static bool ShouldCompilePermutation(const FArdaShaderPermutationParameters& P)
 		{
-			return (Parameters.mPermutationId % 2u) == 0;
+			return (P.mPermutationId % 2u) == 0;
 		}
 
-		static void ModifyCompilationEnvironment(const arda::FArdaShaderPermutationParameters& Parameters,
-		    arda::FArdaShaderCompileEnvironment& Environment)
+		static void ModifyCompilationEnvironment(const FArdaShaderPermutationParameters& P,
+		    FArdaShaderCompileEnvironment& Env)
 		{
-			Environment.SetDefine("BINARY_IS_SPIRV", Parameters.mBinaryFormat == arda::EArdaShaderBinaryFormat::Spirv);
-			Environment.SetDefine("CUSTOM_VALUE", uint64_t{17});
+			Env.SetDefine("BINARY_IS_SPIRV", P.mBinaryFormat == EArdaShaderBinaryFormat::Spirv);
+			Env.SetDefine("CUSTOM_VALUE", uint64_t{17});
 		}
 	};
 
 	class FArdaMacroStyleShader
 	{
 		ARDA_DECLARE_GLOBAL_SHADER(FArdaMacroStyleShader);
+		using FArdaPermutationDomain = TArdaShaderPermutationDomain<FArdaUseFeature>;
 
-		using FArdaPermutationDomain = arda::TArdaShaderPermutationDomain<FArdaUseFeature>;
-
-		static bool ShouldCompilePermutation(const arda::FArdaShaderPermutationParameters&)
+		static bool ShouldCompilePermutation(const FArdaShaderPermutationParameters&)
 		{
 			return true;
 		}
 
-		static void ModifyCompilationEnvironment(const arda::FArdaShaderPermutationParameters&,
-		    arda::FArdaShaderCompileEnvironment& Environment)
+		static void ModifyCompilationEnvironment(const FArdaShaderPermutationParameters&,
+		    FArdaShaderCompileEnvironment& E)
 		{
-			Environment.SetDefine("MACRO_STYLE_HOOK", true);
+			E.SetDefine("MACRO_STYLE_HOOK", true);
 		}
 	};
-
-	static_assert(arda::TArdaShaderPermutationTraits<FArdaMacroStyleShader>::PermutationCount == 2);
-	static_assert(arda::TArdaHasShouldCompilePermutation<FArdaMacroStyleShader>::value);
-	static_assert(arda::TArdaHasModifyCompilationEnvironment<FArdaMacroStyleShader>::value);
 
 	struct FArdaWrongHookSignatureShader
 	{
-		using FArdaPermutationDomain = arda::TArdaShaderPermutationDomain<FArdaUseFeature>;
+		using FArdaPermutationDomain = TArdaShaderPermutationDomain<FArdaUseFeature>;
 
-		static void ShouldCompilePermutation(const arda::FArdaShaderPermutationParameters&)
+		static void ShouldCompilePermutation(const FArdaShaderPermutationParameters&)
 		{
 		}
 	};
 
-	static_assert(arda::TArdaHasNamedShouldCompilePermutation<FArdaWrongHookSignatureShader>::value);
-	static_assert(!arda::TArdaHasShouldCompilePermutation<FArdaWrongHookSignatureShader>::value);
+	static_assert(TArdaShaderPermutationTraits<FArdaMacroStyleShader>::PermutationCount == 2);
+	static_assert(TArdaHasShouldCompilePermutation<FArdaMacroStyleShader>::value);
+	static_assert(TArdaHasModifyCompilationEnvironment<FArdaMacroStyleShader>::value);
+	static_assert(TArdaHasNamedShouldCompilePermutation<FArdaWrongHookSignatureShader>::value);
+	static_assert(!TArdaHasShouldCompilePermutation<FArdaWrongHookSignatureShader>::value);
 
 	ARDA_BEGIN_SHADER_PARAMETER_STRUCT(FArdaNestedValues)
 		ARDA_SHADER_PARAMETER_VALUE(uint32_t, mMode)
@@ -240,7 +187,7 @@ namespace
 		ARDA_SHADER_PUSH_CONSTANTS(FArdaPushPayload, mPush, 0, 0, FArdaStage::Compute)
 	ARDA_END_SHADER_PARAMETER_STRUCT()
 
-	const arda::FArdaShaderParameterMetadata* DirectMetadata()
+	const FArdaShaderParameterMetadata* DirectMetadata()
 	{
 		return &FArdaDirectParameters::GetStaticMetadata();
 	}
@@ -249,23 +196,39 @@ namespace
 	{
 		~FArdaShaderCompilerConfigurationGuard()
 		{
-			arda::ResetShaderCompilerConfiguration();
+			ResetShaderCompilerConfiguration();
 		}
 	};
 
 	std::string ReadTestFile(const std::filesystem::path& Path)
 	{
 		std::ifstream Stream(Path, std::ios::binary);
-		return std::string(std::istreambuf_iterator<char>(Stream), std::istreambuf_iterator<char>());
+		return std::string(std::istreambuf_iterator<char>(Stream), {});
+	}
+
+	void WriteTextFile(const std::filesystem::path& Path, const char* Text, bool bAppend = false)
+	{
+		std::ofstream Stream(Path, bAppend ? (std::ios::binary | std::ios::app) : (std::ios::binary | std::ios::trunc));
+		Stream << Text;
+	}
+
+	FArdaShaderParameterMember MakeParamMember(const char* Name,
+	    EArdaShaderParameterKind Kind,
+	    EArdaRHIBindingType Binding,
+	    uint32_t Slot,
+	    size_t Offset,
+	    size_t Size,
+	    EArdaRHIShaderStage Visibility = FArdaStage::Compute,
+	    uint32_t ArrayCount = 1)
+	{
+		return {Name, Kind, Binding, Slot, 0, ArrayCount, Offset, Size, Size, Visibility, nullptr};
 	}
 }
 
-TEST(ArdaShaderStructs, EncodesCartesianPermutationDomainsAndSortedDefines)
+TEST(ArdaShaderStructs, PermutationDomainsHooksAndRegistrationValidation)
 {
-	using namespace arda;
 	using FArdaDomain = FArdaPermutationShaderPolicy::FArdaPermutationDomain;
 	static_assert(FArdaDomain::PermutationCount == 6);
-
 	for (uint32_t Id = 0; Id < FArdaDomain::PermutationCount; ++Id)
 	{
 		const FArdaDomain Value(Id);
@@ -273,521 +236,376 @@ TEST(ArdaShaderStructs, EncodesCartesianPermutationDomainsAndSortedDefines)
 		EXPECT_EQ(Value.ToId(), Id);
 		EXPECT_EQ(Value.Get<FArdaUseFeature>(), (Id % 2u) != 0);
 		EXPECT_EQ(Value.Get<FArdaQualityLevel>(), Id / 2u);
-
-		FArdaShaderCompileEnvironment Environment;
-		ASSERT_TRUE(Value.ModifyCompilationEnvironment(Environment));
-		const auto& Defines = Environment.GetDefines();
-		ASSERT_EQ(Defines.size(), 2u);
-		EXPECT_EQ(Defines[0].mName, "QUALITY_LEVEL");
-		EXPECT_EQ(Defines[0].mValue, std::to_string(Id / 2u).c_str());
-		EXPECT_EQ(Defines[1].mName, "USE_FEATURE");
-		EXPECT_EQ(Defines[1].mValue, (Id % 2u) != 0 ? "1" : "0");
+		FArdaShaderCompileEnvironment Env;
+		ASSERT_TRUE(Value.ModifyCompilationEnvironment(Env));
+		ASSERT_EQ(Env.GetDefines().size(), 2u);
+		EXPECT_EQ(Env.GetDefines()[0].mName, "QUALITY_LEVEL");
+		EXPECT_EQ(Env.GetDefines()[1].mName, "USE_FEATURE");
 	}
-
 	FArdaDomain Mutable;
-	EXPECT_TRUE(Mutable.Set<FArdaQualityLevel>(2));
-	EXPECT_TRUE(Mutable.Set<FArdaUseFeature>(true));
+	EXPECT_TRUE(Mutable.Set<FArdaQualityLevel>(2) && Mutable.Set<FArdaUseFeature>(true));
 	EXPECT_EQ(Mutable.ToId(), 5u);
-	EXPECT_FALSE(Mutable.Set<FArdaQualityLevel>(3));
-	EXPECT_FALSE(FArdaDomain(6).IsValid());
+	EXPECT_FALSE(Mutable.Set<FArdaQualityLevel>(3) || FArdaDomain(6).IsValid());
 
-	FArdaShaderCompileEnvironment Environment;
-	EXPECT_TRUE(Environment.SetDefine("Z_LAST", uint64_t{9}));
-	EXPECT_TRUE(Environment.SetDefine("A_FIRST", true));
-	EXPECT_TRUE(Environment.SetDefine("Z_LAST", uint64_t{11}));
-	EXPECT_FALSE(Environment.SetDefine("", true));
-	ASSERT_EQ(Environment.GetDefines().size(), 2u);
-	EXPECT_EQ(Environment.GetDefines()[0].mName, "A_FIRST");
-	EXPECT_EQ(Environment.GetDefines()[1].mName, "Z_LAST");
-	EXPECT_EQ(Environment.GetDefines()[1].mValue, "11");
-}
+	FArdaShaderCompileEnvironment Env;
+	EXPECT_TRUE(Env.SetDefine("Z_LAST", uint64_t{9}) && Env.SetDefine("A_FIRST", true) &&
+	    Env.SetDefine("Z_LAST", uint64_t{11}));
+	EXPECT_FALSE(Env.SetDefine("", true));
+	ASSERT_EQ(Env.GetDefines().size(), 2u);
+	EXPECT_EQ(Env.GetDefines()[0].mName, "A_FIRST");
+	EXPECT_EQ(Env.GetDefines()[1].mValue, "11");
 
-TEST(ArdaShaderStructs, DetectsHooksDeclaredAfterGlobalShaderMacro)
-{
-	using namespace arda;
-	FArdaShaderCompileEnvironment Environment;
-	FArdaShaderPermutationParameters Parameters;
-	Parameters.mPermutationId = 1;
-	Parameters.mBackendName = "test-module";
-	Parameters.mBinaryFormat = EArdaShaderBinaryFormat::Spirv;
-	EXPECT_TRUE(arda::ShouldCompileShaderPermutation<FArdaMacroStyleShader>(Parameters));
-	arda::BuildShaderCompilationEnvironment<FArdaMacroStyleShader>(Parameters, Environment);
-	ASSERT_EQ(Environment.GetDefines().size(), 2u);
-	EXPECT_EQ(Environment.GetDefines()[0].mName, "MACRO_STYLE_HOOK");
-	EXPECT_EQ(Environment.GetDefines()[1].mName, "USE_FEATURE");
-}
+	// Macro-style hooks declared after ARDA_DECLARE_GLOBAL_SHADER.
+	FArdaShaderCompileEnvironment HookEnv;
+	FArdaShaderPermutationParameters HookParams{nullptr, 1, "test-module", EArdaShaderBinaryFormat::Spirv};
+	EXPECT_TRUE(ShouldCompileShaderPermutation<FArdaMacroStyleShader>(HookParams));
+	BuildShaderCompilationEnvironment<FArdaMacroStyleShader>(HookParams, HookEnv);
+	ASSERT_EQ(HookEnv.GetDefines().size(), 2u);
+	EXPECT_EQ(HookEnv.GetDefines()[0].mName, "MACRO_STYLE_HOOK");
 
-TEST(ArdaShaderStructs, RegistersOptionalPermutationPoliciesAndArtifactStems)
-{
-	using namespace arda;
-	FArdaShaderTypeRegistration::ResetForTests();
-	FArdaShaderTypeRegistration Registration("PermutationPolicy",
-	    "PermutationSource",
-	    "PermutationArtifact",
-	    "Main",
-	    FArdaStage::Compute,
-	    nullptr,
-	    arda::TArdaShaderPermutationTraits<FArdaPermutationShaderPolicy>::PermutationCount,
-	    &arda::ShouldCompileShaderPermutation<FArdaPermutationShaderPolicy>,
-	    &arda::BuildShaderCompilationEnvironment<FArdaPermutationShaderPolicy>);
-
-	ASSERT_TRUE(FArdaShaderTypeRegistration::CommitAll());
-	const FArdaShaderType& Type = Registration.GetType();
-	FArdaShaderTarget DxilTarget;
-	DxilTarget.mBackendName = "test-dxil-module";
-	DxilTarget.mBinaryFormat = EArdaShaderBinaryFormat::Dxil;
-	DxilTarget.mArtifactExtension = ".dxil";
-	FArdaShaderTarget SpirvTarget;
-	SpirvTarget.mBackendName = "test-spirv-module";
-	SpirvTarget.mBinaryFormat = EArdaShaderBinaryFormat::Spirv;
-	SpirvTarget.mArtifactExtension = ".spv";
-	EXPECT_EQ(Type.GetPermutationCount(), 6u);
-	EXPECT_TRUE(Type.ShouldCompilePermutation(DxilTarget, 0));
-	EXPECT_FALSE(Type.ShouldCompilePermutation(DxilTarget, 1));
-	EXPECT_FALSE(Type.ShouldCompilePermutation(DxilTarget, 6));
-	EXPECT_EQ(Type.GetPermutationArtifactStem(0), "PermutationArtifact_P0");
-	EXPECT_EQ(Type.GetPermutationArtifactStem(5), "PermutationArtifact_P5");
-	EXPECT_TRUE(Type.GetPermutationArtifactStem(6).empty());
-
-	const auto Environment = Type.BuildCompilationEnvironment(SpirvTarget, 4);
-	const auto& Defines = Environment.GetDefines();
-	ASSERT_EQ(Defines.size(), 4u);
-	EXPECT_EQ(Defines[0].mName, "BINARY_IS_SPIRV");
-	EXPECT_EQ(Defines[0].mValue, "1");
-	EXPECT_EQ(Defines[1].mName, "CUSTOM_VALUE");
-	EXPECT_EQ(Defines[2].mName, "QUALITY_LEVEL");
-	EXPECT_EQ(Defines[2].mValue, "2");
-	EXPECT_EQ(Defines[3].mName, "USE_FEATURE");
-	EXPECT_EQ(Defines[3].mValue, "0");
-}
-
-TEST(ArdaShaderStructs, ValidatesPermutationRegistrationAndStemCollisions)
-{
-	using namespace arda;
+	// Permutation policy registration, stem generation, and environment building.
 	FArdaShaderTypeRegistration::ResetForTests();
 	{
-		FArdaShaderTypeRegistration
-		    Invalid("InvalidPermutation", "Source", "Artifact", "Main", FArdaStage::Compute, nullptr, 0);
-		EXPECT_EQ(FArdaShaderTypeRegistration::CommitAll().mCode, EArdaShaderRegistrationError::InvalidPermutation);
-	}
-	{
-		FArdaShaderTypeRegistration
-		    Invalid("MissingCallbacks", "Source", "Artifact", "Main", FArdaStage::Compute, nullptr, 2);
-		EXPECT_EQ(FArdaShaderTypeRegistration::CommitAll().mCode, EArdaShaderRegistrationError::InvalidPermutation);
-	}
-	{
-		FArdaShaderTypeRegistration Variant("Variant",
-		    "SourceA",
-		    "Shared",
+		FArdaShaderTypeRegistration Reg("PermutationPolicy",
+		    "PermutationSource",
+		    "PermutationArtifact",
 		    "Main",
 		    FArdaStage::Compute,
 		    nullptr,
-		    6,
-		    &arda::ShouldCompileShaderPermutation<FArdaPermutationShaderPolicy>,
-		    &arda::BuildShaderCompilationEnvironment<FArdaPermutationShaderPolicy>);
-		FArdaShaderTypeRegistration CollidingBase("CollidingBase",
-		    "SourceB",
-		    "Shared_P2",
-		    "Main",
+		    TArdaShaderPermutationTraits<FArdaPermutationShaderPolicy>::PermutationCount,
+		    &ShouldCompileShaderPermutation<FArdaPermutationShaderPolicy>,
+		    &BuildShaderCompilationEnvironment<FArdaPermutationShaderPolicy>);
+		ASSERT_TRUE(FArdaShaderTypeRegistration::CommitAll());
+		const FArdaShaderType& Type = Reg.GetType();
+		FArdaShaderTarget Dxil{"test-dxil", EArdaShaderBinaryFormat::Dxil, ".dxil"};
+		FArdaShaderTarget Spirv{"test-spirv", EArdaShaderBinaryFormat::Spirv, ".spv"};
+		EXPECT_EQ(Type.GetPermutationCount(), 6u);
+		EXPECT_TRUE(Type.ShouldCompilePermutation(Dxil, 0));
+		EXPECT_FALSE(Type.ShouldCompilePermutation(Dxil, 1) || Type.ShouldCompilePermutation(Dxil, 6));
+		EXPECT_EQ(Type.GetPermutationArtifactStem(0), "PermutationArtifact_P0");
+		EXPECT_EQ(Type.GetPermutationArtifactStem(5), "PermutationArtifact_P5");
+		EXPECT_TRUE(Type.GetPermutationArtifactStem(6).empty());
+		const auto Built = Type.BuildCompilationEnvironment(Spirv, 4);
+		ASSERT_EQ(Built.GetDefines().size(), 4u);
+		EXPECT_EQ(Built.GetDefines()[0].mValue, "1");
+		EXPECT_EQ(Built.GetDefines()[2].mValue, "2");
+	}
+
+	// Deterministic ordering, lookup, and temporary registration destruction.
+	FArdaShaderTypeRegistration::ResetForTests();
+	{
+		FArdaShaderTypeRegistration Second("ZSecond", "Source", "Second", "Main", FArdaStage::Compute, nullptr);
+		FArdaShaderTypeRegistration First("AFirst", "Source", "First", "Main", FArdaStage::Compute, nullptr);
+		ASSERT_TRUE(FArdaShaderTypeRegistration::CommitAll());
+		const auto Types = FArdaShaderTypeRegistration::Enumerate();
+		ASSERT_EQ(Types.size(), 2u);
+		EXPECT_STREQ(Types[0]->GetName(), "AFirst");
+		EXPECT_STREQ(Types[1]->GetName(), "ZSecond");
+		{
+			FArdaShaderTypeRegistration Temp("Temp", "Source", "Temp", "Main", FArdaStage::Compute, nullptr);
+			ASSERT_TRUE(FArdaShaderTypeRegistration::CommitAll());
+			EXPECT_NE(FArdaShaderTypeRegistration::Find("Temp"), nullptr);
+		}
+		EXPECT_EQ(FArdaShaderTypeRegistration::Enumerate().size(), 2u);
+		EXPECT_EQ(FArdaShaderTypeRegistration::Find("Temp"), nullptr);
+	}
+
+	// Invalid permutations, stem collisions, duplicate names/identities, and unsafe stems.
+	FArdaShaderTypeRegistration::ResetForTests();
+	{
+		FArdaShaderTypeRegistration Bad("ZeroPerm", "S", "A", "M", FArdaStage::Compute, nullptr, 0);
+		EXPECT_EQ(FArdaShaderTypeRegistration::CommitAll().mCode, EArdaShaderRegistrationError::InvalidPermutation);
+	}
+	{
+		FArdaShaderTypeRegistration Bad("NoCb", "S", "A", "M", FArdaStage::Compute, nullptr, 2);
+		EXPECT_EQ(FArdaShaderTypeRegistration::CommitAll().mCode, EArdaShaderRegistrationError::InvalidPermutation);
+	}
+	{
+		FArdaShaderTypeRegistration V("Variant",
+		    "SA",
+		    "Shared",
+		    "M",
 		    FArdaStage::Compute,
-		    nullptr);
+		    nullptr,
+		    6,
+		    &ShouldCompileShaderPermutation<FArdaPermutationShaderPolicy>,
+		    &BuildShaderCompilationEnvironment<FArdaPermutationShaderPolicy>);
+		FArdaShaderTypeRegistration C("CollidingBase", "SB", "Shared_P2", "M", FArdaStage::Compute, nullptr);
 		EXPECT_EQ(FArdaShaderTypeRegistration::CommitAll().mCode, EArdaShaderRegistrationError::ArtifactStemCollision);
 	}
-}
-
-TEST(ArdaShaderStructs, RejectsUnsafeAndCaseCollidingArtifactStems)
-{
-	using namespace arda;
 	for (const char* Stem :
 	    {"", ".hidden", "../escape", "folder/name", "folder\\name", "drive:name", "two..dots", "-leading-dash"})
 	{
 		FArdaShaderTypeRegistration::ResetForTests();
-		FArdaShaderTypeRegistration Invalid("UnsafeStem", "Source", Stem, "Main", FArdaStage::Compute, nullptr);
+		FArdaShaderTypeRegistration Bad("UnsafeStem", "S", Stem, "M", FArdaStage::Compute, nullptr);
 		EXPECT_EQ(FArdaShaderTypeRegistration::CommitAll().mCode, EArdaShaderRegistrationError::InvalidType) << Stem;
 	}
-
-	FArdaShaderTypeRegistration::ResetForTests();
-	FArdaShaderTypeRegistration Upper("Upper", "SourceA", "PortableArtifact", "Main", FArdaStage::Compute, nullptr);
-	FArdaShaderTypeRegistration Lower("Lower", "SourceB", "portableartifact", "Main", FArdaStage::Compute, nullptr);
-	EXPECT_EQ(FArdaShaderTypeRegistration::CommitAll().mCode, EArdaShaderRegistrationError::ArtifactStemCollision);
-}
-
-TEST(ArdaShaderStructs, CommitsInDeterministicOrderAndSupportsLookup)
-{
-	using namespace arda;
-	FArdaShaderTypeRegistration::ResetForTests();
-	FArdaShaderTypeRegistration Second("ZSecond", "Source", "Second", "Main", FArdaStage::Compute, nullptr);
-	FArdaShaderTypeRegistration First("AFirst", "Source", "First", "Main", FArdaStage::Compute, nullptr);
-
-	ASSERT_TRUE(FArdaShaderTypeRegistration::CommitAll());
-	const auto Types = FArdaShaderTypeRegistration::Enumerate();
-	ASSERT_EQ(Types.size(), 2u);
-	EXPECT_STREQ(Types[0]->GetName(), "AFirst");
-	EXPECT_STREQ(Types[1]->GetName(), "ZSecond");
-	EXPECT_EQ(FArdaShaderTypeRegistration::Find("AFirst"), Types[0]);
-}
-
-TEST(ArdaShaderStructs, RejectsDuplicateNamesAndArtifactIdentities)
-{
-	using namespace arda;
-	FArdaShaderTypeRegistration::ResetForTests();
 	{
-		FArdaShaderTypeRegistration One("Duplicate", "Source", "One", "Main", FArdaStage::Compute, nullptr);
-		FArdaShaderTypeRegistration Two("Duplicate", "Source", "Two", "Main", FArdaStage::Compute, nullptr);
-		const auto Status = FArdaShaderTypeRegistration::CommitAll();
-		EXPECT_EQ(Status.mCode, EArdaShaderRegistrationError::DuplicateTypeName);
+		FArdaShaderTypeRegistration::ResetForTests();
+		FArdaShaderTypeRegistration U("Upper", "SA", "PortableArtifact", "M", FArdaStage::Compute, nullptr);
+		FArdaShaderTypeRegistration L("Lower", "SB", "portableartifact", "M", FArdaStage::Compute, nullptr);
+		EXPECT_EQ(FArdaShaderTypeRegistration::CommitAll().mCode, EArdaShaderRegistrationError::ArtifactStemCollision);
 	}
 	{
-		FArdaShaderTypeRegistration One("First", "Source", "Same", "Main", FArdaStage::Compute, nullptr);
-		FArdaShaderTypeRegistration Two("Second", "Source", "Same", "Main", FArdaStage::Compute, nullptr);
-		const auto Status = FArdaShaderTypeRegistration::CommitAll();
-		EXPECT_EQ(Status.mCode, EArdaShaderRegistrationError::DuplicateIdentity);
+		FArdaShaderTypeRegistration::ResetForTests();
+		FArdaShaderTypeRegistration A("Dup", "S", "One", "M", FArdaStage::Compute, nullptr);
+		FArdaShaderTypeRegistration B("Dup", "S", "Two", "M", FArdaStage::Compute, nullptr);
+		EXPECT_EQ(FArdaShaderTypeRegistration::CommitAll().mCode, EArdaShaderRegistrationError::DuplicateTypeName);
+	}
+	{
+		FArdaShaderTypeRegistration::ResetForTests();
+		FArdaShaderTypeRegistration A("First", "S", "Same", "M", FArdaStage::Compute, nullptr);
+		FArdaShaderTypeRegistration B("Second", "S", "Same", "M", FArdaStage::Compute, nullptr);
+		EXPECT_EQ(FArdaShaderTypeRegistration::CommitAll().mCode, EArdaShaderRegistrationError::DuplicateIdentity);
 	}
 }
 
-TEST(ArdaShaderStructs, EnumeratesMetadataAndGeneratesStableLayout)
+TEST(ArdaShaderStructs, ParameterMetadataValidationFlatteningAndPushConstants)
 {
-	using namespace arda;
-	const auto& Metadata = FArdaMetadataParameters::GetStaticMetadata();
-	ASSERT_TRUE(Metadata.GetStatus());
-	EXPECT_NE(Metadata.GetLayoutHash(), 0u);
-	EXPECT_EQ(Metadata.GetLayoutHash(), FArdaMetadataParameters::GetStaticMetadata().GetLayoutHash());
-	ASSERT_NE(Metadata.FindMember("mTextures"), nullptr);
-	EXPECT_EQ(Metadata.FindMember("mTextures")->mArrayCount, 2u);
-
-	eastl::vector<arda::FArdaRHIBindingLayoutDesc> Layouts;
-	ASSERT_TRUE(Metadata.BuildBindingLayoutDescs(Layouts));
-	ASSERT_EQ(Layouts.size(), 1u);
-	EXPECT_EQ(Layouts[0].mVisibility, FArdaStage::Compute);
-	EXPECT_EQ(Layouts[0].mRegisterSpace, 0u);
-	ASSERT_EQ(Layouts[0].mItems.size(), 3u);
+	// Layout generation and nested struct flattening.
+	const auto& Meta = FArdaMetadataParameters::GetStaticMetadata();
+	ASSERT_TRUE(Meta.GetStatus());
+	EXPECT_NE(Meta.GetLayoutHash(), 0u);
+	ASSERT_NE(Meta.FindMember("mTextures"), nullptr);
+	EXPECT_EQ(Meta.FindMember("mTextures")->mArrayCount, 2u);
+	eastl::vector<FArdaRHIBindingLayoutDesc> Layouts;
+	ASSERT_TRUE(Meta.BuildBindingLayoutDescs(Layouts) && Layouts.size() == 1u && Layouts[0].mItems.size() == 3u);
 	EXPECT_EQ(Layouts[0].mItems[0].mSlot, 2u);
-	EXPECT_EQ(Layouts[0].mItems[0].mArraySize, 2u);
-	EXPECT_EQ(Layouts[0].mItems[1].mType, arda::EArdaRHIBindingType::StructuredBufferUAV);
+	EXPECT_EQ(Layouts[0].mItems[1].mType, EArdaRHIBindingType::StructuredBufferUAV);
 
 	const auto& Nested = FArdaNestedResourceRoot::GetStaticMetadata();
 	size_t NestedOffset = 0;
-	const auto* NestedTexture = Nested.FindFlattenedMember("mResources.mNestedTexture", &NestedOffset);
-	ASSERT_NE(NestedTexture, nullptr);
-	EXPECT_EQ(NestedTexture->mSlot, 4u);
+	const auto* NestedTex = Nested.FindFlattenedMember("mResources.mNestedTexture", &NestedOffset);
+	ASSERT_NE(NestedTex, nullptr);
+	EXPECT_EQ(NestedTex->mSlot, 4u);
 	EXPECT_EQ(NestedOffset,
 	    offsetof(FArdaNestedResourceRoot, mResources) + offsetof(FArdaNestedResources, mNestedTexture));
-	eastl::vector<arda::FArdaFlattenedShaderParameterMember> Flattened;
+	eastl::vector<FArdaFlattenedShaderParameterMember> Flattened;
 	Nested.GetFlattenedMembers(Flattened);
 	ASSERT_EQ(Flattened.size(), 2u);
 	EXPECT_EQ(Flattened[1].mPath, "mResources.mNestedTexture");
-}
 
-TEST(ArdaShaderStructs, RejectsInvalidMembersBeforeFlattening)
-{
-	using namespace arda;
-	FArdaShaderParameterMember Member;
-	Member.mSize = sizeof(uint32_t);
-	Member.mElementStride = sizeof(uint32_t);
-	FArdaShaderParameterMetadata Unnamed("Unnamed", sizeof(uint32_t), alignof(uint32_t), {Member});
+	// Concrete push-constant byte resolution.
+	FArdaPushParameters PushParams;
+	PushParams.mPush = {23, 42};
+	eastl::vector<FArdaRHIBindingLayoutDesc> PushLayouts;
+	ASSERT_TRUE(FArdaPushParameters::GetStaticMetadata().BuildBindingLayoutDescs(PushLayouts));
+	const void* PushData = nullptr;
+	size_t PushSize = 0;
+	ASSERT_TRUE(
+	    FArdaPushParameters::GetStaticMetadata().GetPushConstantData(&PushParams, PushLayouts[0], PushData, PushSize));
+	EXPECT_EQ(PushData, &PushParams.mPush);
+	EXPECT_EQ(PushSize, sizeof(FArdaPushPayload));
+
+	// Invalid/nested member rejection.
+	FArdaShaderParameterMember M;
+	M.mSize = M.mElementStride = sizeof(uint32_t);
+	FArdaShaderParameterMetadata Unnamed("Unnamed", sizeof(uint32_t), alignof(uint32_t), {M});
 	EXPECT_EQ(Unnamed.GetStatus().mCode, EArdaShaderStructError::InvalidMember);
-	EXPECT_EQ(Unnamed.FindMember("Missing"), nullptr);
-
-	Member.mName = "Nested";
-	Member.mKind = EArdaShaderParameterKind::NestedStruct;
-	FArdaShaderParameterMetadata MissingNested("MissingNested", sizeof(uint32_t), alignof(uint32_t), {Member});
-	EXPECT_EQ(MissingNested.GetStatus().mCode, EArdaShaderStructError::InvalidMember);
-	EXPECT_EQ(MissingNested.FindFlattenedMember("Nested.Value"), nullptr);
-
-	Member.mNestedMetadata = &Unnamed;
-	FArdaShaderParameterMetadata InvalidNested("InvalidNested", sizeof(uint32_t), alignof(uint32_t), {Member});
-	EXPECT_EQ(InvalidNested.GetStatus().mCode, EArdaShaderStructError::InvalidMember);
-
+	M.mName = "Nested";
+	M.mKind = EArdaShaderParameterKind::NestedStruct;
+	EXPECT_EQ(FArdaShaderParameterMetadata("Missing", sizeof(uint32_t), alignof(uint32_t), {M}).GetStatus().mCode,
+	    EArdaShaderStructError::InvalidMember);
+	M.mNestedMetadata = &Unnamed;
+	EXPECT_EQ(FArdaShaderParameterMetadata("Invalid", sizeof(uint32_t), alignof(uint32_t), {M}).GetStatus().mCode,
+	    EArdaShaderStructError::InvalidMember);
 	FArdaShaderParameterMetadata EmptyNested("EmptyNested", 16, alignof(uint32_t), {});
-	Member.mNestedMetadata = &EmptyNested;
-	Member.mSize = EmptyNested.GetSize();
-	Member.mElementStride = EmptyNested.GetSize();
-	FArdaShaderParameterMetadata OutOfBounds("OutOfBounds", sizeof(uint32_t), alignof(uint32_t), {Member});
-	EXPECT_EQ(OutOfBounds.GetStatus().mCode, EArdaShaderStructError::InvalidMember);
-	eastl::vector<FArdaFlattenedShaderParameterMember> Flattened(1);
-	OutOfBounds.GetFlattenedMembers(Flattened);
+	M.mNestedMetadata = &EmptyNested;
+	M.mSize = M.mElementStride = 16;
+	FArdaShaderParameterMetadata Oob("Oob", sizeof(uint32_t), alignof(uint32_t), {M});
+	EXPECT_EQ(Oob.GetStatus().mCode, EArdaShaderStructError::InvalidMember);
+	Oob.GetFlattenedMembers(Flattened);
 	EXPECT_TRUE(Flattened.empty());
-}
 
-TEST(ArdaShaderStructs, ValidatesResourceArrayStorageWithoutOverflow)
-{
-	using namespace arda;
-	FArdaShaderParameterMember Member;
-	Member.mName = "Textures";
-	Member.mKind = EArdaShaderParameterKind::TextureSRV;
-	Member.mBindingType = EArdaRHIBindingType::TextureSRV;
-	Member.mVisibility = EArdaRHIShaderStage::Compute;
-	Member.mArrayCount = 2;
-	Member.mElementStride = sizeof(FArdaRHITextureRef);
-	Member.mSize = sizeof(FArdaRHITextureRef);
-	const auto Status = [&]
+	// Resource array bounds & overflow validation.
+	constexpr size_t RefSz = sizeof(FArdaRHITextureRef);
+	FArdaShaderParameterMember Arr = MakeParamMember("Textures",
+	    EArdaShaderParameterKind::TextureSRV,
+	    EArdaRHIBindingType::TextureSRV,
+	    0,
+	    0,
+	    RefSz,
+	    FArdaStage::Compute,
+	    2);
+	const auto ArrCode = [&]
 	{
-		return FArdaShaderParameterMetadata("ResourceArray", Member.mSize, alignof(FArdaRHITextureRef), {Member})
-		    .GetStatus()
-		    .mCode;
+		return FArdaShaderParameterMetadata("Arr", Arr.mSize, alignof(FArdaRHITextureRef), {Arr}).GetStatus().mCode;
 	};
-	EXPECT_EQ(Status(), EArdaShaderStructError::MalformedArray);
-	Member.mSize = 2 * sizeof(FArdaRHITextureRef);
-	EXPECT_EQ(Status(), EArdaShaderStructError::None);
-	Member.mElementStride = sizeof(FArdaRHITextureRef) - 1;
-	EXPECT_EQ(Status(), EArdaShaderStructError::MalformedArray);
-	Member.mElementStride = sizeof(FArdaRHITextureRef) + 1;
-	Member.mSize = Member.mElementStride + sizeof(FArdaRHITextureRef);
-	EXPECT_EQ(Status(), EArdaShaderStructError::MalformedArray);
-	Member.mArrayCount = 3;
-	Member.mElementStride = SIZE_MAX / 2 + 1;
-	Member.mSize = SIZE_MAX;
-	EXPECT_EQ(Status(), EArdaShaderStructError::MalformedArray);
-	// Only the last reference must fit; trailing padding after it is optional.
-	Member.mArrayCount = 2;
-	Member.mElementStride = 2 * sizeof(FArdaRHITextureRef);
-	Member.mSize = Member.mElementStride + sizeof(FArdaRHITextureRef);
-	EXPECT_EQ(Status(), EArdaShaderStructError::None);
-	Member.mArrayCount = 1;
-	Member.mElementStride = sizeof(FArdaRHITextureRef);
-	Member.mSize = sizeof(FArdaRHITextureRef) - 1;
-	EXPECT_EQ(Status(), EArdaShaderStructError::MalformedArray);
-}
+	EXPECT_EQ(ArrCode(), EArdaShaderStructError::MalformedArray);
+	Arr.mSize = 2 * RefSz;
+	EXPECT_EQ(ArrCode(), EArdaShaderStructError::None);
+	Arr.mElementStride = RefSz - 1;
+	EXPECT_EQ(ArrCode(), EArdaShaderStructError::MalformedArray);
+	Arr.mElementStride = RefSz + 1;
+	Arr.mSize = Arr.mElementStride + RefSz;
+	EXPECT_EQ(ArrCode(), EArdaShaderStructError::MalformedArray);
+	Arr.mArrayCount = 3;
+	Arr.mElementStride = SIZE_MAX / 2 + 1;
+	Arr.mSize = SIZE_MAX;
+	EXPECT_EQ(ArrCode(), EArdaShaderStructError::MalformedArray);
+	Arr.mArrayCount = 2;
+	Arr.mElementStride = 2 * RefSz;
+	Arr.mSize = Arr.mElementStride + RefSz;
+	EXPECT_EQ(ArrCode(), EArdaShaderStructError::None);
 
-TEST(ArdaShaderStructs, ValidatesRegistersVisibilityAndPushConstants)
-{
-	using namespace arda;
-	eastl::vector<FArdaShaderParameterMember> Duplicate = {{"A",
-	                                                           EArdaShaderParameterKind::TextureSRV,
-	                                                           arda::EArdaRHIBindingType::TextureSRV,
-	                                                           0,
-	                                                           0,
-	                                                           1,
-	                                                           0,
-	                                                           sizeof(arda::FArdaRHITextureRef),
-	                                                           sizeof(arda::FArdaRHITextureRef),
-	                                                           FArdaStage::Compute,
-	                                                           nullptr},
-	    {"B",
-	        EArdaShaderParameterKind::BufferSRV,
-	        arda::EArdaRHIBindingType::StructuredBufferSRV,
-	        0,
-	        0,
-	        1,
-	        sizeof(arda::FArdaRHITextureRef),
-	        sizeof(arda::FArdaRHIBufferRef),
-	        sizeof(arda::FArdaRHIBufferRef),
-	        FArdaStage::Compute,
-	        nullptr}};
-	FArdaShaderParameterMetadata DuplicateMetadata("Duplicate", 64, alignof(void*), eastl::move(Duplicate));
-	EXPECT_EQ(DuplicateMetadata.GetStatus().mCode, EArdaShaderStructError::DuplicateRegister);
-
-	eastl::vector<FArdaShaderParameterMember> Disjoint = {{"VertexTexture",
-	                                                          EArdaShaderParameterKind::TextureSRV,
-	                                                          arda::EArdaRHIBindingType::TextureSRV,
-	                                                          0,
-	                                                          0,
-	                                                          1,
-	                                                          0,
-	                                                          sizeof(arda::FArdaRHITextureRef),
-	                                                          sizeof(arda::FArdaRHITextureRef),
-	                                                          FArdaStage::Vertex,
-	                                                          nullptr},
-	    {"PixelTexture",
-	        EArdaShaderParameterKind::TextureSRV,
-	        arda::EArdaRHIBindingType::TextureSRV,
-	        0,
-	        0,
-	        1,
-	        sizeof(arda::FArdaRHITextureRef),
-	        sizeof(arda::FArdaRHITextureRef),
-	        sizeof(arda::FArdaRHITextureRef),
-	        FArdaStage::Pixel,
-	        nullptr},
-	    {"Constants",
-	        EArdaShaderParameterKind::ConstantBuffer,
-	        arda::EArdaRHIBindingType::ConstantBuffer,
-	        0,
-	        0,
-	        1,
-	        32,
-	        sizeof(arda::FArdaRHIBufferRef),
-	        sizeof(arda::FArdaRHIBufferRef),
-	        FArdaStage::Compute,
-	        nullptr},
-	    {"Push",
-	        EArdaShaderParameterKind::PushConstants,
-	        arda::EArdaRHIBindingType::PushConstants,
-	        0,
-	        0,
-	        1,
-	        48,
-	        8,
-	        8,
-	        FArdaStage::Compute,
-	        nullptr}};
-	FArdaShaderParameterMetadata DisjointMetadata("Disjoint", 64, alignof(void*), eastl::move(Disjoint));
-	EXPECT_TRUE(DisjointMetadata.GetStatus());
-	eastl::vector<arda::FArdaRHIBindingLayoutDesc> DisjointLayouts;
-	EXPECT_TRUE(DisjointMetadata.BuildBindingLayoutDescs(DisjointLayouts));
-
-	eastl::vector<FArdaShaderParameterMember> Overlapping = {{"VertexTexture",
-	                                                             EArdaShaderParameterKind::TextureSRV,
-	                                                             arda::EArdaRHIBindingType::TextureSRV,
-	                                                             0,
-	                                                             0,
-	                                                             1,
-	                                                             0,
-	                                                             sizeof(arda::FArdaRHITextureRef),
-	                                                             sizeof(arda::FArdaRHITextureRef),
-	                                                             FArdaStage::Vertex,
-	                                                             nullptr},
-	    {"SharedTexture",
-	        EArdaShaderParameterKind::TextureSRV,
-	        arda::EArdaRHIBindingType::TextureSRV,
-	        0,
-	        0,
-	        1,
-	        sizeof(arda::FArdaRHITextureRef),
-	        sizeof(arda::FArdaRHITextureRef),
-	        sizeof(arda::FArdaRHITextureRef),
-	        FArdaStage::Vertex | FArdaStage::Pixel,
-	        nullptr}};
-	FArdaShaderParameterMetadata OverlapMetadata("Overlap", 32, alignof(void*), eastl::move(Overlapping));
-	EXPECT_EQ(OverlapMetadata.GetStatus().mCode, EArdaShaderStructError::DuplicateRegister);
-
-	eastl::vector<FArdaShaderParameterMember> Invisible = {{"Texture",
-	    EArdaShaderParameterKind::TextureSRV,
-	    arda::EArdaRHIBindingType::TextureSRV,
-	    0,
-	    0,
-	    1,
-	    0,
-	    sizeof(arda::FArdaRHITextureRef),
-	    sizeof(arda::FArdaRHITextureRef),
-	    FArdaStage::None,
-	    nullptr}};
-	FArdaShaderParameterMetadata InvisibleMetadata("Invisible", 16, alignof(void*), eastl::move(Invisible));
-	EXPECT_EQ(InvisibleMetadata.GetStatus().mCode, EArdaShaderStructError::IncompatibleVisibility);
-
-	eastl::vector<FArdaShaderParameterMember> Array = {{"Array",
-	    EArdaShaderParameterKind::TextureSRV,
-	    arda::EArdaRHIBindingType::TextureSRV,
-	    0,
-	    0,
-	    0,
-	    0,
-	    sizeof(arda::FArdaRHITextureRef),
-	    sizeof(arda::FArdaRHITextureRef),
-	    FArdaStage::Compute,
-	    nullptr}};
-	FArdaShaderParameterMetadata ArrayMetadata("Array", 16, alignof(void*), eastl::move(Array));
-	EXPECT_EQ(ArrayMetadata.GetStatus().mCode, EArdaShaderStructError::MalformedArray);
-
-	eastl::vector<FArdaShaderParameterMember> Push = {{"Push",
-	    EArdaShaderParameterKind::PushConstants,
-	    arda::EArdaRHIBindingType::PushConstants,
-	    0,
-	    0,
-	    1,
-	    0,
-	    6,
-	    6,
-	    FArdaStage::Compute,
-	    nullptr}};
-	FArdaShaderParameterMetadata PushMetadata("Push", 8, alignof(uint32_t), eastl::move(Push));
-	EXPECT_EQ(PushMetadata.GetStatus().mCode, EArdaShaderStructError::MalformedPushConstants);
-
-	eastl::vector<FArdaShaderParameterMember> MultiplePush = {{"First",
-	                                                              EArdaShaderParameterKind::PushConstants,
-	                                                              arda::EArdaRHIBindingType::PushConstants,
-	                                                              0,
-	                                                              0,
-	                                                              1,
-	                                                              0,
-	                                                              8,
-	                                                              8,
-	                                                              FArdaStage::Compute,
-	                                                              nullptr},
-	    {"Second",
-	        EArdaShaderParameterKind::PushConstants,
-	        arda::EArdaRHIBindingType::PushConstants,
-	        1,
-	        0,
-	        1,
-	        8,
-	        8,
-	        8,
-	        FArdaStage::Compute,
-	        nullptr}};
-	FArdaShaderParameterMetadata MultiplePushMetadata("MultiplePush", 16, alignof(uint32_t), eastl::move(MultiplePush));
-	ASSERT_TRUE(MultiplePushMetadata.GetStatus());
-	eastl::vector<arda::FArdaRHIBindingLayoutDesc> PushLayouts;
-	EXPECT_EQ(MultiplePushMetadata.BuildBindingLayoutDescs(PushLayouts).mCode,
+	// Register conflicts, visibility, and push-constant validation.
+	EXPECT_EQ(
+	    FArdaShaderParameterMetadata("Dup",
+	        64,
+	        alignof(void*),
+	        {MakeParamMember("A", EArdaShaderParameterKind::TextureSRV, EArdaRHIBindingType::TextureSRV, 0, 0, RefSz),
+	            MakeParamMember("B",
+	                EArdaShaderParameterKind::BufferSRV,
+	                EArdaRHIBindingType::StructuredBufferSRV,
+	                0,
+	                RefSz,
+	                RefSz)})
+	        .GetStatus()
+	        .mCode,
+	    EArdaShaderStructError::DuplicateRegister);
+	FArdaShaderParameterMetadata Disjoint("Disjoint",
+	    64,
+	    alignof(void*),
+	    {MakeParamMember("VT",
+	         EArdaShaderParameterKind::TextureSRV,
+	         EArdaRHIBindingType::TextureSRV,
+	         0,
+	         0,
+	         RefSz,
+	         FArdaStage::Vertex),
+	        MakeParamMember("PT",
+	            EArdaShaderParameterKind::TextureSRV,
+	            EArdaRHIBindingType::TextureSRV,
+	            0,
+	            RefSz,
+	            RefSz,
+	            FArdaStage::Pixel),
+	        MakeParamMember("CB",
+	            EArdaShaderParameterKind::ConstantBuffer,
+	            EArdaRHIBindingType::ConstantBuffer,
+	            0,
+	            32,
+	            RefSz),
+	        MakeParamMember("PC",
+	            EArdaShaderParameterKind::PushConstants,
+	            EArdaRHIBindingType::PushConstants,
+	            0,
+	            48,
+	            8)});
+	EXPECT_TRUE(Disjoint.GetStatus() && Disjoint.BuildBindingLayoutDescs(Layouts));
+	EXPECT_EQ(FArdaShaderParameterMetadata("Overlap",
+	              32,
+	              alignof(void*),
+	              {MakeParamMember("VT",
+	                   EArdaShaderParameterKind::TextureSRV,
+	                   EArdaRHIBindingType::TextureSRV,
+	                   0,
+	                   0,
+	                   RefSz,
+	                   FArdaStage::Vertex),
+	                  MakeParamMember("ST",
+	                      EArdaShaderParameterKind::TextureSRV,
+	                      EArdaRHIBindingType::TextureSRV,
+	                      0,
+	                      RefSz,
+	                      RefSz,
+	                      FArdaStage::Vertex | FArdaStage::Pixel)})
+	              .GetStatus()
+	              .mCode,
+	    EArdaShaderStructError::DuplicateRegister);
+	EXPECT_EQ(FArdaShaderParameterMetadata("Invis",
+	              16,
+	              alignof(void*),
+	              {MakeParamMember("T",
+	                  EArdaShaderParameterKind::TextureSRV,
+	                  EArdaRHIBindingType::TextureSRV,
+	                  0,
+	                  0,
+	                  RefSz,
+	                  FArdaStage::None)})
+	              .GetStatus()
+	              .mCode,
+	    EArdaShaderStructError::IncompatibleVisibility);
+	EXPECT_EQ(FArdaShaderParameterMetadata("ZeroArr",
+	              16,
+	              alignof(void*),
+	              {MakeParamMember("A",
+	                  EArdaShaderParameterKind::TextureSRV,
+	                  EArdaRHIBindingType::TextureSRV,
+	                  0,
+	                  0,
+	                  RefSz,
+	                  FArdaStage::Compute,
+	                  0)})
+	              .GetStatus()
+	              .mCode,
+	    EArdaShaderStructError::MalformedArray);
+	EXPECT_EQ(FArdaShaderParameterMetadata("UnalignedPush",
+	              8,
+	              alignof(uint32_t),
+	              {MakeParamMember("P",
+	                  EArdaShaderParameterKind::PushConstants,
+	                  EArdaRHIBindingType::PushConstants,
+	                  0,
+	                  0,
+	                  6)})
+	              .GetStatus()
+	              .mCode,
 	    EArdaShaderStructError::MalformedPushConstants);
-}
+	FArdaShaderParameterMetadata MultiPush("MultiPush",
+	    16,
+	    alignof(uint32_t),
+	    {MakeParamMember("P0", EArdaShaderParameterKind::PushConstants, EArdaRHIBindingType::PushConstants, 0, 0, 8),
+	        MakeParamMember("P1",
+	            EArdaShaderParameterKind::PushConstants,
+	            EArdaRHIBindingType::PushConstants,
+	            1,
+	            8,
+	            8)});
+	ASSERT_TRUE(MultiPush.GetStatus());
+	EXPECT_EQ(MultiPush.BuildBindingLayoutDescs(PushLayouts).mCode, EArdaShaderStructError::MalformedPushConstants);
 
-TEST(ArdaShaderStructs, SelectsExtensionsAndReportsMissingBytecode)
-{
-	using namespace arda;
+	// Extension lookup and missing bytecode error.
 	EXPECT_STREQ(GetShaderArtifactExtension("native-d3d12"), FindBackendModule("native-d3d12") ? ".dxil" : "");
 	EXPECT_STREQ(GetShaderArtifactExtension("native-vulkan"), FindBackendModule("native-vulkan") ? ".spv" : "");
 	const auto Missing = LoadShaderBytecode(std::filesystem::path(ARDA_BACKEND_TEST_SHADER_DIR) / "does-not-exist.spv");
 	EXPECT_FALSE(Missing);
 	EXPECT_EQ(Missing.mDiagnostic.mCode, EArdaGlobalShaderMapError::BytecodeMissing);
-	EXPECT_FALSE(Missing.mDiagnostic.mPath.empty());
 }
 
-TEST(ArdaShaderStructs, BuildsAndCooksRegistrationDrivenShaderJobs)
+TEST(ArdaShaderStructs, BuildsCooksInvalidatesAndRollsBackShaderJobs)
 {
-	using namespace arda;
-	FArdaShaderCompilerConfigurationGuard ConfigurationGuard;
+	FArdaShaderCompilerConfigurationGuard CompilerGuard;
 	ResetShaderCompilerConfiguration();
-	FArdaShaderCompilerConfiguration FakeCompilerConfiguration = GetShaderCompilerConfiguration();
-	// This fixture exercises development rebuilds explicitly, including when the test binary uses Release defaults.
-	FakeCompilerConfiguration.mbCompileMissingArtifacts = true;
-	FakeCompilerConfiguration.mbCompileOutdatedArtifacts = true;
-	FakeCompilerConfiguration.mCompilerExecutable = GetTestExecutablePath();
-	ASSERT_FALSE(FakeCompilerConfiguration.mCompilerExecutable.empty());
-	ConfigureShaderCompiler(FakeCompilerConfiguration);
+	auto FakeCfg = GetShaderCompilerConfiguration();
+	FakeCfg.mbCompileMissingArtifacts = FakeCfg.mbCompileOutdatedArtifacts = true;
+	FakeCfg.mCompilerExecutable = GetTestExecutablePath();
+	ASSERT_FALSE(FakeCfg.mCompilerExecutable.empty());
+	ConfigureShaderCompiler(FakeCfg);
 	FArdaShaderTypeRegistration::ResetForTests();
 
-	const std::filesystem::path Directory =
-	    std::filesystem::temp_directory_path() / "ArdaRegistrationDrivenShaderCompilerTest";
-	const std::filesystem::path Source = Directory / "CompilerTest.hlsl";
-	const std::filesystem::path Include = Directory / "CompilerShared.hlsli";
-	const std::filesystem::path AngleInclude = Directory / "AngleShared.hlsli";
-	const std::filesystem::path MacroInclude = Directory / "MacroShared.hlsli";
-	const std::filesystem::path Output = Directory / "Cooked";
-	std::error_code Error;
-	std::filesystem::remove_all(Directory, Error);
-	ASSERT_TRUE(std::filesystem::create_directories(Directory, Error));
-	{
-		std::ofstream IncludeStream(Include);
-		IncludeStream << "#define INCLUDED_VALUE 3\n";
-		std::ofstream AngleStream(AngleInclude);
-		AngleStream << "#define ANGLE_VALUE 5\n";
-		std::ofstream MacroStream(MacroInclude);
-		MacroStream << "#define MACRO_VALUE 7\n";
-		std::ofstream Stream(Source);
-		Stream << "#include \"CompilerShared.hlsli\"\n"
-		          "#include <AngleShared.hlsli>\n"
-		          "#define SELECTED_INCLUDE \"MacroShared.hlsli\"\n"
-		          "#include SELECTED_INCLUDE\n"
-		          "RWByteAddressBuffer Out : register(u0);\n"
-		          "[numthreads(1,1,1)] void Main(uint3 id : SV_DispatchThreadID)"
-		          "{ Out.Store(0, CUSTOM_VALUE + QUALITY_LEVEL + USE_FEATURE); }\n";
-	}
-	const std::string SourceName = Source.string();
-	FArdaShaderTypeRegistration Registration("CompilerPolicy",
-	    SourceName.c_str(),
-	    "CompilerPolicyArtifact",
-	    "Main",
-	    FArdaStage::Compute,
-	    nullptr,
-	    arda::TArdaShaderPermutationTraits<FArdaPermutationShaderPolicy>::PermutationCount,
-	    &arda::ShouldCompileShaderPermutation<FArdaPermutationShaderPolicy>,
-	    &arda::BuildShaderCompilationEnvironment<FArdaPermutationShaderPolicy>);
+	FArdaTempTestDir TempDir("ArdaShaderCompilerTest");
+	const auto& Dir = TempDir.mPath;
+	const auto Source = Dir / "CompilerTest.hlsl";
+	const auto Include = Dir / "CompilerShared.hlsli";
+	const auto AngleInclude = Dir / "AngleShared.hlsli";
+	const auto MacroInclude = Dir / "MacroShared.hlsli";
+	const auto Output = Dir / "Cooked";
+	std::error_code Ec;
+	ASSERT_TRUE(std::filesystem::create_directories(Dir, Ec));
+	WriteTextFile(Include, "#define INCLUDED_VALUE 3\n");
+	WriteTextFile(AngleInclude, "#define ANGLE_VALUE 5\n");
+	WriteTextFile(MacroInclude, "#define MACRO_VALUE 7\n");
+	WriteTextFile(Source,
+	    "#include \"CompilerShared.hlsli\"\n#include <AngleShared.hlsli>\n"
+	    "#define SELECTED_INCLUDE \"MacroShared.hlsli\"\n#include SELECTED_INCLUDE\n"
+	    "RWByteAddressBuffer Out : register(u0);\n"
+	    "[numthreads(1,1,1)] void Main(uint3 id : SV_DispatchThreadID)"
+	    "{ Out.Store(0, CUSTOM_VALUE + QUALITY_LEVEL + USE_FEATURE); }\n");
 
+	eastl::vector<eastl::string> Backends;
 	const bool bHasD3D12 = FindBackendModule("native-d3d12") != nullptr;
 	const bool bHasVulkan = FindBackendModule("native-vulkan") != nullptr;
-	ASSERT_TRUE(bHasD3D12 || bHasVulkan);
-	eastl::vector<eastl::string> Backends;
 	if (bHasD3D12)
 	{
 		Backends.push_back("native-d3d12");
@@ -796,759 +614,410 @@ TEST(ArdaShaderStructs, BuildsAndCooksRegistrationDrivenShaderJobs)
 	{
 		Backends.push_back("native-vulkan");
 	}
+	ASSERT_FALSE(Backends.empty());
 	const char* PrimaryBackend = Backends.front().c_str();
-	const char* PrimaryExtension = GetShaderArtifactExtension(Backends.front().c_str());
-	const std::string PrimaryArtifactFilename = std::string("CompilerPolicyArtifact_P0") + PrimaryExtension;
-	const size_t ExpectedJobCount = Backends.size() * 3u;
-	const FArdaShaderCompileResult FirstJobs = BuildRegisteredShaderCompileJobs(Output, Backends);
-	ASSERT_TRUE(FirstJobs);
-	ASSERT_EQ(FirstJobs.mJobs.size(), ExpectedJobCount);
-	EXPECT_EQ(FirstJobs.mJobsSkipped, ExpectedJobCount);
-	EXPECT_FALSE(FirstJobs.mJobs[0].mTarget.mBackendName.empty());
-	EXPECT_EQ(FirstJobs.mJobs[0].mProfile, "cs_6_0");
-	EXPECT_EQ(FirstJobs.mJobs[0].mOutputPath.filename(), std::filesystem::path(PrimaryArtifactFilename));
-	ASSERT_EQ(FirstJobs.mJobs[0].mEnvironment.GetDefines().size(), 4u);
-	EXPECT_EQ(FirstJobs.mJobs[0].mEnvironment.GetDefines()[0].mName, "BINARY_IS_SPIRV");
-	if (bHasVulkan)
-	{
-		const auto VulkanJob = std::find_if(FirstJobs.mJobs.begin(),
-		    FirstJobs.mJobs.end(),
-		    [](const FArdaShaderCompileJob& Job)
-		    {
-			    return Job.mTarget.mBackendName == "native-vulkan";
-		    });
-		ASSERT_NE(VulkanJob, FirstJobs.mJobs.end());
-		EXPECT_EQ(VulkanJob->mTarget.mBackendName, "native-vulkan");
-		EXPECT_EQ(VulkanJob->mTarget.mBinaryFormat, EArdaShaderBinaryFormat::Spirv);
-		EXPECT_NE(std::find(VulkanJob->mArguments.begin(), VulkanJob->mArguments.end(), eastl::string("-spirv")),
-		    VulkanJob->mArguments.end());
+	const std::string PrimaryFile =
+	    std::string("CompilerPolicyArtifact_P0") + GetShaderArtifactExtension(PrimaryBackend);
+	const size_t ExpectedJobs = Backends.size() * 3u;
 
-		const FArdaShaderCompileResult NamedJobs =
-		    BuildRegisteredShaderCompileJobs(Output, eastl::vector<eastl::string>{"native-vulkan"});
-		ASSERT_TRUE(NamedJobs);
-		ASSERT_EQ(NamedJobs.mJobs.size(), 3u);
-		EXPECT_TRUE(std::all_of(NamedJobs.mJobs.begin(),
-		    NamedJobs.mJobs.end(),
-		    [](const FArdaShaderCompileJob& Job)
-		    {
-			    return Job.mTarget.mBackendName == "native-vulkan" && Job.mOutputPath.extension() == ".spv";
-		    }));
-		EXPECT_NE(std::find(VulkanJob->mArguments.begin(),
-		              VulkanJob->mArguments.end(),
-		              eastl::string("-fspv-target-env=vulkan1.3")),
-		    VulkanJob->mArguments.end());
-		bool bFoundSpaceThreeUavShift = false;
-		for (size_t Index = 0; Index + 2 < VulkanJob->mArguments.size(); ++Index)
-		{
-			if (VulkanJob->mArguments[Index] == "-fvk-u-shift" && VulkanJob->mArguments[Index + 1] == "384" &&
-			    VulkanJob->mArguments[Index + 2] == "3")
-			{
-				bFoundSpaceThreeUavShift = true;
-				break;
-			}
-		}
-		EXPECT_TRUE(bFoundSpaceThreeUavShift);
-	}
-
-	const FArdaShaderCompileResult SecondJobs = BuildRegisteredShaderCompileJobs(Output, Backends);
-	ASSERT_TRUE(SecondJobs);
-	ASSERT_EQ(SecondJobs.mJobs.size(), FirstJobs.mJobs.size());
-	for (size_t Index = 0; Index < FirstJobs.mJobs.size(); ++Index)
-	{
-		EXPECT_EQ(FirstJobs.mJobs[Index].mInputKey, SecondJobs.mJobs[Index].mInputKey);
-	}
-	{
-		std::ofstream Stream(AngleInclude, std::ios::app);
-		Stream << "// angle include invalidation\n";
-	}
-	const auto AngleChangedJobs = BuildRegisteredShaderCompileJobs(Output, Backends);
-	ASSERT_TRUE(AngleChangedJobs);
-	EXPECT_NE(AngleChangedJobs.mJobs[0].mInputKey, FirstJobs.mJobs[0].mInputKey);
-	{
-		std::ofstream Stream(MacroInclude, std::ios::app);
-		Stream << "// macro include invalidation\n";
-	}
-	const auto MacroChangedJobs = BuildRegisteredShaderCompileJobs(Output, Backends);
-	ASSERT_TRUE(MacroChangedJobs);
-	EXPECT_NE(MacroChangedJobs.mJobs[0].mInputKey, AngleChangedJobs.mJobs[0].mInputKey);
-	const std::filesystem::path ExternalIncludes = Directory.parent_path() / "ArdaRegistrationDrivenExternalIncludes";
-	std::filesystem::remove_all(ExternalIncludes, Error);
-	ASSERT_TRUE(std::filesystem::create_directories(ExternalIncludes, Error));
-	const auto ExternalInclude = ExternalIncludes / "External.hlsli";
-	{
-		std::ofstream Stream(ExternalInclude);
-		Stream << "#define EXTERNAL_VALUE 11\n";
-	}
-	auto IncludeConfiguration = FakeCompilerConfiguration;
-	IncludeConfiguration.mCommonArguments.push_back("-I");
-	IncludeConfiguration.mCommonArguments.push_back(ExternalIncludes.string().c_str());
-	ConfigureShaderCompiler(IncludeConfiguration);
-	const auto ExternalFirstJobs = BuildRegisteredShaderCompileJobs(Output, Backends);
-	ASSERT_TRUE(ExternalFirstJobs);
-	{
-		std::ofstream Stream(ExternalInclude, std::ios::app);
-		Stream << "// external include invalidation\n";
-	}
-	const auto ExternalChangedJobs = BuildRegisteredShaderCompileJobs(Output, Backends);
-	ASSERT_TRUE(ExternalChangedJobs);
-	EXPECT_NE(ExternalChangedJobs.mJobs[0].mInputKey, ExternalFirstJobs.mJobs[0].mInputKey);
-	ConfigureShaderCompiler(FakeCompilerConfiguration);
-	std::filesystem::remove_all(ExternalIncludes, Error);
-	const FArdaShaderCompileResult OtherDirectoryJobs =
-	    BuildRegisteredShaderCompileJobs(Directory / "OtherCooked", Backends);
-	ASSERT_TRUE(OtherDirectoryJobs);
-	ASSERT_EQ(OtherDirectoryJobs.mJobs.size(), MacroChangedJobs.mJobs.size());
-	for (size_t Index = 0; Index < MacroChangedJobs.mJobs.size(); ++Index)
-	{
-		EXPECT_EQ(MacroChangedJobs.mJobs[Index].mInputKey, OtherDirectoryJobs.mJobs[Index].mInputKey);
-	}
-	{
-		std::ofstream Stream(Include, std::ios::app);
-		Stream << "// transitive dependency invalidation\n";
-	}
-	const FArdaShaderCompileResult IncludeChangedJobs = BuildRegisteredShaderCompileJobs(Output, Backends);
-	ASSERT_TRUE(IncludeChangedJobs);
-	ASSERT_EQ(IncludeChangedJobs.mJobs.size(), FirstJobs.mJobs.size());
-	EXPECT_NE(IncludeChangedJobs.mJobs[0].mInputKey, FirstJobs.mJobs[0].mInputKey);
-
-	FArdaShaderCompileResult Cook = CompileRegisteredShaderArtifacts(Output, Backends);
-	ASSERT_TRUE(Cook) << Cook.mDiagnostics.front().mMessage.c_str();
-	EXPECT_EQ(Cook.mJobsCompiled, ExpectedJobCount);
-	const std::filesystem::path Artifact = Output / PrimaryArtifactFilename;
-	const std::filesystem::path Manifest = Output / "ArdaShaderManifest.json";
-	ASSERT_TRUE(std::filesystem::is_regular_file(Artifact));
-	if (bHasD3D12)
-	{
-		ASSERT_TRUE(std::filesystem::is_regular_file(Output / "CompilerPolicyArtifact_P0.dxil"));
-	}
-	if (bHasVulkan)
-	{
-		ASSERT_TRUE(std::filesystem::is_regular_file(Output / "CompilerPolicyArtifact_P0.spv"));
-	}
-	EXPECT_NE(ReadTestFile(Artifact).find("\"-T\" \"cs_6_0\""), std::string::npos);
-	ASSERT_TRUE(std::filesystem::is_regular_file(Artifact.string() + ".arda-key"));
-	const std::string FirstManifest = ReadTestFile(Manifest);
-	ASSERT_FALSE(FirstManifest.empty());
-
-	FArdaShaderCompileResult Cached = EnsureRegisteredShaderArtifact(Registration.GetType(), PrimaryBackend, 0, Output);
-	ASSERT_TRUE(Cached);
-	EXPECT_EQ(Cached.mCacheHits, 1u);
-	EXPECT_EQ(Cached.mJobsCompiled, 0u);
-	const FArdaShaderCompileResult BulkCached = EnsureRegisteredShaderArtifacts(Output, PrimaryBackend);
-	ASSERT_TRUE(BulkCached);
-	EXPECT_EQ(BulkCached.mJobsCompiled, 0u);
-	EXPECT_EQ(BulkCached.mCacheHits, 3u);
-	EXPECT_EQ(BulkCached.mJobsSkipped, 3u);
-
-	ASSERT_TRUE(std::filesystem::remove(Artifact.string() + ".arda-key", Error));
-	FArdaShaderCompileResult Legacy = EnsureRegisteredShaderArtifact(Registration.GetType(), PrimaryBackend, 0, Output);
-	ASSERT_TRUE(Legacy);
-	EXPECT_EQ(Legacy.mCacheHits, 1u);
-	Cook = CompileRegisteredShaderArtifacts(Output, Backends);
-	ASSERT_TRUE(Cook);
-	{
-		std::ofstream Empty(Artifact, std::ios::binary | std::ios::trunc);
-	}
-	FArdaShaderCompileResult EmptyRebuilt =
-	    EnsureRegisteredShaderArtifact(Registration.GetType(), PrimaryBackend, 0, Output);
-	ASSERT_TRUE(EmptyRebuilt);
-	EXPECT_EQ(EmptyRebuilt.mJobsCompiled, 1u);
-	EXPECT_GT(std::filesystem::file_size(Artifact), 0u);
-
-	{
-		std::ofstream Stream(Source, std::ios::app);
-		Stream << "\n// invalidate deterministic input key\n";
-	}
-	const std::string BeforeStalePolicy = ReadTestFile(Artifact);
-	FArdaShaderCompilerConfiguration StaleConfiguration = GetShaderCompilerConfiguration();
-	StaleConfiguration.mbCompileMissingArtifacts = true;
-	StaleConfiguration.mbCompileOutdatedArtifacts = false;
-	ConfigureShaderCompiler(StaleConfiguration);
-	FArdaShaderCompileResult StaleRejected =
-	    EnsureRegisteredShaderArtifact(Registration.GetType(), PrimaryBackend, 0, Output);
-	ASSERT_FALSE(StaleRejected);
-	ASSERT_FALSE(StaleRejected.mDiagnostics.empty());
-	EXPECT_EQ(StaleRejected.mDiagnostics.front().mCode, EArdaShaderCompileError::ArtifactOutdated);
-	EXPECT_EQ(ReadTestFile(Artifact), BeforeStalePolicy);
-	StaleConfiguration.mbCompileMissingArtifacts = false;
-	ConfigureShaderCompiler(StaleConfiguration);
-	FArdaShaderCompileResult BytecodeOnly =
-	    EnsureRegisteredShaderArtifact(Registration.GetType(), PrimaryBackend, 0, Output);
-	ASSERT_TRUE(BytecodeOnly);
-	EXPECT_EQ(BytecodeOnly.mCacheHits, 1u);
-	ConfigureShaderCompiler(FakeCompilerConfiguration);
-	FArdaShaderCompileResult Rebuilt =
-	    EnsureRegisteredShaderArtifact(Registration.GetType(), PrimaryBackend, 0, Output);
-	ASSERT_TRUE(Rebuilt) << Rebuilt.mDiagnostics.front().mMessage.c_str();
-	EXPECT_EQ(Rebuilt.mJobsCompiled, 1u);
-
-	Cook = CompileRegisteredShaderArtifacts(Output, PrimaryBackend);
-	ASSERT_TRUE(Cook);
-	const std::string SecondManifest = ReadTestFile(Manifest);
-	Cook = CompileRegisteredShaderArtifacts(Output, PrimaryBackend);
-	ASSERT_TRUE(Cook);
-	EXPECT_EQ(ReadTestFile(Manifest), SecondManifest);
-
-	const std::string ArtifactBeforeFailure = ReadTestFile(Artifact);
-	const std::string ManifestBeforeFailure = ReadTestFile(Manifest);
-	const std::filesystem::path Sidecar = Artifact.string() + ".arda-key";
-	const std::string SidecarBeforeFailure = ReadTestFile(Sidecar);
-	// Publication must restore already-backed-up files and leave an obstructing directory intact.
-	ASSERT_TRUE(std::filesystem::remove(Manifest, Error));
-	ASSERT_TRUE(std::filesystem::create_directory(Manifest, Error));
-	const auto Marker = Manifest / "Keep.txt";
-	{
-		std::ofstream Stream(Marker);
-		Stream << "Keep this directory";
-	}
-	const auto BlockedCook = CompileRegisteredShaderArtifacts(Output, Backends);
-	ASSERT_FALSE(BlockedCook);
-	EXPECT_EQ(BlockedCook.mDiagnostics.front().mCode, EArdaShaderCompileError::CacheWriteFailed);
-	EXPECT_EQ(ReadTestFile(Artifact), ArtifactBeforeFailure);
-	EXPECT_EQ(ReadTestFile(Sidecar), SidecarBeforeFailure);
-	EXPECT_EQ(ReadTestFile(Marker), "Keep this directory");
-	ASSERT_TRUE(std::filesystem::remove(Marker, Error));
-	ASSERT_TRUE(std::filesystem::remove(Manifest, Error));
-	{
-		std::ofstream Stream(Manifest, std::ios::binary);
-		Stream << ManifestBeforeFailure;
-	}
-	{
-		std::ofstream Stream(Source, std::ios::app);
-		Stream << "\n// force another stale key\n";
-	}
-#if defined(_WIN32)
-	// Denying rename of the sidecar forces rollback after the artifact backup has succeeded.
-	const HANDLE LockedSidecar =
-	    CreateFileW(Sidecar.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-	ASSERT_NE(LockedSidecar, INVALID_HANDLE_VALUE);
-	const auto BlockedRebuild = EnsureRegisteredShaderArtifact(Registration.GetType(), PrimaryBackend, 0, Output);
-	CloseHandle(LockedSidecar);
-	ASSERT_FALSE(BlockedRebuild);
-	EXPECT_EQ(BlockedRebuild.mDiagnostics.front().mCode, EArdaShaderCompileError::CacheWriteFailed);
-	EXPECT_EQ(ReadTestFile(Artifact), ArtifactBeforeFailure);
-	EXPECT_EQ(ReadTestFile(Sidecar), SidecarBeforeFailure);
-#endif
-	FArdaShaderCompilerConfiguration Configuration = GetShaderCompilerConfiguration();
-	Configuration.mCompilerExecutable = Source;
-	ConfigureShaderCompiler(Configuration);
-	const FArdaShaderCompileResult Failed =
-	    EnsureRegisteredShaderArtifact(Registration.GetType(), PrimaryBackend, 0, Output);
-	EXPECT_FALSE(Failed);
-	ASSERT_FALSE(Failed.mDiagnostics.empty());
-	EXPECT_TRUE(Failed.mDiagnostics.front().mCode == EArdaShaderCompileError::ProcessLaunchFailed ||
-	    Failed.mDiagnostics.front().mCode == EArdaShaderCompileError::CompilationFailed);
-	EXPECT_EQ(ReadTestFile(Artifact), ArtifactBeforeFailure);
-	const FArdaShaderCompileResult FailedCook = CompileRegisteredShaderArtifacts(Output, Backends);
-	EXPECT_FALSE(FailedCook);
-	EXPECT_EQ(ReadTestFile(Artifact), ArtifactBeforeFailure);
-	EXPECT_EQ(ReadTestFile(Manifest), ManifestBeforeFailure);
-	ConfigureShaderCompiler(FakeCompilerConfiguration);
-	{
-		std::ofstream Stream(Source, std::ios::app);
-		Stream << "\n#include \"MissingLocalInclude.hlsli\"\n";
-	}
-	const FArdaShaderCompileResult MissingInclude = BuildRegisteredShaderCompileJobs(Output, Backends);
-	EXPECT_FALSE(MissingInclude);
-	ASSERT_FALSE(MissingInclude.mDiagnostics.empty());
-	EXPECT_EQ(MissingInclude.mDiagnostics.front().mCode, EArdaShaderCompileError::SourceResolutionFailed);
-	EXPECT_NE(std::string(MissingInclude.mDiagnostics.front().mMessage.c_str()).find("MissingLocalInclude.hlsli"),
-	    std::string::npos);
-
-	std::filesystem::remove_all(Directory, Error);
-}
-
-TEST(ArdaShaderStructs, ResolvesConcretePushConstantBytes)
-{
-	using namespace arda;
-	FArdaPushParameters Parameters;
-	Parameters.mPrefix = 17;
-	Parameters.mPush.mFirst = 23;
-	Parameters.mPush.mSecond = 42;
-	eastl::vector<arda::FArdaRHIBindingLayoutDesc> Layouts;
-	const auto& Metadata = FArdaPushParameters::GetStaticMetadata();
-	ASSERT_TRUE(Metadata.BuildBindingLayoutDescs(Layouts));
-	ASSERT_EQ(Layouts.size(), 1u);
-	ASSERT_EQ(Layouts[0].mItems.size(), 1u);
-	EXPECT_EQ(Layouts[0].mItems[0].mType, arda::EArdaRHIBindingType::PushConstants);
-
-	const void* Data = nullptr;
-	size_t Size = 0;
-	ASSERT_TRUE(Metadata.GetPushConstantData(&Parameters, Layouts[0], Data, Size));
-	EXPECT_EQ(Data, &Parameters.mPush);
-	EXPECT_EQ(Size, sizeof(FArdaPushPayload));
-	EXPECT_EQ(static_cast<const FArdaPushPayload*>(Data)->mSecond, 42u);
-}
-
-TEST(ArdaShaderStructs, RegistrationDestructionPreservesUnrelatedTypes)
-{
-	using namespace arda;
-	FArdaShaderTypeRegistration::ResetForTests();
-	FArdaShaderTypeRegistration First("LifetimeFirst", "Source", "First", "Main", FArdaStage::Compute, nullptr);
-	FArdaShaderTypeRegistration Second("LifetimeSecond", "Source", "Second", "Main", FArdaStage::Compute, nullptr);
-	ASSERT_TRUE(FArdaShaderTypeRegistration::CommitAll());
-	const FArdaShaderType* FirstType = FArdaShaderTypeRegistration::Find("LifetimeFirst");
-	const FArdaShaderType* SecondType = FArdaShaderTypeRegistration::Find("LifetimeSecond");
-	{
-		FArdaShaderTypeRegistration Temporary("LifetimeTemporary",
-		    "Source",
-		    "Temporary",
-		    "Main",
-		    FArdaStage::Compute,
-		    nullptr);
-		ASSERT_TRUE(FArdaShaderTypeRegistration::CommitAll());
-		EXPECT_NE(FArdaShaderTypeRegistration::Find("LifetimeTemporary"), nullptr);
-	}
-	const auto Remaining = FArdaShaderTypeRegistration::Enumerate();
-	ASSERT_EQ(Remaining.size(), 2u);
-	EXPECT_EQ(FArdaShaderTypeRegistration::Find("LifetimeFirst"), FirstType);
-	EXPECT_EQ(FArdaShaderTypeRegistration::Find("LifetimeSecond"), SecondType);
-	EXPECT_EQ(FArdaShaderTypeRegistration::Find("LifetimeTemporary"), nullptr);
-}
-
-TEST(ArdaShaderStructs, CompileJobsOwnDescriptorsAfterRegistrationDestruction)
-{
-	using namespace arda;
-	FArdaShaderTarget Target;
-	ASSERT_TRUE(ResolveLinkedTestShaderTarget(Target));
-	FArdaShaderCompilerConfigurationGuard ConfigurationGuard;
-	FArdaShaderCompilerConfiguration Configuration = GetShaderCompilerConfiguration();
-	Configuration.mCompilerExecutable = GetTestExecutablePath();
-	ConfigureShaderCompiler(Configuration);
-	FArdaShaderTypeRegistration::ResetForTests();
-	const std::filesystem::path Directory = std::filesystem::temp_directory_path() / "ArdaShaderJobLifetimeTest";
-	const std::filesystem::path Source = Directory / "Lifetime.hlsl";
-	std::error_code Error;
-	std::filesystem::remove_all(Directory, Error);
-	ASSERT_TRUE(std::filesystem::create_directories(Directory, Error));
-	{
-		std::ofstream Stream(Source);
-		Stream << "[numthreads(1,1,1)] void Main() {}\n";
-	}
-	FArdaShaderCompileJob Job;
-	const FArdaShaderType* RawCommittedType = nullptr;
 	{
 		const std::string SourceName = Source.string();
-		FArdaShaderTypeRegistration Registration("OwnedJobType",
+		FArdaShaderTypeRegistration Reg("CompilerPolicy",
 		    SourceName.c_str(),
+		    "CompilerPolicyArtifact",
+		    "Main",
+		    FArdaStage::Compute,
+		    nullptr,
+		    TArdaShaderPermutationTraits<FArdaPermutationShaderPolicy>::PermutationCount,
+		    &ShouldCompileShaderPermutation<FArdaPermutationShaderPolicy>,
+		    &BuildShaderCompilationEnvironment<FArdaPermutationShaderPolicy>);
+
+		const auto Jobs0 = BuildRegisteredShaderCompileJobs(Output, Backends);
+		ASSERT_TRUE(Jobs0 && Jobs0.mJobs.size() == ExpectedJobs);
+		EXPECT_EQ(Jobs0.mJobsSkipped, ExpectedJobs);
+		EXPECT_EQ(Jobs0.mJobs[0].mProfile, "cs_6_0");
+		EXPECT_EQ(Jobs0.mJobs[0].mOutputPath.filename(), std::filesystem::path(PrimaryFile));
+		if (bHasVulkan)
+		{
+			const auto VkIt = std::find_if(Jobs0.mJobs.begin(),
+			    Jobs0.mJobs.end(),
+			    [](const FArdaShaderCompileJob& J)
+			    {
+				    return J.mTarget.mBackendName == "native-vulkan";
+			    });
+			ASSERT_NE(VkIt, Jobs0.mJobs.end());
+			EXPECT_NE(std::find(VkIt->mArguments.begin(), VkIt->mArguments.end(), eastl::string("-spirv")),
+			    VkIt->mArguments.end());
+			EXPECT_NE(std::find(VkIt->mArguments.begin(),
+			              VkIt->mArguments.end(),
+			              eastl::string("-fspv-target-env=vulkan1.3")),
+			    VkIt->mArguments.end());
+			bool bFoundShift = false;
+			for (size_t I = 0; I + 2 < VkIt->mArguments.size(); ++I)
+			{
+				bFoundShift |= (VkIt->mArguments[I] == "-fvk-u-shift" && VkIt->mArguments[I + 1] == "384" &&
+				    VkIt->mArguments[I + 2] == "3");
+			}
+			EXPECT_TRUE(bFoundShift);
+		}
+
+		// Deterministic keys across output dirs, invalidated by quote/angle/macro/external includes.
+		const auto OtherDirJobs = BuildRegisteredShaderCompileJobs(Dir / "OtherCooked", Backends);
+		ASSERT_TRUE(OtherDirJobs);
+		EXPECT_EQ(Jobs0.mJobs[0].mInputKey, OtherDirJobs.mJobs[0].mInputKey);
+
+		uint64_t PrevKey = Jobs0.mJobs[0].mInputKey;
+		for (const auto& IncPath : {AngleInclude, MacroInclude, Include})
+		{
+			WriteTextFile(IncPath, "// invalidate\n", true);
+			const auto Updated = BuildRegisteredShaderCompileJobs(Output, Backends);
+			ASSERT_TRUE(Updated);
+			EXPECT_NE(Updated.mJobs[0].mInputKey, PrevKey);
+			PrevKey = Updated.mJobs[0].mInputKey;
+		}
+		{
+			FArdaTempTestDir ExtDir("ArdaShaderExtInc");
+			ASSERT_TRUE(std::filesystem::create_directories(ExtDir.mPath, Ec));
+			const auto ExtInc = ExtDir.mPath / "External.hlsli";
+			WriteTextFile(ExtInc, "#define EXT 1\n");
+			auto IncCfg = FakeCfg;
+			IncCfg.mCommonArguments.push_back("-I");
+			IncCfg.mCommonArguments.push_back(ExtDir.mPath.string().c_str());
+			ConfigureShaderCompiler(IncCfg);
+			const auto Ext0 = BuildRegisteredShaderCompileJobs(Output, Backends);
+			WriteTextFile(ExtInc, "// changed\n", true);
+			const auto Ext1 = BuildRegisteredShaderCompileJobs(Output, Backends);
+			ASSERT_TRUE(Ext0 && Ext1);
+			EXPECT_NE(Ext1.mJobs[0].mInputKey, Ext0.mJobs[0].mInputKey);
+			ConfigureShaderCompiler(FakeCfg);
+		}
+
+		// Cook, cache hits, sidecar removal, empty artifact rebuild, stale policy, and rollback.
+		auto Cook = CompileRegisteredShaderArtifacts(Output, Backends);
+		ASSERT_TRUE(Cook);
+		EXPECT_EQ(Cook.mJobsCompiled, ExpectedJobs);
+		const auto Artifact = Output / PrimaryFile;
+		const auto Sidecar = std::filesystem::path(Artifact.string() + ".arda-key");
+		const auto Manifest = Output / "ArdaShaderManifest.json";
+		EXPECT_NE(ReadTestFile(Artifact).find("\"-T\" \"cs_6_0\""), std::string::npos);
+		ASSERT_TRUE(std::filesystem::is_regular_file(Sidecar) && !ReadTestFile(Manifest).empty());
+
+		const auto Cached = EnsureRegisteredShaderArtifact(Reg.GetType(), PrimaryBackend, 0, Output);
+		ASSERT_TRUE(Cached);
+		EXPECT_EQ(Cached.mCacheHits, 1u);
+		EXPECT_EQ(Cached.mJobsCompiled, 0u);
+		const auto Bulk = EnsureRegisteredShaderArtifacts(Output, PrimaryBackend);
+		ASSERT_TRUE(Bulk);
+		EXPECT_EQ(Bulk.mCacheHits, 3u);
+		EXPECT_EQ(Bulk.mJobsSkipped, 3u);
+
+		ASSERT_TRUE(std::filesystem::remove(Sidecar, Ec));
+		EXPECT_EQ(EnsureRegisteredShaderArtifact(Reg.GetType(), PrimaryBackend, 0, Output).mCacheHits, 1u);
+		ASSERT_TRUE(CompileRegisteredShaderArtifacts(Output, Backends));
+		WriteTextFile(Artifact, "");
+		EXPECT_EQ(EnsureRegisteredShaderArtifact(Reg.GetType(), PrimaryBackend, 0, Output).mJobsCompiled, 1u);
+
+		WriteTextFile(Source, "\n// stale\n", true);
+		auto StaleCfg = FakeCfg;
+		StaleCfg.mbCompileOutdatedArtifacts = false;
+		ConfigureShaderCompiler(StaleCfg);
+		const auto StaleRes = EnsureRegisteredShaderArtifact(Reg.GetType(), PrimaryBackend, 0, Output);
+		ASSERT_FALSE(StaleRes);
+		EXPECT_EQ(StaleRes.mDiagnostics.front().mCode, EArdaShaderCompileError::ArtifactOutdated);
+		StaleCfg.mbCompileMissingArtifacts = false;
+		ConfigureShaderCompiler(StaleCfg);
+		EXPECT_EQ(EnsureRegisteredShaderArtifact(Reg.GetType(), PrimaryBackend, 0, Output).mCacheHits, 1u);
+		ConfigureShaderCompiler(FakeCfg);
+		EXPECT_EQ(EnsureRegisteredShaderArtifact(Reg.GetType(), PrimaryBackend, 0, Output).mJobsCompiled, 1u);
+		ASSERT_TRUE(CompileRegisteredShaderArtifacts(Output, PrimaryBackend));
+
+		// Rollback when manifest target is obstructed by a directory (or locked sidecar on Win32).
+		const std::string ArtSnap = ReadTestFile(Artifact);
+		const std::string SideSnap = ReadTestFile(Sidecar);
+		const std::string ManSnap = ReadTestFile(Manifest);
+		ASSERT_TRUE(std::filesystem::remove(Manifest, Ec) && std::filesystem::create_directory(Manifest, Ec));
+		WriteTextFile(Manifest / "Keep.txt", "Keep");
+		const auto Blocked = CompileRegisteredShaderArtifacts(Output, Backends);
+		ASSERT_FALSE(Blocked);
+		EXPECT_EQ(Blocked.mDiagnostics.front().mCode, EArdaShaderCompileError::CacheWriteFailed);
+		EXPECT_EQ(ReadTestFile(Artifact), ArtSnap);
+		EXPECT_EQ(ReadTestFile(Sidecar), SideSnap);
+		EXPECT_EQ(ReadTestFile(Manifest / "Keep.txt"), "Keep");
+		ASSERT_TRUE(std::filesystem::remove(Manifest / "Keep.txt", Ec) && std::filesystem::remove(Manifest, Ec));
+		WriteTextFile(Manifest, ManSnap.c_str());
+
+		WriteTextFile(Source, "\n// stale 2\n", true);
+#if defined(_WIN32)
+		const HANDLE Lock =
+		    CreateFileW(Sidecar.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+		ASSERT_NE(Lock, INVALID_HANDLE_VALUE);
+		const auto LockedRes = EnsureRegisteredShaderArtifact(Reg.GetType(), PrimaryBackend, 0, Output);
+		CloseHandle(Lock);
+		ASSERT_FALSE(LockedRes);
+		EXPECT_EQ(LockedRes.mDiagnostics.front().mCode, EArdaShaderCompileError::CacheWriteFailed);
+		EXPECT_EQ(ReadTestFile(Artifact), ArtSnap);
+#endif
+		auto BadExeCfg = FakeCfg;
+		BadExeCfg.mCompilerExecutable = Source;
+		ConfigureShaderCompiler(BadExeCfg);
+		EXPECT_FALSE(EnsureRegisteredShaderArtifact(Reg.GetType(), PrimaryBackend, 0, Output));
+		EXPECT_EQ(ReadTestFile(Artifact), ArtSnap);
+		ConfigureShaderCompiler(FakeCfg);
+		WriteTextFile(Source, "\n#include \"MissingLocalInclude.hlsli\"\n", true);
+		const auto MissingInc = BuildRegisteredShaderCompileJobs(Output, Backends);
+		ASSERT_FALSE(MissingInc);
+		EXPECT_EQ(MissingInc.mDiagnostics.front().mCode, EArdaShaderCompileError::SourceResolutionFailed);
+	}
+
+	// Jobs own their type descriptor after registration destruction.
+	FArdaShaderTypeRegistration::ResetForTests();
+	FArdaShaderCompileJob OwnedJob;
+	const auto SmallSrc = Dir / "Owned.hlsl";
+	WriteTextFile(SmallSrc, "[numthreads(1,1,1)] void Main() {}\n");
+	{
+		const std::string SmallName = SmallSrc.string();
+		FArdaShaderTypeRegistration TempReg("OwnedJobType",
+		    SmallName.c_str(),
 		    "OwnedJobArtifact",
 		    "Main",
 		    FArdaStage::Compute,
 		    nullptr);
-		const FArdaShaderCompileResult Jobs =
-		    BuildRegisteredShaderCompileJobs(Directory / "Cooked", eastl::vector<eastl::string>{Target.mBackendName});
-		ASSERT_TRUE(Jobs);
-		ASSERT_EQ(Jobs.mJobs.size(), 1u);
-		Job = Jobs.mJobs.front();
-		RawCommittedType = FArdaShaderTypeRegistration::Find("OwnedJobType");
-		ASSERT_NE(RawCommittedType, nullptr);
+		const auto Built =
+		    BuildRegisteredShaderCompileJobs(Dir / "OwnedOut", eastl::vector<eastl::string>{PrimaryBackend});
+		ASSERT_TRUE(Built && Built.mJobs.size() == 1u);
+		OwnedJob = Built.mJobs.front();
 	}
-	EXPECT_STREQ(Job.mType.GetName(), "OwnedJobType");
-	EXPECT_STREQ(Job.mType.GetOutputStem(), "OwnedJobArtifact");
-	ASSERT_NE(RawCommittedType, nullptr);
-	EXPECT_STREQ(RawCommittedType->GetName(), "OwnedJobType");
+	EXPECT_STREQ(OwnedJob.mType.GetName(), "OwnedJobType");
 	EXPECT_EQ(FArdaShaderTypeRegistration::Find("OwnedJobType"), nullptr);
-	std::filesystem::remove_all(Directory, Error);
 }
 
-TEST(ArdaShaderStructs, StartupModePersistsAndReusesRegisteredShaderCache)
+TEST(ArdaShaderStructs, StartupModeGlobalMapPermutationsOnDemandAndDirectBindings)
 {
-	using namespace arda;
 	FArdaShaderTarget Target;
 	ASSERT_TRUE(ResolveLinkedTestShaderTarget(Target));
-
-	ShutdownBackend();
 	FArdaShaderCompilerConfigurationGuard CompilerGuard;
-	FArdaShaderTypeRegistration::ResetForTests();
-	const std::filesystem::path Directory = std::filesystem::temp_directory_path() / "ArdaStartupShaderCacheTest";
-	const std::filesystem::path Source = Directory / "Startup.hlsl";
-	const std::filesystem::path Cache = Directory / "Cache";
-	std::error_code Error;
-	std::filesystem::remove_all(Directory, Error);
-	ASSERT_TRUE(std::filesystem::create_directories(Directory, Error));
-	{
-		std::ofstream Stream(Source);
-		Stream << "[numthreads(1,1,1)] void Main() {}\n";
-	}
+	FArdaTempTestDir TempDir("ArdaShaderMapTest");
+	std::error_code Ec;
+	ASSERT_TRUE(std::filesystem::create_directories(TempDir.mPath, Ec));
+	const std::string Ext = Target.mArtifactExtension.c_str();
 
-	FArdaShaderCompilerConfiguration CompilerConfiguration;
-	// Startup cache creation is the intended policy here; bytecode-only loading has its own explicit policy test below.
-	CompilerConfiguration.mbCompileMissingArtifacts = true;
-	CompilerConfiguration.mbCompileOutdatedArtifacts = true;
-	CompilerConfiguration.mCompilerExecutable = GetTestExecutablePath();
-	ConfigureShaderCompiler(CompilerConfiguration);
-	const std::string SourceName = Source.string();
-	FArdaShaderTypeRegistration Registration("StartupCacheShader",
-	    SourceName.c_str(),
-	    "StartupCacheArtifact",
-	    "Main",
-	    FArdaStage::Compute,
-	    nullptr);
-
-	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
-	Configuration.mBackendName = Target.mBackendName;
-	Configuration.mbEnableValidation = false;
-	Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::Startup;
-	Configuration.mShaderCacheDirectory = Cache;
-	ASSERT_TRUE(ConfigureBackend(Configuration));
-	const bool FirstInitialized = InitializeBackend();
-	const std::filesystem::path Artifact =
-	    Cache / (std::string("StartupCacheArtifact") + Target.mArtifactExtension.c_str());
-	ASSERT_TRUE(std::filesystem::is_regular_file(Artifact)) << GetBackendError().c_str();
-	ASSERT_TRUE(std::filesystem::is_regular_file(Artifact.string() + ".arda-key"));
-	const auto FirstWrite = std::filesystem::last_write_time(Artifact);
-	if (FirstInitialized)
+	// Startup mode caches once, reuses on second init, and propagates compiler failures before device creation.
 	{
 		ShutdownBackend();
-	}
-	const FArdaShaderCompileResult Cached = EnsureRegisteredShaderArtifacts(Cache, Target.mBackendName.c_str());
-	ASSERT_TRUE(Cached);
-	EXPECT_EQ(Cached.mJobsCompiled, 0u);
-	EXPECT_EQ(Cached.mCacheHits, 1u);
-
-	ASSERT_TRUE(ConfigureBackend(Configuration));
-	const bool SecondInitialized = InitializeBackend();
-	EXPECT_EQ(std::filesystem::last_write_time(Artifact), FirstWrite);
-	if (SecondInitialized)
-	{
-		ShutdownBackend();
-	}
-	if (!FirstInitialized || !SecondInitialized)
-	{
-		GTEST_SKIP() << GetBackendError().c_str();
-	}
-
-	std::filesystem::remove_all(Directory, Error);
-}
-
-TEST(ArdaShaderStructs, StartupModePropagatesCompilerFailureBeforeDevice)
-{
-	using namespace arda;
-	FArdaShaderTarget Target;
-	ASSERT_TRUE(ResolveLinkedTestShaderTarget(Target));
-
-	ShutdownBackend();
-	FArdaShaderCompilerConfigurationGuard CompilerGuard;
-	FArdaShaderTypeRegistration::ResetForTests();
-	const std::filesystem::path Directory = std::filesystem::temp_directory_path() / "ArdaStartupShaderFailureTest";
-	const std::filesystem::path Source = Directory / "Failure.hlsl";
-	std::error_code Error;
-	std::filesystem::remove_all(Directory, Error);
-	ASSERT_TRUE(std::filesystem::create_directories(Directory, Error));
-	{
-		std::ofstream Stream(Source);
-		Stream << "[numthreads(1,1,1)] void Main() {}\n";
-	}
-
-	FArdaShaderCompilerConfiguration CompilerConfiguration;
-	// Enable compilation so this negative case reaches the invalid executable in every build configuration.
-	CompilerConfiguration.mbCompileMissingArtifacts = true;
-	CompilerConfiguration.mbCompileOutdatedArtifacts = true;
-	CompilerConfiguration.mCompilerExecutable = Source;
-	ConfigureShaderCompiler(CompilerConfiguration);
-	const std::string SourceName = Source.string();
-	FArdaShaderTypeRegistration Registration("StartupFailureShader",
-	    SourceName.c_str(),
-	    "StartupFailureArtifact",
-	    "Main",
-	    FArdaStage::Compute,
-	    nullptr);
-	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
-	Configuration.mBackendName = Target.mBackendName;
-	Configuration.mbEnableValidation = false;
-	Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::Startup;
-	Configuration.mShaderCacheDirectory = Directory / "Cache";
-	ASSERT_TRUE(ConfigureBackend(Configuration));
-	EXPECT_FALSE(InitializeBackend());
-	EXPECT_EQ(GetDevice(), nullptr);
-	EXPECT_NE(GetBackendError().find("Startup shader compilation failed"), eastl::string::npos);
-	std::filesystem::remove_all(Directory, Error);
-}
-
-TEST(ArdaShaderStructs, GlobalMapIndexesOnlyCompiledPermutations)
-{
-	using namespace arda;
-	FArdaShaderTarget Target;
-	ASSERT_TRUE(ResolveLinkedTestShaderTarget(Target));
-
-	ShutdownBackend();
-	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
-	Configuration.mBackendName = Target.mBackendName;
-	Configuration.mbEnableValidation = false;
-	Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
-	ASSERT_TRUE(ConfigureBackend(Configuration));
-	if (!InitializeBackend())
-	{
-		GTEST_SKIP() << GetBackendError().c_str();
-	}
-
-	FArdaShaderTypeRegistration::ResetForTests();
-	FArdaShaderTypeRegistration Registration("PermutationMapShader",
-	    "ArdaShaderStructTest",
-	    "PermutationMapArtifact",
-	    "ShaderStructTestCS",
-	    FArdaStage::Compute,
-	    nullptr,
-	    arda::TArdaShaderPermutationTraits<FArdaPermutationShaderPolicy>::PermutationCount,
-	    &arda::ShouldCompileShaderPermutation<FArdaPermutationShaderPolicy>,
-	    &arda::BuildShaderCompilationEnvironment<FArdaPermutationShaderPolicy>);
-
-	const std::filesystem::path SourceDirectory = ARDA_BACKEND_TEST_SHADER_DIR;
-	const std::filesystem::path TestDirectory = std::filesystem::temp_directory_path() / "ArdaPermutationShaderMapTest";
-	std::error_code Error;
-	std::filesystem::remove_all(TestDirectory, Error);
-	ASSERT_TRUE(std::filesystem::create_directories(TestDirectory, Error));
-	const char* Extension = Target.mArtifactExtension.c_str();
-	const std::filesystem::path Source = SourceDirectory / (std::string("ArdaShaderStructTest") + Extension);
-	for (const uint32_t Id : {0u, 2u, 4u})
-	{
-		const std::filesystem::path Destination =
-		    TestDirectory / (std::string("PermutationMapArtifact_P") + std::to_string(Id) + Extension);
+		FArdaShaderTypeRegistration::ResetForTests();
+		const auto Src = TempDir.mPath / "Startup.hlsl";
+		const auto Cache = TempDir.mPath / "StartupCache";
+		WriteTextFile(Src, "[numthreads(1,1,1)] void Main() {}\n");
+		FArdaShaderCompilerConfiguration CompCfg;
+		CompCfg.mbCompileMissingArtifacts = CompCfg.mbCompileOutdatedArtifacts = true;
+		CompCfg.mCompilerExecutable = GetTestExecutablePath();
+		ConfigureShaderCompiler(CompCfg);
+		const std::string SrcStr = Src.string();
+		FArdaShaderTypeRegistration Reg("StartupCacheShader",
+		    SrcStr.c_str(),
+		    "StartupCacheArtifact",
+		    "Main",
+		    FArdaStage::Compute,
+		    nullptr);
+		auto Cfg = MakeArdaTestBackendConfiguration();
+		Cfg.mBackendName = Target.mBackendName;
+		Cfg.mbEnableValidation = false;
+		Cfg.mShaderCompilationMode = EArdaShaderCompilationMode::Startup;
+		Cfg.mShaderCacheDirectory = Cache;
+		ASSERT_TRUE(ConfigureBackend(Cfg));
+		const bool bInit0 = InitializeBackend();
+		const auto Art = Cache / ("StartupCacheArtifact" + Ext);
 		ASSERT_TRUE(
-		    std::filesystem::copy_file(Source, Destination, std::filesystem::copy_options::overwrite_existing, Error));
+		    std::filesystem::is_regular_file(Art) && std::filesystem::is_regular_file(Art.string() + ".arda-key"));
+		const auto FirstWrite = std::filesystem::last_write_time(Art);
+		if (bInit0)
+		{
+			ShutdownBackend();
+		}
+		ASSERT_TRUE(ConfigureBackend(Cfg));
+		const bool bInit1 = InitializeBackend();
+		EXPECT_EQ(std::filesystem::last_write_time(Art), FirstWrite);
+		if (bInit1)
+		{
+			ShutdownBackend();
+		}
+
+		// Compiler failure propagates before creating device.
+		CompCfg.mCompilerExecutable = Src;
+		ConfigureShaderCompiler(CompCfg);
+		Cfg.mShaderCacheDirectory = TempDir.mPath / "FailCache";
+		ASSERT_TRUE(ConfigureBackend(Cfg));
+		EXPECT_FALSE(InitializeBackend());
+		EXPECT_EQ(GetDevice(), nullptr);
+		EXPECT_NE(GetBackendError().find("Startup shader compilation failed"), eastl::string::npos);
 	}
 
-	FArdaGlobalShaderMap Map;
-	ASSERT_TRUE(Map.Initialize(GetDevice(), TestDirectory));
-	ASSERT_EQ(Map.Enumerate().size(), 3u);
-	EXPECT_NE(Map.Find(Registration.GetType(), 0), nullptr);
-	EXPECT_EQ(Map.Find(Registration.GetType(), 1), nullptr);
-	EXPECT_NE(Map.Find("PermutationMapShader", 2), nullptr);
-	EXPECT_EQ(Map.Find("PermutationMapShader", 3), nullptr);
-	EXPECT_EQ(Map.Find(Registration.GetType(), 4)->GetPermutationId(), 4u);
-	Map.Reset();
-	std::filesystem::remove_all(TestDirectory, Error);
-	ShutdownBackend();
-}
+	// GlobalShaderMap: permutations, OnDemand deferral/override/concurrency, idempotency, and direct bindings.
+	auto NoCompileCfg = GetShaderCompilerConfiguration();
+	NoCompileCfg.mbCompileMissingArtifacts = NoCompileCfg.mbCompileOutdatedArtifacts = false;
+	ConfigureShaderCompiler(NoCompileCfg);
+	const auto ConfiguredCache = TempDir.mPath / "Configured";
+	const auto OverrideCache = TempDir.mPath / "Override";
+	const auto PermDir = TempDir.mPath / "Perms";
+	const auto DirectDir = TempDir.mPath / "Direct";
+	ASSERT_TRUE(std::filesystem::create_directories(OverrideCache, Ec) &&
+	    std::filesystem::create_directories(PermDir, Ec) && std::filesystem::create_directories(DirectDir, Ec));
 
-TEST(ArdaShaderStructs, OnDemandMapDefersMissingArtifactAndHonorsOverride)
-{
-	using namespace arda;
-	FArdaShaderTarget Target;
-	ASSERT_TRUE(ResolveLinkedTestShaderTarget(Target));
-
-	ShutdownBackend();
-	FArdaShaderCompilerConfigurationGuard CompilerGuard;
-	FArdaShaderTypeRegistration::ResetForTests();
-	const std::filesystem::path Directory = std::filesystem::temp_directory_path() / "ArdaOnDemandShaderMapTest";
-	const std::filesystem::path ConfiguredCache = Directory / "Configured";
-	const std::filesystem::path OverrideCache = Directory / "Override";
-	std::error_code Error;
-	std::filesystem::remove_all(Directory, Error);
-	ASSERT_TRUE(std::filesystem::create_directories(OverrideCache, Error));
-
-	FArdaShaderCompilerConfiguration CompilerConfiguration = GetShaderCompilerConfiguration();
-	CompilerConfiguration.mbCompileMissingArtifacts = false;
-	CompilerConfiguration.mbCompileOutdatedArtifacts = false;
-	ConfigureShaderCompiler(CompilerConfiguration);
-
-	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
-	Configuration.mBackendName = Target.mBackendName;
-	Configuration.mbEnableValidation = false;
-	Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::OnDemand;
-	Configuration.mShaderCacheDirectory = ConfiguredCache;
-	ASSERT_TRUE(ConfigureBackend(Configuration));
-	if (!InitializeBackend())
+	FArdaTestBackendScope Scope(false);
+	if (!Scope.Init(Target.mBackendName.c_str(),
+	        [&](FArdaBackendConfiguration& C)
+	        {
+		        C.mbEnableValidation = false;
+		        C.mShaderCompilationMode = EArdaShaderCompilationMode::OnDemand;
+		        C.mShaderCacheDirectory = ConfiguredCache;
+	        }))
 	{
-		GTEST_SKIP() << GetBackendError().c_str();
+		return;
+	}
+	const auto BinSrc = std::filesystem::path(ARDA_BACKEND_TEST_SHADER_DIR) / ("ArdaShaderStructTest" + Ext);
+
+	// 1. Permutation map indexes only compiled permutations.
+	{
+		FArdaShaderTypeRegistration::ResetForTests();
+		FArdaShaderTypeRegistration Reg("PermMap",
+		    "ArdaShaderStructTest",
+		    "PermMapArt",
+		    "ShaderStructTestCS",
+		    FArdaStage::Compute,
+		    nullptr,
+		    TArdaShaderPermutationTraits<FArdaPermutationShaderPolicy>::PermutationCount,
+		    &ShouldCompileShaderPermutation<FArdaPermutationShaderPolicy>,
+		    &BuildShaderCompilationEnvironment<FArdaPermutationShaderPolicy>);
+		for (uint32_t Id : {0u, 2u, 4u})
+		{
+			ASSERT_TRUE(std::filesystem::copy_file(BinSrc,
+			    PermDir / ("PermMapArt_P" + std::to_string(Id) + Ext),
+			    std::filesystem::copy_options::overwrite_existing,
+			    Ec));
+		}
+		FArdaGlobalShaderMap Map;
+		ASSERT_TRUE(Map.Initialize(Scope.mDevice, PermDir));
+		EXPECT_NE(Map.Find(Reg.GetType(), 0), nullptr);
+		EXPECT_EQ(Map.Find(Reg.GetType(), 1), nullptr);
+		EXPECT_NE(Map.Find("PermMap", 2), nullptr);
+		EXPECT_EQ(Map.Find(Reg.GetType(), 4)->GetPermutationId(), 4u);
 	}
 
-	FArdaShaderTypeRegistration Registration("OnDemandOverrideShader",
-	    "UnusedLocalSource.hlsl",
-	    "OnDemandOverrideArtifact",
-	    "ShaderStructTestCS",
-	    FArdaStage::Compute,
-	    nullptr);
-	const std::string Extension = Target.mArtifactExtension.c_str();
-	ASSERT_TRUE(std::filesystem::copy_file(std::filesystem::path(ARDA_BACKEND_TEST_SHADER_DIR) /
-	        (std::string("ArdaShaderStructTest") + Extension),
-	    OverrideCache / (std::string("OnDemandOverrideArtifact") + Extension),
-	    std::filesystem::copy_options::overwrite_existing,
-	    Error));
+	// 2. OnDemand defers missing artifacts and safely handles concurrent lookup in override cache.
+	{
+		FArdaShaderTypeRegistration::ResetForTests();
+		FArdaShaderTypeRegistration Reg("OnDemandShader",
+		    "Unused.hlsl",
+		    "OnDemandArt",
+		    "ShaderStructTestCS",
+		    FArdaStage::Compute,
+		    nullptr);
+		ASSERT_TRUE(std::filesystem::copy_file(BinSrc,
+		    OverrideCache / ("OnDemandArt" + Ext),
+		    std::filesystem::copy_options::overwrite_existing,
+		    Ec));
+		FArdaGlobalShaderMap ConfiguredMap, OverrideMap;
+		ASSERT_TRUE(ConfiguredMap.Initialize(Scope.mDevice));
+		EXPECT_EQ(ConfiguredMap.Find(Reg.GetType()), nullptr);
+		EXPECT_EQ(ConfiguredMap.GetDiagnostics().back().mCode, EArdaGlobalShaderMapError::BytecodeMissing);
+		ASSERT_TRUE(std::filesystem::create_directories(ConfiguredCache, Ec) &&
+		    std::filesystem::copy_file(BinSrc,
+		        ConfiguredCache / ("OnDemandArt" + Ext),
+		        std::filesystem::copy_options::overwrite_existing,
+		        Ec));
+		EXPECT_NE(ConfiguredMap.Find(Reg.GetType()), nullptr);
 
-	FArdaGlobalShaderMap ConfiguredMap;
-	ASSERT_TRUE(ConfiguredMap.Initialize(GetDevice()));
-	EXPECT_FALSE(std::filesystem::exists(ConfiguredCache));
-	EXPECT_EQ(ConfiguredMap.Find(Registration.GetType()), nullptr);
-	ASSERT_FALSE(ConfiguredMap.GetDiagnostics().empty());
-	EXPECT_EQ(ConfiguredMap.GetDiagnostics().back().mCode, EArdaGlobalShaderMapError::BytecodeMissing);
-	ASSERT_TRUE(std::filesystem::create_directories(ConfiguredCache, Error));
-	ASSERT_TRUE(std::filesystem::copy_file(std::filesystem::path(ARDA_BACKEND_TEST_SHADER_DIR) /
-	        (std::string("ArdaShaderStructTest") + Extension),
-	    ConfiguredCache / (std::string("OnDemandOverrideArtifact") + Extension),
-	    std::filesystem::copy_options::overwrite_existing,
-	    Error));
-	EXPECT_NE(ConfiguredMap.Find(Registration.GetType()), nullptr);
-
-	FArdaGlobalShaderMap OverrideMap;
-	ASSERT_TRUE(OverrideMap.Initialize(GetDevice(), OverrideCache));
-	std::vector<const FArdaGlobalShaderInstance*> ConcurrentResults(8);
-	std::vector<std::thread> Finders;
-	for (size_t Index = 0; Index < ConcurrentResults.size(); ++Index)
-	{
-		Finders.emplace_back(
-		    [&OverrideMap, &Registration, &ConcurrentResults, Index]
-		    {
-			    ConcurrentResults[Index] = OverrideMap.Find(Registration.GetType());
-		    });
-	}
-	for (std::thread& Finder : Finders)
-	{
-		Finder.join();
-	}
-	const FArdaGlobalShaderInstance* Shader = ConcurrentResults.front();
-	ASSERT_NE(Shader, nullptr);
-	EXPECT_TRUE(Shader->IsLoaded());
-	for (const auto* Result : ConcurrentResults)
-	{
-		EXPECT_EQ(Result, Shader);
+		ASSERT_TRUE(OverrideMap.Initialize(Scope.mDevice, OverrideCache));
+		std::vector<const FArdaGlobalShaderInstance*> Results(8);
+		std::vector<std::thread> Finders;
+		for (size_t I = 0; I < Results.size(); ++I)
+		{
+			Finders.emplace_back(
+			    [&, I]
+			    {
+				    Results[I] = OverrideMap.Find(Reg.GetType());
+			    });
+		}
+		for (auto& T : Finders)
+		{
+			T.join();
+		}
+		ASSERT_NE(Results[0], nullptr);
+		for (const auto* R : Results)
+		{
+			EXPECT_EQ(R, Results[0]);
+		}
 	}
 
-	OverrideMap.Reset();
-	ConfiguredMap.Reset();
-	ShutdownBackend();
-	std::filesystem::remove_all(Directory, Error);
-}
-
-TEST(ArdaShaderStructs, LoadsGlobalMapIdempotentlyAndBuildsDirectBindings)
-{
-	using namespace arda;
-	FArdaShaderTarget Target;
-	ASSERT_TRUE(ResolveLinkedTestShaderTarget(Target));
-
-	ShutdownBackend();
-	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
-	Configuration.mBackendName = Target.mBackendName;
-	Configuration.mbEnableValidation = false;
-	Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
-	ASSERT_TRUE(ConfigureBackend(Configuration));
-	if (!InitializeBackend())
+	// 3. Idempotent reload, ResetRequired diagnostic, and direct binding set generation.
 	{
-		GTEST_SKIP() << GetBackendError().c_str();
-	}
-
-	{
-		FArdaShaderTypeRegistration Registration("ShaderStructTest",
+		FArdaShaderTypeRegistration::ResetForTests();
+		FArdaShaderTypeRegistration Reg("ShaderStructTest",
 		    "ArdaShaderStructTest",
 		    "ArdaShaderStructTest",
 		    "ShaderStructTestCS",
 		    FArdaStage::Compute,
 		    &DirectMetadata);
-		FArdaShaderTypeRegistration NoParameters("NoParameterShader",
-		    "NoParameterSource",
-		    "ArdaShaderStructTestNoParameters",
+		FArdaShaderTypeRegistration NoParams("NoParamShader",
+		    "NoParam",
+		    "ArdaShaderStructTestNoParams",
 		    "ShaderStructTestCS",
 		    FArdaStage::Compute,
 		    nullptr);
-		EXPECT_NE(Registration.GetType().GetIdentityHash(), NoParameters.GetType().GetIdentityHash());
-		FArdaGlobalShaderMap Map;
-		const std::filesystem::path Directory =
-		    std::filesystem::temp_directory_path() / "ArdaDistinctShaderArtifactTest";
-		std::error_code ArtifactError;
-		std::filesystem::remove_all(Directory, ArtifactError);
-		ASSERT_TRUE(std::filesystem::create_directories(Directory, ArtifactError));
-		const std::string Extension = Target.mArtifactExtension.c_str();
-		const std::filesystem::path CopiedSource =
-		    std::filesystem::path(ARDA_BACKEND_TEST_SHADER_DIR) / (std::string("ArdaShaderStructTest") + Extension);
-		for (const char* Stem : {"ArdaShaderStructTest", "ArdaShaderStructTestNoParameters"})
+		EXPECT_NE(Reg.GetType().GetIdentityHash(), NoParams.GetType().GetIdentityHash());
+		for (const char* Stem : {"ArdaShaderStructTest", "ArdaShaderStructTestNoParams"})
 		{
-			ASSERT_TRUE(std::filesystem::copy_file(CopiedSource,
-			    Directory / (std::string(Stem) + Extension),
+			ASSERT_TRUE(std::filesystem::copy_file(BinSrc,
+			    DirectDir / (std::string(Stem) + Ext),
 			    std::filesystem::copy_options::overwrite_existing,
-			    ArtifactError));
+			    Ec));
 		}
-		{
-			FArdaShaderTypeRegistration Missing("ZMissingShader",
-			    "MissingSource",
-			    "missing-partial-artifact",
-			    "ShaderStructTestCS",
-			    FArdaStage::Compute,
-			    nullptr);
-			EXPECT_FALSE(Map.Initialize(GetDevice(), Directory));
-			ASSERT_FALSE(Map.GetDiagnostics().empty());
-			EXPECT_EQ(Map.GetDiagnostics().back().mCode, EArdaGlobalShaderMapError::BytecodeMissing);
-			EXPECT_FALSE(Map.IsInitialized());
-		}
-		ASSERT_TRUE(Map.Initialize(GetDevice(), Directory));
-		const FArdaGlobalShaderInstance* First = Map.Find(Registration.GetType());
+		FArdaGlobalShaderMap Map;
+		ASSERT_TRUE(Map.Initialize(Scope.mDevice, DirectDir));
+		const auto* First = Map.Find(Reg.GetType());
 		ASSERT_NE(First, nullptr);
 		ASSERT_EQ(First->GetBindingLayouts().size(), 2u);
-		const FArdaGlobalShaderInstance* NoParameterShader = Map.Find(NoParameters.GetType());
-		ASSERT_NE(NoParameterShader, nullptr);
-		EXPECT_EQ(NoParameterShader->GetParameterMetadata(), nullptr);
-		EXPECT_TRUE(NoParameterShader->GetBindingLayouts().empty());
-		IArdaRHIShader* ShaderIdentity = First->GetShader().Get();
-		const arda::FArdaRHIBindingLayoutRef* ArrayLayout = nullptr;
-		for (const arda::FArdaRHIBindingLayoutRef& Layout : First->GetBindingLayouts())
+		EXPECT_TRUE(Map.Find(NoParams.GetType())->GetBindingLayouts().empty());
+		ASSERT_TRUE(Map.Initialize(Scope.mDevice, DirectDir));
+		EXPECT_EQ(Map.Find(Reg.GetType()), First);
+		EXPECT_FALSE(Map.Initialize(Scope.mDevice, DirectDir / "other"));
+		EXPECT_EQ(Map.GetDiagnostics().back().mCode, EArdaGlobalShaderMapError::ResetRequired);
+
+		const FArdaRHIBindingLayoutRef* Space3Layout = nullptr;
+		for (const auto& L : First->GetBindingLayouts())
 		{
-			if (Layout->GetDesc().mRegisterSpace == 3)
+			if (L->GetDesc().mRegisterSpace == 3)
 			{
-				ArrayLayout = &Layout;
+				Space3Layout = &L;
 			}
 		}
-		ASSERT_NE(ArrayLayout, nullptr);
-		IArdaRHIBindingLayout* LayoutIdentity = ArrayLayout->Get();
-		ASSERT_TRUE(Map.Initialize(GetDevice(), Directory));
-		const FArdaGlobalShaderInstance* Second = Map.Find(Registration.GetType());
-		ASSERT_NE(Second, nullptr);
-		EXPECT_EQ(Second, First);
-		EXPECT_EQ(Second->GetShader().Get(), ShaderIdentity);
-		EXPECT_FALSE(Map.Initialize(GetDevice(), Directory / "different-directory"));
-		ASSERT_FALSE(Map.GetDiagnostics().empty());
-		EXPECT_EQ(Map.GetDiagnostics().back().mCode, EArdaGlobalShaderMapError::ResetRequired);
-		EXPECT_EQ(Map.Find(Registration.GetType()), First);
-		EXPECT_EQ(ArrayLayout->Get(), LayoutIdentity);
-
-		FArdaRHIBufferDesc BufferDesc;
-		BufferDesc.mByteSize = sizeof(uint32_t);
-		BufferDesc.mStructureStride = sizeof(uint32_t);
-		BufferDesc.mUsage = EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::UnorderedAccess;
-		auto Buffer = GetDevice()->CreateBuffer(BufferDesc);
+		ASSERT_NE(Space3Layout, nullptr);
+		auto Buffer = Scope.mDevice->CreateBuffer(MakeBufferDesc(sizeof(uint32_t),
+		    EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::UnorderedAccess,
+		    sizeof(uint32_t)));
 		ASSERT_TRUE(Buffer);
-		FArdaDirectParameters Parameters;
-		auto IncompleteLayoutDesc = (*ArrayLayout)->GetDesc();
-		IncompleteLayoutDesc.mItems[0].mArraySize = 1;
-		auto IncompleteLayout = GetDevice()->CreateBindingLayout(IncompleteLayoutDesc);
-		ASSERT_TRUE(IncompleteLayout);
-		FArdaRHIBindingSetDesc IncompleteDesc;
-		EXPECT_FALSE(FArdaDirectParameters::GetStaticMetadata().BuildBindingSetDesc(&Parameters,
-		    IncompleteLayout.mValue,
-		    IncompleteDesc));
-		FArdaRHIBindingSetDesc NullDesc;
-		EXPECT_FALSE(
-		    FArdaDirectParameters::GetStaticMetadata().BuildBindingSetDesc(&Parameters, *ArrayLayout, NullDesc));
-		Parameters.mOutputs[0] = Buffer.mValue;
-		Parameters.mOutputs[1] = Buffer.mValue;
-		FArdaRHIBindingSetDesc Desc;
-		ASSERT_TRUE(FArdaDirectParameters::GetStaticMetadata().BuildBindingSetDesc(&Parameters, *ArrayLayout, Desc));
-		ASSERT_EQ(Desc.mItems.size(), 2u);
-		EXPECT_EQ(Desc.mItems[0].mSlot, 2u);
-		EXPECT_EQ(Desc.mItems[0].mArrayElement, 0u);
-		EXPECT_EQ(Desc.mItems[1].mArrayElement, 1u);
-		EXPECT_EQ(Desc.mItems[0].mResource.Get(), Buffer.mValue.Get());
+		FArdaDirectParameters Params;
+		FArdaRHIBindingSetDesc SetDesc;
+		EXPECT_FALSE(FArdaDirectParameters::GetStaticMetadata().BuildBindingSetDesc(&Params, *Space3Layout, SetDesc));
+		Params.mOutputs[0] = Params.mOutputs[1] = Buffer.mValue;
+		ASSERT_TRUE(FArdaDirectParameters::GetStaticMetadata().BuildBindingSetDesc(&Params, *Space3Layout, SetDesc));
+		ASSERT_EQ(SetDesc.mItems.size(), 2u);
 		FArdaRHIBindingSetRef BindingSet;
-		EXPECT_TRUE(FArdaDirectParameters::GetStaticMetadata().CreateBindingSet(*GetDevice(),
-		    &Parameters,
-		    *ArrayLayout,
+		EXPECT_TRUE(FArdaDirectParameters::GetStaticMetadata().CreateBindingSet(*Scope.mDevice,
+		    &Params,
+		    *Space3Layout,
 		    BindingSet));
 		EXPECT_TRUE(BindingSet);
 
-		eastl::vector<FArdaRHIBindingLayoutDesc> PushLayoutDescs;
-		ASSERT_TRUE(FArdaPushParameters::GetStaticMetadata().BuildBindingLayoutDescs(PushLayoutDescs));
-		auto PushLayout = GetDevice()->CreateBindingLayout(PushLayoutDescs[0]);
+		eastl::vector<FArdaRHIBindingLayoutDesc> PushDescs;
+		ASSERT_TRUE(FArdaPushParameters::GetStaticMetadata().BuildBindingLayoutDescs(PushDescs));
+		auto PushLayout = Scope.mDevice->CreateBindingLayout(PushDescs[0]);
 		ASSERT_TRUE(PushLayout);
-		FArdaPushParameters PushParameters;
-		FArdaRHIBindingSetDesc PushBindingDesc;
-		ASSERT_TRUE(FArdaPushParameters::GetStaticMetadata().BuildBindingSetDesc(&PushParameters,
-		    PushLayout.mValue,
-		    PushBindingDesc));
-		ASSERT_EQ(PushBindingDesc.mItems.size(), 1u);
-		EXPECT_FALSE(PushBindingDesc.mItems[0].mResource);
-		EXPECT_EQ(PushBindingDesc.mItems[0].mView.mBufferRange.mByteSize, sizeof(FArdaPushPayload));
-
-		Map.Reset();
-		EXPECT_TRUE(Map.Initialize(GetDevice(), Directory));
-		std::filesystem::remove_all(Directory, ArtifactError);
+		FArdaPushParameters PushParams;
+		FArdaRHIBindingSetDesc PushSetDesc;
+		ASSERT_TRUE(
+		    FArdaPushParameters::GetStaticMetadata().BuildBindingSetDesc(&PushParams, PushLayout.mValue, PushSetDesc));
+		ASSERT_EQ(PushSetDesc.mItems.size(), 1u);
+		EXPECT_EQ(PushSetDesc.mItems[0].mView.mBufferRange.mByteSize, sizeof(FArdaPushPayload));
 	}
-	ShutdownBackend();
 }

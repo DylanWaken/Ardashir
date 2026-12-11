@@ -11,8 +11,6 @@ namespace arda
 			return EArdaNodeType::Graphics;
 		case EArdaDependencyNodeKind::Compute:
 			return EArdaNodeType::Compute;
-		case EArdaDependencyNodeKind::Cuda:
-			return EArdaNodeType::Cuda;
 		case EArdaDependencyNodeKind::Copy:
 			return EArdaNodeType::Copy;
 		default:

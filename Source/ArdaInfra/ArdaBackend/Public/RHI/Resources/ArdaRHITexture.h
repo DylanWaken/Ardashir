@@ -41,10 +41,6 @@ namespace arda
 	/** Forward declaration of texture desc. */
 	struct FArdaRHITextureDesc;
 
-	/**
-     * Performs the max operation.
-     * @return The requested numeric value.
-     */
 	inline constexpr uint32_t ArdaRHIAllSubresources = eastl::numeric_limits<uint32_t>::max();
 
 	/** Enumerates texture dimension values. */
@@ -116,11 +112,6 @@ namespace arda
 		/** Number of format planes. */
 		uint32_t mPlaneCount = ArdaRHIAllSubresources;
 
-		/**
-         * Compares two values for equality.
-         * @param O The o.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		bool operator==(const FArdaRHITextureSubresourceRange& O) const noexcept
 		{
 			return mBaseMipLevel == O.mBaseMipLevel && mMipLevelCount == O.mMipLevelCount &&
@@ -128,11 +119,6 @@ namespace arda
 			    mBasePlane == O.mBasePlane && mPlaneCount == O.mPlaneCount;
 		}
 
-		/**
-         * Performs the resolve operation.
-         * @param Desc The desc.
-         * @return The requested value.
-         */
 		[[nodiscard]] FArdaRHITextureSubresourceRange Resolve(const FArdaRHITextureDesc& Desc) const noexcept;
 	};
 
@@ -178,11 +164,6 @@ namespace arda
 		/** Request CUDA-compatible native allocation; unsupported descriptors fail creation. */
 		bool mbCudaInterop = false;
 
-		/**
-         * Compares two values for equality.
-         * @param O The o.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		bool operator==(const FArdaRHITextureDesc& O) const noexcept;
 	};
 
@@ -193,18 +174,8 @@ namespace arda
 	/** @return One dimension of a texture at the requested mip level. */
 	[[nodiscard]] uint32_t GetArdaRHITextureMipExtent(uint32_t BaseExtent, uint32_t MipLevel) noexcept;
 
-	/**
-     * Tests for the requested h value.
-     * @param Value The value.
-     * @return The requested numeric value.
-     */
 	[[nodiscard]] size_t HashValue(const FArdaRHITextureSubresourceRange& Value) noexcept;
 
-	/**
-     * Tests for the requested h value.
-     * @param Value The value.
-     * @return The requested numeric value.
-     */
 	[[nodiscard]] size_t HashValue(const FArdaRHITextureDesc& Value) noexcept;
 
 	/**
@@ -215,32 +186,17 @@ namespace arda
 	[[nodiscard]] FArdaRHIStatus Validate(const FArdaRHITextureDesc& Value) noexcept;
 
 	// ================================
-	// Textures and logical texture references
+	// Textures
 	// ================================
 
 	/** Interface for texture. */
 	class IArdaRHITexture : public virtual IArdaRHIResource
 	{
 	public:
-		/**
-         * Returns the desc.
-         * @return A reference to the requested value.
-         */
 		[[nodiscard]] virtual const FArdaRHITextureDesc& GetDesc() const noexcept = 0;
 
 		/** Returns the physical identity. */
 		[[nodiscard]] virtual const void* GetPhysicalIdentity() const noexcept = 0;
-	};
-
-	/** Mutable logical indirection to a texture; the referenced texture is retained. */
-	class IArdaRHITextureReference : public virtual IArdaRHIResource
-	{
-	public:
-		/**
-         * Returns the texture.
-         * @return A reference to the requested value.
-         */
-		[[nodiscard]] virtual const FArdaRHITextureRef& GetTexture() const noexcept = 0;
 	};
 
 	// ================================
@@ -262,10 +218,6 @@ namespace arda
 	class IArdaRHIStagingTexture : public virtual IArdaRHIResource
 	{
 	public:
-		/**
-         * Returns the desc.
-         * @return A reference to the requested value.
-         */
 		[[nodiscard]] virtual const FArdaRHIStagingTextureDesc& GetDesc() const noexcept = 0;
 	};
 }

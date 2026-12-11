@@ -1,4 +1,5 @@
 #pragma once
+
 #include "ArdaMath.h"
 #include "Graph/Node/ArdaNodeDefinition.h"
 
@@ -26,8 +27,7 @@ namespace arda
 		float mHeight;
 	};
 
-	// These CPU inputs are deliberately dynamic. RenderFrame updates them only before
-	// synchronous Execute; graph topology, resource handles and pipeline settings stay frozen.
+	// Dynamic CPU inputs updated before synchronous Execute; graph topology and pipelines stay frozen.
 	struct FArdaTerrainFrameInputs
 	{
 		FArdaTerrainSettings mSettings;
@@ -35,5 +35,4 @@ namespace arda
 		eastl::shared_ptr<eastl::vector<uint8_t>> mVertexReadback = eastl::make_shared<eastl::vector<uint8_t>>();
 		eastl::shared_ptr<eastl::vector<uint8_t>> mIndexReadback = eastl::make_shared<eastl::vector<uint8_t>>();
 	};
-
 }

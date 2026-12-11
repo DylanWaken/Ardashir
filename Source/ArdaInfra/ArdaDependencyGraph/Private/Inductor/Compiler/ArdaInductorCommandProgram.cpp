@@ -1,5 +1,5 @@
 #include "Inductor/Compiler/ArdaInductorPch.h"
-#include "Inductor/Compiler/ArdaInductorCommandProgramInternal.h"
+#include "Inductor/Compiler/ArdaInductorCommandProgram.h"
 #include "Inductor/Rules/ArdaInductorResourceStates.h"
 #include <EASTL/sort.h>
 

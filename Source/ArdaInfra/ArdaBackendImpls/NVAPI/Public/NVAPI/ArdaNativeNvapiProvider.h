@@ -11,11 +11,11 @@ namespace arda
 	inline constexpr char ArdaNativeNvapiTextureCategory[] = "nvapi-texture";
 
 	/** Prepare NVAPI views and ingress copies for one operand invocation. */
-	[[nodiscard]] FArdaRHIStatus PrepareArdaNvapiGraphicsToNative(
-	    const FArdaNativeConversionContext& Context, FArdaNativeConversion& Conversion);
+	[[nodiscard]] FArdaRHIStatus PrepareArdaNvapiGraphicsToNative(const FArdaNativeConversionContext& Context,
+	    FArdaNativeConversion& Conversion);
 	/** Prepare copy-back work and restore the declared graphics states. */
-	[[nodiscard]] FArdaRHIStatus PrepareArdaNvapiNativeToGraphics(
-	    const FArdaNativeConversionContext& Context, FArdaNativeConversion& Conversion);
+	[[nodiscard]] FArdaRHIStatus PrepareArdaNvapiNativeToGraphics(const FArdaNativeConversionContext& Context,
+	    FArdaNativeConversion& Conversion);
 
 	/** Bind compatible views or stage graphics resources into NVAPI raw buffers and typed textures. */
 	void UseArdaNativeNvapiResources(FArdaNativeOperand& Operand);
@@ -38,8 +38,8 @@ namespace arda
 	 * to ti for reads or ui for writes and read/write access. Buffers use ByteAddressBuffer
 	 * views. Parameters are 32-bit root constants at b0. The compiled shader fixes numthreads.
 	 */
-	[[nodiscard]] TArdaRHIResult<eastl::shared_ptr<const IArdaNativeKernelSource>>
-	CreateArdaNativeNvapiSource(FArdaNativeNvapiSourceDesc Desc);
+	[[nodiscard]] TArdaRHIResult<eastl::shared_ptr<const IArdaNativeKernelSource>> CreateArdaNativeNvapiSource(
+	    FArdaNativeNvapiSourceDesc Desc);
 
 	/** Register the "nvapi" provider for "native-d3d12". Opcode support is checked on the selected device. */
 	[[nodiscard]] eastl::shared_ptr<const IArdaNativeComputeProvider> CreateArdaNativeNvapiProvider();

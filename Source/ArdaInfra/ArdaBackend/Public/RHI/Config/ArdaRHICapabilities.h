@@ -424,12 +424,8 @@ namespace arda
 		EArdaRHIWorkGraphTier mWorkGraphTier = EArdaRHIWorkGraphTier::None;
 		/** Qualified native feedback addressing/view tier, or None. */
 		EArdaRHISamplerFeedbackTier mSamplerFeedbackTier = EArdaRHISamplerFeedbackTier::None;
-		/** The provider can execute the supported shader-bundle record families. */
-		bool mbShaderBundleDispatch = false;
 		/** The presentation path accepts a custom back-buffer consumer/present callback. */
 		bool mbCustomPresent = false;
-		/** Typed resource collections expose retained indexed descriptors to shaders. */
-		bool mbResourceCollections = false;
 
 		// Independent portable abilities not represented by a structured tier.
 		/** The graphics pipeline admits the enabled geometry shader stage. */
@@ -468,8 +464,6 @@ namespace arda
 		bool mbAliasingBarriers = false;
 		/** Event, timer and GPU fence query paths are implemented. */
 		bool mbQueries = false;
-		/** Retained compiled libraries can provide entry-point shader objects. */
-		bool mbShaderLibraries = false;
 		/** Compatible native pipeline-cache data can be persisted between runs. */
 		bool mbPipelineCachePersistence = false;
 

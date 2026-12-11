@@ -33,12 +33,6 @@ namespace arda
 		    const FArdaNativeInvocation& Invocation,
 		    EArdaNativeComputePreference Preference) const;
 
-		/** Prepares a CUDA variant on this node's queue and appends it to the graph's CUDA batch. */
-		FArdaRHIStatus AppendNativeCudaCompute(FArdaCudaSequence& Sequence,
-		    const FArdaNativeComputeRegistry& Registry,
-		    const char* OperandId,
-		    const FArdaNativeInvocation& Invocation) const;
-
 		/** Resolve an explicitly declared application-owned value retained by this compiled execution. */
 		template <class T>
 		TArdaRHIResult<T> ResolveExternal(const TArdaGraphExternal<T>& Slot) const

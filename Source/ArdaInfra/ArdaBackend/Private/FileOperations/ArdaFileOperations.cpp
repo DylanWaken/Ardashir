@@ -24,8 +24,13 @@ namespace arda::fileops
 			const auto Fold = [](const std::filesystem::path& Path)
 			{
 				eastl::string Value = ToEastl(Path.generic_string());
-				eastl::transform(Value.begin(), Value.end(), Value.begin(), [](unsigned char Character)
-				    { return static_cast<char>(std::tolower(Character)); });
+				eastl::transform(Value.begin(),
+				    Value.end(),
+				    Value.begin(),
+				    [](unsigned char Character)
+				    {
+					    return static_cast<char>(std::tolower(Character));
+				    });
 				return Value;
 			};
 			return Fold(Left) == Fold(Right);
@@ -35,9 +40,7 @@ namespace arda::fileops
 		}
 	}
 
-	bool IsPathContainedBy(const std::filesystem::path& Candidate,
-	    const std::filesystem::path& Root,
-	    bool AllowEqual)
+	bool IsPathContainedBy(const std::filesystem::path& Candidate, const std::filesystem::path& Root, bool AllowEqual)
 	{
 		auto CandidateIt = Candidate.begin();
 		for (auto RootIt = Root.begin(); RootIt != Root.end(); ++RootIt, ++CandidateIt)
@@ -65,12 +68,14 @@ namespace arda::fileops
 	bool IsRegularNonEmpty(const std::filesystem::path& Path)
 	{
 		std::error_code Error;
-		return std::filesystem::is_regular_file(Path, Error) && !Error &&
-		    std::filesystem::file_size(Path, Error) > 0 && !Error;
+		return std::filesystem::is_regular_file(Path, Error) && !Error && std::filesystem::file_size(Path, Error) > 0 &&
+		    !Error;
 	}
 
 	template <class Buffer>
-	static EArdaFileReadResult ReadBinaryContents(const std::filesystem::path& Path, Buffer& Contents, size_t MaximumBytes)
+	static EArdaFileReadResult ReadBinaryContents(const std::filesystem::path& Path,
+	    Buffer& Contents,
+	    size_t MaximumBytes)
 	{
 		Contents.clear();
 		std::ifstream Stream(Path, std::ios::binary | std::ios::ate);
@@ -135,7 +140,8 @@ namespace arda::fileops
 	bool AtomicReplace(const std::filesystem::path& Temporary, const std::filesystem::path& Destination)
 	{
 #if defined(_WIN32)
-		return MoveFileExW(Temporary.c_str(), Destination.c_str(),
+		return MoveFileExW(Temporary.c_str(),
+		           Destination.c_str(),
 		           MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
 #else
 		std::error_code Error;

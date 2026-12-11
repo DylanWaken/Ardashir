@@ -4,8 +4,6 @@
 
 #pragma once
 
-
-
 namespace arda
 {
 	// ================================
@@ -24,11 +22,6 @@ namespace arda
 		/** Alpha component. */
 		float mA = 0.f;
 
-		/**
-         * Compares two values for equality.
-         * @param O The o.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		bool operator==(const FArdaRHIColor& O) const noexcept
 		{
 			return mR == O.mR && mG == O.mG && mB == O.mB && mA == O.mA;

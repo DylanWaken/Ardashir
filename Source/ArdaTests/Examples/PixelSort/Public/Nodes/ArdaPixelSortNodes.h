@@ -1,6 +1,3 @@
 #pragma once
-#include "ArdaPixelSortUploadFrameNode.h"
-#include "ArdaPixelSortNoiseNode.h"
+#include "ArdaPixelSortAuxiliaryNodes.h"
 #include "ArdaPixelSortSortNode.h"
-#include "ArdaPixelSortPresentNode.h"
-#include "ArdaPixelSortReadbackNode.h"

@@ -9,9 +9,9 @@
 #include "PixelSortWindow.h"
 #include "PixelSortRenderer.h"
 #include "Nodes/ArdaPixelSortOperand.h"
+#include "ArdaExampleApp.h"
 #include "ArdaExamplePaths.h"
 #include "ArdaExampleShaders.h"
-#include <atomic>
 #include <objbase.h>
 #include <chrono>
 #include <cmath>
@@ -28,72 +28,48 @@ namespace arda
 		// which CUDA images are available: that was decided during the CMake build.
 		struct FArdaOptions
 		{
-			eastl::string mBackend = "native-d3d12";
+			FArdaExampleCommonOptions mCommon;
 			EArdaCudaExecutionMode mMode = EArdaCudaExecutionMode::Automatic;
-			uint32_t mFrames = 0, mWidth = 960, mHeight = 1200, mChannel = 0, mThreshold = 48;
+			uint32_t mChannel = 0, mThreshold = 48;
 			float mTime = 0;
-			bool mbHidden = false, mbVerify = false, mbResizeTest = false, mbFixedTime = false, mbValidation = false;
-			bool mbRequireCuda = false;
+			bool mbVerify = false, mbResizeTest = false, mbFixedTime = false, mbRequireCuda = false;
 			std::filesystem::path mCapture;
-		};
 
-		// The backend may issue callbacks from different threads. Collect errors
-		// atomically so validation failures fail the example even after submission.
-		// This object must outlive backend shutdown, which can also emit diagnostics.
-		struct FArdaDiagnostics final : IArdaDiagnosticCallback
-		{
-			std::atomic<uint32_t> mErrors{0};
-
-			void Message(EArdaDiagnosticSeverity Severity, const char* Text) override
+			FArdaOptions()
 			{
-				if (Severity == EArdaDiagnosticSeverity::Error || Severity == EArdaDiagnosticSeverity::Fatal)
-				{
-					++mErrors;
-				}
-				if (Severity >= EArdaDiagnosticSeverity::Warning)
-				{
-					std::fprintf(stderr, "%s\n", Text ? Text : "");
-				}
+				mCommon.mBackendName = "native-d3d12";
+				mCommon.mWindowWidth = 960;
+				mCommon.mWindowHeight = 1200;
 			}
 		};
 
-		// Destruction order matters: renderer/resources, then swap chain/backend,
-		// then diagnostics/window. Keeping a small owner also handles early returns
-		// and exceptions after partial initialization without leaking the backend.
-		struct FArdaBackendLifetime
+		uint32_t ParsePixelSortUInt(const char* Text)
 		{
-			eastl::unique_ptr<IArdaSwapChain> mSwapChain;
-
-			~FArdaBackendLifetime()
-			{
-				if (mSwapChain)
-				{
-					mSwapChain->WaitForIdle();
-					mSwapChain.reset();
-				}
-				if (IsBackendInitialized())
-				{
-					ShutdownBackend();
-				}
-			}
-		};
-
-		uint32_t Number(const std::string& Text)
-		{
-			size_t End = 0;
-			const auto Value = std::stoul(Text, &End);
-			if (End != Text.size() || Text.empty() || Text[0] == '-' || Value > UINT32_MAX)
+			uint32_t Value = 0;
+			if (!ParseArdaExampleUInt(Text, 0, eastl::numeric_limits<uint32_t>::max(), Value))
 			{
 				throw std::runtime_error("Expected a nonnegative integer.");
 			}
-			return uint32_t(Value);
+			return Value;
 		}
 
 		int Run(int Count, char** Args)
 		{
 			FArdaOptions O;
+			constexpr FArdaExampleOptionPolicy Policy{ArdaTestValidationEnabled, true, true, false, false};
+			eastl::string ParseError;
 			for (int I = 1; I < Count; ++I)
 			{
+				const auto CommonResult =
+				    TryParseArdaExampleCommonOption(Count, Args, I, O.mCommon, Policy, ParseError);
+				if (CommonResult == EArdaExampleArgResult::Matched)
+				{
+					continue;
+				}
+				if (CommonResult == EArdaExampleArgResult::Error)
+				{
+					throw std::runtime_error(ParseError.c_str());
+				}
 				const std::string A = Args[I];
 				const auto Next = [&]() -> std::string
 				{
@@ -103,46 +79,21 @@ namespace arda
 					}
 					return Args[I];
 				};
-				if (A == "--hidden")
-				{
-					O.mbHidden = true;
-				}
-				else if (A == "--verify")
+				if (A == "--verify")
 				{
 					O.mbVerify = true;
-				}
-				else if (A == "--validation")
-				{
-					if constexpr (!arda::ArdaTestValidationEnabled)
-					{
-						throw std::runtime_error(
-						    "GPU validation was disabled at build time (ARDASHIR_ENABLE_GPU_VALIDATION=OFF).");
-					}
-					O.mbValidation = true;
 				}
 				else if (A == "--resize-test")
 				{
 					O.mbResizeTest = true;
 				}
-				else if (A == "--frames")
-				{
-					O.mFrames = Number(Next());
-				}
-				else if (A == "--width")
-				{
-					O.mWidth = Number(Next());
-				}
-				else if (A == "--height")
-				{
-					O.mHeight = Number(Next());
-				}
 				else if (A == "--channel")
 				{
-					O.mChannel = Number(Next());
+					O.mChannel = ParsePixelSortUInt(Next().c_str());
 				}
 				else if (A == "--threshold")
 				{
-					O.mThreshold = Number(Next());
+					O.mThreshold = ParsePixelSortUInt(Next().c_str());
 				}
 				else if (A == "--time")
 				{
@@ -158,15 +109,6 @@ namespace arda
 				else if (A == "--capture")
 				{
 					O.mCapture = Next();
-				}
-				else if (A == "--backend")
-				{
-					const auto V = Next();
-					if (V != "d3d12" && V != "vulkan")
-					{
-						throw std::runtime_error("Backend must be d3d12 or vulkan.");
-					}
-					O.mBackend = V == "d3d12" ? "native-d3d12" : "native-vulkan";
 				}
 				else if (A == "--require-cuda")
 				{
@@ -192,44 +134,45 @@ namespace arda
 						throw std::runtime_error("CUDA mode must be auto, context or graphics.");
 					}
 				}
-				else if (A == "--help")
-				{
-					std::puts(
-					    "PixelSort [--backend d3d12|vulkan] [--cuda-mode auto|context|graphics] [--require-cuda]\n"
-					    "          [--width N --height N]\n"
-					    "  [--frames N --hidden --verify --resize-test --validation] [--channel 0|1|2 --threshold 0..255] [--time T --capture image.png]\n"
-					    "--verify compares pixels with the CPU reference without native validation layers.\n"
-					    "--validation explicitly enables native GPU validation and requires its debug layers.\n"
-					    "C: RGB sort key, Space: pause, Tab: original, Up/Down: dark-run threshold, Esc: close. Resize to change direction.");
-					return 0;
-				}
 				else
 				{
 					throw std::runtime_error("Unknown option: " + A);
 				}
 			}
-			if (!O.mWidth || !O.mHeight || O.mWidth > 8192 || O.mHeight > 8192 || O.mChannel > 2 ||
-			    O.mThreshold > 255 || !std::isfinite(O.mTime))
+			if (O.mCommon.mbHelp)
+			{
+				std::puts(
+				    "PixelSort [--backend d3d12|vulkan] [--cuda-mode auto|context|graphics] [--require-cuda]\n"
+				    "          [--width N --height N]\n"
+				    "  [--frames N --hidden --verify --resize-test --validation] [--channel 0|1|2 --threshold 0..255] [--time T --capture image.png]\n"
+				    "--verify compares pixels with the CPU reference without native validation layers.\n"
+				    "--validation explicitly enables native GPU validation and requires its debug layers.\n"
+				    "C: RGB sort key, Space: pause, Tab: original, Up/Down: dark-run threshold, Esc: close. Resize to change direction.");
+				return 0;
+			}
+			if (!O.mCommon.mWindowWidth || !O.mCommon.mWindowHeight || O.mCommon.mWindowWidth > 8192 ||
+			    O.mCommon.mWindowHeight > 8192 || O.mChannel > 2 || O.mThreshold > 255 || !std::isfinite(O.mTime))
 			{
 				throw std::runtime_error("Use dimensions 1..8192, channel 0..2 and threshold 0..255.");
 			}
-			if (O.mbResizeTest && !O.mFrames)
+			if (O.mbResizeTest && !O.mCommon.mFrameLimit)
 			{
-				O.mFrames = 6;
+				O.mCommon.mFrameLimit = 6;
 			}
+
 			FArdaPixelSortWindow Window;
-			Window.Create(O.mWidth, O.mHeight, O.mbHidden);
+			Window.Create(O.mCommon.mWindowWidth, O.mCommon.mWindowHeight, O.mCommon.mbHidden);
 			Window.mChannel = O.mChannel;
 			Window.mThreshold = O.mThreshold;
-			FArdaDiagnostics Diagnostics;
+			FArdaExampleDiagnosticCallback Diagnostics;
 
 			// Configure before creating the device. Automatic mode asks the backend
 			// for its qualified choice; context requests ordinary CUDA, graphics
 			// requires CUDA-in-graphics. Application recording is identical for both.
 			FArdaBackendConfiguration Config;
-			Config.mBackendName = O.mBackend;
+			Config.mBackendName = O.mCommon.mBackendName;
 			Config.mCudaExecutionMode = O.mMode;
-			Config.mbEnableValidation = O.mbValidation;
+			Config.mbEnableValidation = O.mCommon.mbValidation;
 			Config.mMessageCallback = &Diagnostics;
 
 			// Configure development policy once; node-owned shader maps use the common compiler and cache.
@@ -243,7 +186,7 @@ namespace arda
 				throw std::runtime_error(GetBackendError().c_str());
 			}
 			{
-				FArdaBackendLifetime Backend;
+				FArdaExampleBackendGuard Backend;
 
 				// IArdaWindowSurface supplies an HWND or creates a VkSurfaceKHR. The
 				// backend creates the presentation device/swap chain and establishes
@@ -254,18 +197,16 @@ namespace arda
 				if (Init != EArdaInitializeResult::Success)
 				{
 					std::fprintf(stderr, "%s\n", GetBackendError().c_str());
-					return Init == EArdaInitializeResult::Unavailable ||
-					        Init == EArdaInitializeResult::ValidationUnavailable
-					    ? 77
-					    : 1;
+					return GetArdaExampleInitExitCode(Init);
 				}
 				const auto Device = GetDevice();
 				const auto NativeSort = CheckPixelSortNativeSupport(Device.Get());
-				if (!NativeSort && (NativeSort.mCode != EArdaRHIResult::Unsupported || O.mbRequireCuda ||
+				if (!NativeSort &&
+				    (NativeSort.mCode != EArdaRHIResult::Unsupported || O.mbRequireCuda ||
 				        O.mMode != EArdaCudaExecutionMode::Automatic))
 				{
 					std::fprintf(stderr, "%s\n", NativeSort.mMessage.c_str());
-					return NativeSort.mCode == EArdaRHIResult::Unsupported ? 77 : 1;
+					return NativeSort.mCode == EArdaRHIResult::Unsupported ? ArdaExampleSkippedExitCode : 1;
 				}
 
 				FArdaPixelSortRenderer Renderer(Device);
@@ -274,13 +215,16 @@ namespace arda
 				{
 					const auto Caps = Device->GetCudaCapabilities();
 					Mode = Caps.mLaunchMode == EArdaCudaLaunchMode::D3D12CiG ? "D3D12 CiG"
-					    : Caps.mLaunchMode == EArdaCudaLaunchMode::VulkanCiG             ? "Vulkan CiG"
-					                                                                     : "CUDA context";
-					std::printf("PixelSort: %s, %s, SM %u\n", O.mBackend.c_str(), Mode, Caps.mComputeCapability);
+					    : Caps.mLaunchMode == EArdaCudaLaunchMode::VulkanCiG ? "Vulkan CiG"
+					                                                         : "CUDA context";
+					std::printf("PixelSort: %s, %s, SM %u\n",
+					    O.mCommon.mBackendName.c_str(),
+					    Mode,
+					    Caps.mComputeCapability);
 				}
 				else
 				{
-					std::printf("PixelSort: %s, compute shader\n", O.mBackend.c_str());
+					std::printf("PixelSort: %s, compute shader\n", O.mCommon.mBackendName.c_str());
 				}
 				auto Previous = std::chrono::steady_clock::now();
 				float Time = O.mTime;
@@ -348,7 +292,7 @@ namespace arda
 
 					// Capture once: the last bounded frame, or the first interactive
 					// frame. Tab changes presentation only; sorting continues every frame.
-					const bool Last = O.mFrames ? Frame + 1 == O.mFrames : Frame == 0;
+					const bool Last = O.mCommon.mFrameLimit ? Frame + 1 == O.mCommon.mFrameLimit : Frame == 0;
 					Renderer.Render(*Backend.mSwapChain,
 					    Time,
 					    Window.mChannel,
@@ -356,26 +300,26 @@ namespace arda
 					    Window.mbOriginal,
 					    O.mbVerify,
 					    Last ? O.mCapture : std::filesystem::path{});
-					if (Diagnostics.mErrors)
+					if (Diagnostics.GetErrorCount())
 					{
 						throw std::runtime_error("Native graphics validation reported errors.");
 					}
 					++Frame;
-					if (O.mFrames && Frame >= O.mFrames)
+					if (O.mCommon.mFrameLimit && Frame >= O.mCommon.mFrameLimit)
 					{
 						break;
 					}
 				}
 
 				// A bounded verification run must execute its entire frame and resize matrix.
-				if (O.mFrames && Frame != O.mFrames)
+				if (O.mCommon.mFrameLimit && Frame != O.mCommon.mFrameLimit)
 				{
 					throw std::runtime_error("PixelSort closed before completing the requested frames.");
 				}
 			}
 
 			// Include deferred execution and resource-retirement diagnostics in the result.
-			if (Diagnostics.mErrors)
+			if (Diagnostics.GetErrorCount())
 			{
 				throw std::runtime_error("Native graphics validation reported errors during shutdown.");
 			}

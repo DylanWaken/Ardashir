@@ -1,7 +1,7 @@
 #include <EASTL/type_traits.h>
 #include "RHI/Config/ArdaBackendCorePch.h"
+#include "RHI/Config/ArdaRHIValidation.h"
 #include "RHI/Memory/ArdaGpuAllocatorPrivate.h"
-#include "RHI/Context/ArdaGpuAllocatorContext.h"
 
 #include <EASTL/algorithm.h>
 #include <EASTL/unordered_map.h>
@@ -9,8 +9,94 @@
 
 namespace arda
 {
+	enum class EArdaGpuCacheKind : uint8_t
+	{
+		Heap,
+		Buffer,
+		Texture
+	};
+
+	struct FArdaGpuAllocator::FArdaState : eastl::enable_shared_from_this<FArdaState>
+	{
+		struct FArdaCacheEntry
+		{
+			EArdaGpuCacheKind mKind = EArdaGpuCacheKind::Buffer;
+			FArdaProviderObjectRef mObject;
+			FArdaProviderObjectRef mHeap;
+			FArdaRHIHeapDesc mHeapDesc;
+			FArdaRHIBufferDesc mBufferDesc;
+			FArdaRHITextureDesc mTextureDesc;
+			uint64_t mOffset = 0;
+			uint64_t mBytes = 0;
+			uint64_t mLastUsedCycle = 0;
+			EArdaRHIQueueType mQueue = EArdaRHIQueueType::Graphics;
+			bool mbCacheable = false;
+		};
+
+		struct FArdaLease
+		{
+			eastl::weak_ptr<FArdaState> mState;
+			FArdaCacheEntry mEntry;
+			FArdaProviderObjectRef mHeapLease;
+			~FArdaLease();
+		};
+
+		explicit FArdaState(eastl::shared_ptr<IArdaRHIProviderDevice> Provider)
+		    : mProvider(eastl::move(Provider))
+		{
+		}
+
+		eastl::shared_ptr<IArdaRHIProviderDevice> mProvider;
+		mutable std::mutex mMutex;
+		FArdaGpuAllocatorOptions mOptions;
+		FArdaGpuAllocatorStats mStats;
+		eastl::vector<FArdaCacheEntry> mCache;
+		eastl::unordered_map<const IArdaProviderObject*, eastl::weak_ptr<FArdaLease>> mActive;
+
+		eastl::shared_ptr<FArdaLease> FindLease(const FArdaProviderObjectRef& Object);
+		FArdaProviderObjectRef Lease(FArdaCacheEntry Entry, const FArdaProviderObjectRef& HeapLease = {});
+		void RemoveCachedStats(const FArdaCacheEntry& Entry);
+		FArdaCacheEntry Take(size_t Index);
+		void Forget(const FArdaCacheEntry& Entry);
+		void Evict(size_t Index, eastl::vector<FArdaCacheEntry>& Retired);
+		void EnforceByteLimit(eastl::vector<FArdaCacheEntry>& Retired);
+		void Return(FArdaCacheEntry Entry);
+		void Collect(bool bTrim);
+
+		template <typename DescType>
+		static constexpr EArdaGpuCacheKind Kind();
+		template <typename DescType>
+		FArdaCacheEntry ResourceEntry(const DescType& Desc, FArdaProviderObjectRef Object);
+		template <typename DescType>
+		FArdaProviderObjectResult CreateNative(const DescType& Desc);
+		template <typename DescType>
+		FArdaProviderObjectRef FindResource(const DescType& Desc,
+		    const FArdaProviderObjectRef& Heap = {},
+		    uint64_t Offset = 0,
+		    const FArdaProviderObjectRef& HeapLease = {},
+		    EArdaRHIQueueType Queue = EArdaRHIQueueType::Graphics);
+		template <typename DescType>
+		FArdaProviderObjectResult CreateResource(const DescType& Desc,
+		    EArdaRHIQueueType Queue = EArdaRHIQueueType::Graphics);
+		template <typename DescType>
+		FArdaRHIStatus BindNative(const FArdaProviderObjectRef& Object,
+		    const DescType& Desc,
+		    const FArdaProviderObjectRef& Heap,
+		    uint64_t Offset);
+		template <typename DescType>
+		FArdaRHIStatus BindResource(FArdaProviderObjectRef& Object,
+		    const DescType& Desc,
+		    const FArdaProviderObjectRef& Heap,
+		    uint64_t Offset);
+		template <typename DescType>
+		FArdaProviderObjectResult CreatePlaced(const DescType& Desc,
+		    const FArdaProviderObjectRef& Heap,
+		    uint64_t Offset);
+	};
+
 	namespace
 	{
+		using detail::Invalid;
 
 		template <typename T>
 		T CacheDesc(T Desc)
@@ -29,21 +115,18 @@ namespace arda
 		{
 			return !Desc.mbCudaInterop && !Desc.mbTiled;
 		}
-
-		FArdaRHIStatus Invalid(const char* Message)
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, Message);
-		}
 	}
 
-	eastl::shared_ptr<FArdaGpuAllocator::FArdaState::FArdaLease> FArdaGpuAllocator::FArdaState::FindLease(const FArdaProviderObjectRef& Object)
+	eastl::shared_ptr<FArdaGpuAllocator::FArdaState::FArdaLease> FArdaGpuAllocator::FArdaState::FindLease(
+	    const FArdaProviderObjectRef& Object)
 	{
 		std::lock_guard<std::mutex> Lock(mMutex);
 		const auto Found = mActive.find(Object.get());
 		return Found != mActive.end() ? Found->second.lock() : nullptr;
 	}
 
-	FArdaProviderObjectRef FArdaGpuAllocator::FArdaState::Lease(FArdaCacheEntry Entry, const FArdaProviderObjectRef& HeapLease)
+	FArdaProviderObjectRef FArdaGpuAllocator::FArdaState::Lease(FArdaCacheEntry Entry,
+	    const FArdaProviderObjectRef& HeapLease)
 	{
 		auto Owner = eastl::make_shared<FArdaLease>();
 		Owner->mState = shared_from_this();
@@ -178,9 +261,8 @@ namespace arda
 				}
 				else if (Age >= mOptions.mResourceRetentionCycles)
 				{
-					const uint32_t Capacity = Entry.mKind == EArdaGpuCacheKind::Buffer
-					    ? mOptions.mBufferCacheCapacity
-					    : mOptions.mTextureCacheCapacity;
+					const uint32_t Capacity = Entry.mKind == EArdaGpuCacheKind::Buffer ? mOptions.mBufferCacheCapacity
+					                                                                   : mOptions.mTextureCacheCapacity;
 					const auto Count = eastl::count_if(mCache.begin(),
 					    mCache.end(),
 					    [&](const auto& Other)
@@ -208,12 +290,12 @@ namespace arda
 	template <typename DescType>
 	constexpr EArdaGpuCacheKind FArdaGpuAllocator::FArdaState::Kind()
 	{
-		return eastl::is_same_v<DescType, FArdaRHIBufferDesc> ? EArdaGpuCacheKind::Buffer
-		                                                    : EArdaGpuCacheKind::Texture;
+		return eastl::is_same_v<DescType, FArdaRHIBufferDesc> ? EArdaGpuCacheKind::Buffer : EArdaGpuCacheKind::Texture;
 	}
 
 	template <typename DescType>
-	FArdaGpuAllocator::FArdaState::FArdaCacheEntry FArdaGpuAllocator::FArdaState::ResourceEntry(const DescType& Desc, FArdaProviderObjectRef Object)
+	FArdaGpuAllocator::FArdaState::FArdaCacheEntry FArdaGpuAllocator::FArdaState::ResourceEntry(const DescType& Desc,
+	    FArdaProviderObjectRef Object)
 	{
 		FArdaCacheEntry Entry;
 		Entry.mKind = Kind<DescType>();

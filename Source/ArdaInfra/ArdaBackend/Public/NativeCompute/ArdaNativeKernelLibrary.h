@@ -33,7 +33,12 @@ namespace arda
 	// Kernel argument layout
 	// ================================
 
-	enum class EArdaNativeArgumentKind : uint8_t { Value, Buffer, Surface };
+	enum class EArdaNativeArgumentKind : uint8_t
+	{
+		Value,
+		Buffer,
+		Surface
+	};
 
 	struct FArdaNativeArgumentLayout
 	{
@@ -57,9 +62,11 @@ namespace arda
 	[[nodiscard]] bool IsValidArdaNativeKernelKey(const FArdaNativeKernelKey&);
 	/** Copy a deployed sidecar or persist in-memory kernels when saving a graph to a new directory.
 	 * Unavailable deployment references are preserved by the graph and may resolve on another device. */
-	[[nodiscard]] FArdaRHIStatus StageArdaNativeKernelLibrary(const eastl::string& Library, const std::filesystem::path& Directory);
+	[[nodiscard]] FArdaRHIStatus StageArdaNativeKernelLibrary(const eastl::string& Library,
+	    const std::filesystem::path& Directory);
 	/** Persist generated kernels as an indexed library beside a saved graph. */
-	[[nodiscard]] FArdaRHIStatus SaveArdaNativeKernelLibrary(const eastl::string& Library, const std::filesystem::path& Directory);
+	[[nodiscard]] FArdaRHIStatus SaveArdaNativeKernelLibrary(const eastl::string& Library,
+	    const std::filesystem::path& Directory);
 	/** Add a deployment directory searched for <library>.ardakernels on a catalog miss. */
 	void AddArdaNativeKernelDirectory(std::filesystem::path Directory);
 	/** Load and validate the complete index before publishing any entries. */

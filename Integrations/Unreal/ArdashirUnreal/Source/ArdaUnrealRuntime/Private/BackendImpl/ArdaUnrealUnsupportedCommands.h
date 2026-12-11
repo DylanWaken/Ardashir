@@ -46,7 +46,8 @@ namespace arda
 		    const FArdaRHITextureSlice& DestinationSlice,
 		    const FArdaProviderObjectRef& Source,
 		    const FArdaRHITextureDesc& SourceDesc,
-		    const FArdaRHITextureSlice& SourceSlice) override
+		    const FArdaRHITextureSlice& SourceSlice,
+		    const FArdaRHITextureCopyExtent& Extent) override
 		{
 			return Unsupported("CopyTexture");
 		}
@@ -56,7 +57,8 @@ namespace arda
 		    const FArdaRHITextureSlice& DestinationSlice,
 		    const FArdaProviderObjectRef& Source,
 		    const FArdaRHITextureDesc& SourceDesc,
-		    const FArdaRHITextureSlice& SourceSlice) override
+		    const FArdaRHITextureSlice& SourceSlice,
+		    const FArdaRHITextureCopyExtent& Extent) override
 		{
 			return Unsupported("ResolveTexture");
 		}
@@ -66,7 +68,8 @@ namespace arda
 		    const FArdaRHITextureSlice& DestinationSlice,
 		    const FArdaProviderObjectRef& Source,
 		    const FArdaRHITextureDesc& SourceDesc,
-		    const FArdaRHITextureSlice& SourceSlice) override
+		    const FArdaRHITextureSlice& SourceSlice,
+		    const FArdaRHITextureCopyExtent& Extent) override
 		{
 			return Unsupported("CopyTextureToStaging");
 		}
@@ -76,7 +79,8 @@ namespace arda
 		    const FArdaRHITextureSlice& DestinationSlice,
 		    const FArdaProviderObjectRef& Source,
 		    const FArdaRHIStagingTextureDesc& SourceDesc,
-		    const FArdaRHITextureSlice& SourceSlice) override
+		    const FArdaRHITextureSlice& SourceSlice,
+		    const FArdaRHITextureCopyExtent& Extent) override
 		{
 			return Unsupported("CopyTextureFromStaging");
 		}

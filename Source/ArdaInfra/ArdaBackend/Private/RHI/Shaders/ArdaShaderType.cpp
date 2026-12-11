@@ -4,7 +4,6 @@
 #include "RHI/Shaders/ArdaShaderType.h"
 
 #include "RHI/Resources/ArdaHash.h"
-#include "RHI/Context/ArdaShaderRegistryContext.h"
 #include "RHI/Shaders/ArdaShaderDirectories.h"
 
 #include <EASTL/algorithm.h>
@@ -17,6 +16,15 @@ namespace arda
 {
 	namespace
 	{
+		struct FArdaShaderRegistryContext
+		{
+			std::mutex mMutex;
+			eastl::vector<eastl::shared_ptr<FArdaShaderType>> mNodes;
+			eastl::vector<eastl::shared_ptr<FArdaShaderType>> mCommitted;
+			eastl::vector<eastl::shared_ptr<FArdaShaderType>> mRetired;
+			uint64_t mGeneration = 0;
+		};
+
 		FArdaShaderRegistryContext& GetRegistry()
 		{
 			static FArdaShaderRegistryContext Registry;

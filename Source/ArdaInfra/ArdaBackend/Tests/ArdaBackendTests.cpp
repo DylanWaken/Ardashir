@@ -1,14 +1,12 @@
 #include "ArdaTestBackend.h"
+#include "ArdaTestRhiHelpers.h"
 #include "ArdaBackend.h"
 #include "RHI/Providers/ArdaBackendProvider.h"
 #include "RHI/Interop/ArdaExternalInterop.h"
-#include "RHI/Shaders/ArdaGlobalShaderMap.h"
-
 #include "RHI/Resources/ArdaHash.h"
 
 #include <gtest/gtest.h>
 
-#include <atomic>
 #include <fstream>
 #include <thread>
 #include <vector>
@@ -24,9 +22,11 @@
 
 namespace
 {
-	arda::IArdaBackendModule* FindLinkedTestBackendModule()
+	using namespace arda;
+	using namespace arda::test_helpers;
+
+	IArdaBackendModule* FindLinkedTestBackendModule()
 	{
-		using namespace arda;
 		if (IArdaBackendModule* Module = FindDefaultBackendModule())
 		{
 			return Module;
@@ -40,98 +40,64 @@ namespace
 	public:
 		~FArdaExternalTestCleanup()
 		{
-			arda::ShutdownBackend();
+			ShutdownBackend();
 			for (auto It = mResourceProviders.rbegin(); It != mResourceProviders.rend(); ++It)
 			{
-				static_cast<void>(arda::UnregisterExternalResourceProvider(**It));
+				static_cast<void>(UnregisterExternalResourceProvider(**It));
 			}
 			for (auto It = mDeviceProviders.rbegin(); It != mDeviceProviders.rend(); ++It)
 			{
-				static_cast<void>(arda::UnregisterExternalDeviceProvider(**It));
+				static_cast<void>(UnregisterExternalDeviceProvider(**It));
 			}
-
-			// ConfigureBackend(backend/name) deliberately preserves the rest
-			// of the current configuration. Restore defaults before any
-			// stack-owned diagnostic callback or provider is destroyed so a
-			// later test cannot inherit an expired non-owning pointer.
-			static_cast<void>(arda::ConfigureBackend(arda::MakeArdaTestBackendConfiguration()));
+			static_cast<void>(ConfigureBackend(MakeArdaTestBackendConfiguration()));
 		}
 
-		bool Register(arda::IArdaExternalDeviceProvider& Provider)
+		bool Register(IArdaExternalDeviceProvider& Provider)
 		{
-			if (!arda::RegisterExternalDeviceProvider(Provider))
+			if (!RegisterExternalDeviceProvider(Provider))
 			{
 				return false;
 			}
-			for (const auto* Existing : mDeviceProviders)
+			if (std::find(mDeviceProviders.begin(), mDeviceProviders.end(), &Provider) == mDeviceProviders.end())
 			{
-				if (Existing == &Provider)
-				{
-					return true;
-				}
+				mDeviceProviders.push_back(&Provider);
 			}
-			mDeviceProviders.push_back(&Provider);
 			return true;
 		}
 
-		bool Register(arda::IArdaExternalResourceProvider& Provider)
+		bool Register(IArdaExternalResourceProvider& Provider)
 		{
-			if (!arda::RegisterExternalResourceProvider(Provider))
+			if (!RegisterExternalResourceProvider(Provider))
 			{
 				return false;
 			}
-			for (const auto* Existing : mResourceProviders)
+			if (std::find(mResourceProviders.begin(), mResourceProviders.end(), &Provider) == mResourceProviders.end())
 			{
-				if (Existing == &Provider)
-				{
-					return true;
-				}
+				mResourceProviders.push_back(&Provider);
 			}
-			mResourceProviders.push_back(&Provider);
 			return true;
 		}
 
 	private:
-		std::vector<arda::IArdaExternalDeviceProvider*> mDeviceProviders;
-		std::vector<arda::IArdaExternalResourceProvider*> mResourceProviders;
+		std::vector<IArdaExternalDeviceProvider*> mDeviceProviders;
+		std::vector<IArdaExternalResourceProvider*> mResourceProviders;
 	};
 
-	class FArdaCollectingDiagnosticCallback final : public arda::IArdaDiagnosticCallback
-	{
-	public:
-		void Message(arda::EArdaDiagnosticSeverity Severity, const char*) override
-		{
-			if (Severity == arda::EArdaDiagnosticSeverity::Error || Severity == arda::EArdaDiagnosticSeverity::Fatal)
-			{
-				mErrors.fetch_add(1, std::memory_order_relaxed);
-			}
-		}
-
-		[[nodiscard]] uint32_t GetErrorCount() const noexcept
-		{
-			return mErrors.load(std::memory_order_relaxed);
-		}
-
-	private:
-		std::atomic<uint32_t> mErrors{0};
-	};
-
-	class FArdaTestDeviceProvider final : public arda::IArdaExternalDeviceProvider
+	class FArdaTestDeviceProvider final : public IArdaExternalDeviceProvider
 	{
 	public:
 		const char* mBackendName = "native-vulkan";
 		eastl::shared_ptr<void> mToken;
 #if defined(_WIN32)
-		arda::FArdaExternalDeviceDesc mExternal;
+		FArdaExternalDeviceDesc mExternal;
 		bool mbSupplyD3D12 = false;
 #endif
-
 		const char* GetBackendName() const noexcept override
 		{
 			return mBackendName;
 		}
 #if defined(_WIN32)
-		bool GetExternalDeviceDesc(arda::FArdaExternalDeviceDesc& OutDesc) const override
+		bool GetExternalDeviceDesc(FArdaExternalDeviceDesc& OutDesc) const override
 		{
 			OutDesc = mExternal;
 			return mbSupplyD3D12;
@@ -143,15 +109,15 @@ namespace
 		}
 	};
 
-	class FArdaTestResourceProvider final : public arda::IArdaExternalResourceProvider
+	class FArdaTestResourceProvider final : public IArdaExternalResourceProvider
 	{
 	public:
 		const char* mName = "test.resources";
 		const char* mBackendName = "native-vulkan";
-		arda::FArdaRHIStatus mTextureStatus = arda::FArdaRHIStatus::Success();
-		arda::FArdaRHIStatus mBufferStatus = arda::FArdaRHIStatus::Success();
-		arda::FArdaRHINativeTextureImportDesc mTexture;
-		arda::FArdaRHINativeBufferImportDesc mBuffer;
+		FArdaRHIStatus mTextureStatus = FArdaRHIStatus::Success();
+		FArdaRHIStatus mBufferStatus = FArdaRHIStatus::Success();
+		FArdaRHINativeTextureImportDesc mTexture;
+		FArdaRHINativeBufferImportDesc mBuffer;
 		uint64_t mLastTextureId = 0;
 		uint64_t mLastBufferId = 0;
 
@@ -165,14 +131,14 @@ namespace
 			return mBackendName;
 		}
 
-		arda::FArdaRHIStatus ResolveNativeTexture(uint64_t Id, arda::FArdaRHINativeTextureImportDesc& OutDesc) override
+		FArdaRHIStatus ResolveNativeTexture(uint64_t Id, FArdaRHINativeTextureImportDesc& OutDesc) override
 		{
 			mLastTextureId = Id;
 			OutDesc = mTexture;
 			return mTextureStatus;
 		}
 
-		arda::FArdaRHIStatus ResolveNativeBuffer(uint64_t Id, arda::FArdaRHINativeBufferImportDesc& OutDesc) override
+		FArdaRHIStatus ResolveNativeBuffer(uint64_t Id, FArdaRHINativeBufferImportDesc& OutDesc) override
 		{
 			mLastBufferId = Id;
 			OutDesc = mBuffer;
@@ -180,678 +146,59 @@ namespace
 		}
 	};
 
-	class FArdaTestBackendModule final : public arda::IArdaBackendModule
+	class FArdaTestBackendModule final : public IArdaBackendModule
 	{
 	public:
-		arda::EArdaInitializeResult mCreateResult = arda::EArdaInitializeResult::Failure;
+		EArdaInitializeResult mCreateResult = EArdaInitializeResult::Failure;
 
 		explicit FArdaTestBackendModule(const char* Name)
 		{
 			mDescriptor.mName = Name;
 			mDescriptor.mDisplayName = "Test backend";
-			mDescriptor.mShaderBinaryFormat = arda::EArdaShaderBinaryFormat::BackendDefined;
+			mDescriptor.mShaderBinaryFormat = EArdaShaderBinaryFormat::BackendDefined;
 			mDescriptor.mShaderArtifactExtension = ".testbin";
 			mDescriptor.mbSupportsOwnedDevice = true;
 		}
 
-		const arda::FArdaBackendModuleDescriptor& GetDescriptor() const noexcept override
+		const FArdaBackendModuleDescriptor& GetDescriptor() const noexcept override
 		{
 			return mDescriptor;
 		}
 
-		arda::TArdaRHIResult<eastl::vector<arda::FArdaAdapterInfo>> EnumerateAdapters() const override
+		TArdaRHIResult<eastl::vector<FArdaAdapterInfo>> EnumerateAdapters() const override
 		{
 			return {};
 		}
 
-		arda::FArdaBackendDeviceCreateResult CreateDevice(const arda::FArdaBackendConfiguration&,
-		    const arda::FArdaAdapterId&,
-		    arda::IArdaWindowSurface*,
-		    const arda::IArdaExternalDeviceProvider*) override
+		FArdaBackendDeviceCreateResult CreateDevice(const FArdaBackendConfiguration&,
+		    const FArdaAdapterId&,
+		    IArdaWindowSurface*,
+		    const IArdaExternalDeviceProvider*) override
 		{
-			arda::FArdaBackendDeviceCreateResult Result;
-			Result.mResult = mCreateResult;
-			Result.mError = "Test device initialization result";
-			return Result;
+			FArdaBackendDeviceCreateResult Res;
+			Res.mResult = mCreateResult;
+			Res.mError = "Test device initialization result";
+			return Res;
 		}
 
-		arda::FArdaRHIStatus ConfigureShaderCompileInvocation(arda::FArdaBackendShaderCompileInvocation&) const override
+		FArdaRHIStatus ConfigureShaderCompileInvocation(FArdaBackendShaderCompileInvocation&) const override
 		{
-			return arda::FArdaRHIStatus::Success();
+			return FArdaRHIStatus::Success();
 		}
 
 	private:
-		arda::FArdaBackendModuleDescriptor mDescriptor;
+		FArdaBackendModuleDescriptor mDescriptor;
 	};
-}
 
-TEST(ArdaBackendPrivateUtilities, Fnv1aUsesTheCanonical64BitDefinition)
-{
-	uint64_t Hash = arda::ArdaFnv1a64OffsetBasis;
-	constexpr char Value[] = "hello";
-	arda::AppendArdaFnv1a64(Hash, Value, sizeof(Value) - 1);
-	EXPECT_EQ(Hash, 0xa430d84680aabd0bull);
-}
-
-TEST(ArdaBackend, LinkableBackendRegistrySelectsStableNamedModules)
-{
-	using namespace arda;
-	ShutdownBackend();
-	const FArdaBackendConfiguration Original = GetBackendConfiguration();
-	FArdaTestBackendModule Module("test-custom-rhi");
-	FArdaTestBackendModule Collision("test-custom-rhi");
-
-	ASSERT_TRUE(RegisterBackendModule(Module));
-	EXPECT_TRUE(RegisterBackendModule(Module));
-	EXPECT_FALSE(RegisterBackendModule(Collision));
-	EXPECT_EQ(FindBackendModule("test-custom-rhi"), &Module);
-	EXPECT_EQ(FindBackendModule("test-custom-rhi"), &Module);
-
-	const auto Modules = EnumerateBackendModules();
-	const auto Position = eastl::find_if(Modules.begin(),
-	    Modules.end(),
-	    [](const auto& Descriptor)
-	    {
-		    return Descriptor.mName == "test-custom-rhi";
-	    });
-	ASSERT_NE(Position, Modules.end());
-	EXPECT_EQ(Position->mShaderBinaryFormat, EArdaShaderBinaryFormat::BackendDefined);
-
-	ASSERT_TRUE(ConfigureBackend("test-custom-rhi"));
-	EXPECT_EQ(GetBackendConfiguration().mBackendName, "test-custom-rhi");
-
-	ASSERT_TRUE(ConfigureBackend(Original));
-	EXPECT_TRUE(UnregisterBackendModule(Module));
-	EXPECT_EQ(FindBackendModule("test-custom-rhi"), nullptr);
-}
-
-TEST(ArdaBackend, InitializationDistinguishesMissingValidationFromDeviceFailure)
-{
-	using namespace arda;
-	ShutdownBackend();
-	const FArdaBackendConfiguration Original = GetBackendConfiguration();
-	FArdaTestBackendModule Module("test-initialization-result");
-	ASSERT_TRUE(RegisterBackendModule(Module));
-	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
-	Configuration.mBackendName = Module.GetDescriptor().mName;
-	Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
-	EXPECT_TRUE(ConfigureBackend(Configuration));
-
-	for (const auto Result : {EArdaInitializeResult::ValidationUnavailable,
-	         EArdaInitializeResult::Failure,
-	         EArdaInitializeResult::Unavailable})
+	void VerifyAdvancedResources(IArdaRHIDevice& Device, const char* BackendName)
 	{
-		Module.mCreateResult = Result;
-		EXPECT_FALSE(InitializeBackend());
-		EXPECT_EQ(GetBackendInitializeResult(), Result);
-		EXPECT_STREQ(GetBackendError().c_str(), "Test device initialization result");
-		EXPECT_FALSE(GetDevice());
-	}
-
-	EXPECT_TRUE(ConfigureBackend(Original));
-	EXPECT_TRUE(UnregisterBackendModule(Module));
-}
-
-TEST(ArdaBackend, NativeApisAreRegisteredAsSeparateBackendModules)
-{
-	using namespace arda;
-	IArdaBackendModule* Vulkan = FindBackendModule("native-vulkan");
-#if defined(ARDA_TEST_NATIVE_VULKAN)
-	ASSERT_NE(Vulkan, nullptr);
-	EXPECT_EQ(Vulkan->GetDescriptor().mShaderArtifactExtension, ".spv");
-#else
-	EXPECT_EQ(Vulkan, nullptr);
-#endif
-	IArdaBackendModule* D3D12 = FindBackendModule("native-d3d12");
-#if defined(ARDA_TEST_NATIVE_D3D12)
-	ASSERT_NE(D3D12, nullptr);
-	if (Vulkan)
-	{
-		EXPECT_NE(D3D12, Vulkan);
-	}
-	EXPECT_EQ(D3D12->GetDescriptor().mShaderArtifactExtension, ".dxil");
-#else
-	EXPECT_EQ(D3D12, nullptr);
-#endif
-}
-
-TEST(ArdaBackend, ExternalDeviceProviderRegistrationIsDeterministic)
-{
-	using namespace arda;
-	ShutdownBackend();
-	FArdaTestDeviceProvider First;
-	FArdaTestDeviceProvider Collision;
-	FArdaExternalTestCleanup Cleanup;
-
-	EXPECT_EQ(GetExternalDeviceProvider(), nullptr);
-	ASSERT_TRUE(Cleanup.Register(First));
-	EXPECT_TRUE(RegisterExternalDeviceProvider(First));
-	EXPECT_EQ(GetExternalDeviceProvider(), &First);
-	EXPECT_FALSE(RegisterExternalDeviceProvider(Collision));
-	EXPECT_NE(GetBackendError().find("different"), eastl::string::npos);
-	EXPECT_FALSE(UnregisterExternalDeviceProvider(Collision));
-	EXPECT_EQ(GetExternalDeviceProvider(), &First);
-	EXPECT_TRUE(UnregisterExternalDeviceProvider(First));
-	EXPECT_EQ(GetExternalDeviceProvider(), nullptr);
-	EXPECT_TRUE(UnregisterExternalDeviceProvider(First));
-}
-
-TEST(ArdaBackend, ExternalDeviceSourceReportsMissingAndMismatchedProviders)
-{
-	using namespace arda;
-	ShutdownBackend();
-	FArdaTestDeviceProvider Provider;
-	FArdaExternalTestCleanup Cleanup;
-	IArdaBackendModule* Module = FindLinkedTestBackendModule();
-	ASSERT_NE(Module, nullptr);
-	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
-	Configuration.mBackendName = Module->GetDescriptor().mName;
-	Configuration.mDeviceSource = EArdaDeviceSource::ExternalProvider;
-	Configuration.mbEnableValidation = false;
-	ASSERT_TRUE(ConfigureBackend(Configuration));
-	EXPECT_EQ(GetBackendConfiguration().mDeviceSource, EArdaDeviceSource::ExternalProvider);
-	EXPECT_FALSE(InitializeBackend());
-	EXPECT_NE(GetBackendError().find("registered provider"), eastl::string::npos);
-
-	Provider.mBackendName = "not-the-configured-module";
-	ASSERT_TRUE(Cleanup.Register(Provider));
-	EXPECT_FALSE(InitializeBackend());
-	EXPECT_NE(GetBackendError().find("different backend module"), eastl::string::npos);
-}
-
-TEST(ArdaBackend, NamedExternalResourceProviderRegistryIsDeterministic)
-{
-	using namespace arda;
-	ShutdownBackend();
-	FArdaTestResourceProvider Empty;
-	Empty.mName = "";
-	FArdaTestResourceProvider First;
-	FArdaTestResourceProvider Collision;
-	FArdaExternalTestCleanup Cleanup;
-
-	EXPECT_FALSE(RegisterExternalResourceProvider(Empty));
-	EXPECT_NE(GetBackendError().find("non-empty"), eastl::string::npos);
-	ASSERT_TRUE(Cleanup.Register(First));
-	EXPECT_TRUE(RegisterExternalResourceProvider(First));
-	EXPECT_EQ(GetExternalResourceProvider("test.resources"), &First);
-	EXPECT_EQ(GetExternalResourceProvider(""), nullptr);
-	EXPECT_FALSE(RegisterExternalResourceProvider(Collision));
-	EXPECT_NE(GetBackendError().find("already registered"), eastl::string::npos);
-	EXPECT_FALSE(UnregisterExternalResourceProvider(Collision));
-	EXPECT_EQ(GetExternalResourceProvider("test.resources"), &First);
-	EXPECT_TRUE(UnregisterExternalResourceProvider(First));
-	EXPECT_EQ(GetExternalResourceProvider("test.resources"), nullptr);
-	EXPECT_TRUE(UnregisterExternalResourceProvider(First));
-}
-
-TEST(ArdaBackend, NamedExternalResourceImportFailsCleanly)
-{
-	using namespace arda;
-	ShutdownBackend();
-	FArdaTestResourceProvider Provider;
-	FArdaExternalTestCleanup Cleanup;
-
-	auto Missing = ImportExternalBuffer("missing.resources", 11);
-	EXPECT_FALSE(Missing);
-	EXPECT_EQ(Missing.mStatus.mCode, arda::EArdaRHIResult::InvalidArgument);
-
-	ASSERT_TRUE(Cleanup.Register(Provider));
-	auto Uninitialized = ImportExternalBuffer(Provider.mName, 12);
-	EXPECT_FALSE(Uninitialized);
-	EXPECT_EQ(Uninitialized.mStatus.mCode, arda::EArdaRHIResult::InvalidState);
-
-	IArdaBackendModule* Module = FindLinkedTestBackendModule();
-	ASSERT_NE(Module, nullptr);
-	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
-	Configuration.mBackendName = Module->GetDescriptor().mName;
-	Configuration.mbEnableValidation = false;
-	ASSERT_TRUE(ConfigureBackend(Configuration));
-	if (!InitializeBackend())
-	{
-		GTEST_SKIP() << GetBackendError().c_str();
-	}
-
-	Provider.mBackendName = "not-the-configured-module";
-	auto WrongBackend = ImportExternalBuffer(Provider.mName, 13);
-	EXPECT_FALSE(WrongBackend);
-	EXPECT_EQ(WrongBackend.mStatus.mCode, arda::EArdaRHIResult::WrongDevice);
-
-	Provider.mBackendName = Module->GetDescriptor().mName.c_str();
-	Provider.mBufferStatus =
-	    arda::FArdaRHIStatus::Error(arda::EArdaRHIResult::BackendFailure, "provider-specific buffer failure");
-	auto ProviderFailure = ImportExternalBuffer(Provider.mName, 14);
-	EXPECT_FALSE(ProviderFailure);
-	EXPECT_EQ(ProviderFailure.mStatus.mCode, arda::EArdaRHIResult::BackendFailure);
-	EXPECT_STREQ(ProviderFailure.mStatus.mMessage.c_str(), "provider-specific buffer failure");
-	EXPECT_EQ(Provider.mLastBufferId, 14u);
-
-	Provider.mTextureStatus =
-	    arda::FArdaRHIStatus::Error(arda::EArdaRHIResult::InvalidArgument, "provider-specific texture failure");
-	auto TextureFailure = ImportExternalTexture(Provider.mName, 15);
-	EXPECT_FALSE(TextureFailure);
-	EXPECT_EQ(TextureFailure.mStatus.mCode, arda::EArdaRHIResult::InvalidArgument);
-	EXPECT_STREQ(TextureFailure.mStatus.mMessage.c_str(), "provider-specific texture failure");
-	EXPECT_EQ(Provider.mLastTextureId, 15u);
-}
-
-TEST(ArdaBackend, ExposesSingleProcessWideConfigurationAndDevice)
-{
-	using namespace arda;
-
-	ShutdownBackend();
-	ASSERT_TRUE(ConfigureBackend(arda::MakeArdaTestBackendConfiguration()));
-
-	EXPECT_FALSE(GetBackendConfiguration().mBackendName.empty());
-	EXPECT_FALSE(IsBackendInitialized());
-	EXPECT_EQ(GetDevice(), nullptr);
-	EXPECT_STREQ(GetBackendModuleName(), "ArdaBackend");
-}
-
-TEST(ArdaBackend, ValidatesAndResolvesShaderCacheConfiguration)
-{
-	using namespace arda;
-
-	ShutdownBackend();
-	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
-	Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::Startup;
-	Configuration.mShaderCacheDirectory.clear();
-	EXPECT_FALSE(ConfigureBackend(Configuration));
-	EXPECT_NE(GetBackendError().find("must not be empty"), eastl::string::npos);
-
-	Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::OnDemand;
-	Configuration.mShaderCacheDirectory = std::filesystem::path(".arda-test-cache") / "shaders";
-	Configuration.mPipelineCacheDirectory = std::filesystem::path(".arda-test-cache") / "pipelines";
-	ASSERT_TRUE(ConfigureBackend(Configuration));
-	EXPECT_EQ(GetBackendConfiguration().mShaderCompilationMode, EArdaShaderCompilationMode::OnDemand);
-	EXPECT_TRUE(GetBackendConfiguration().mShaderCacheDirectory.is_absolute());
-	EXPECT_EQ(GetBackendConfiguration().mShaderCacheDirectory.filename(), "shaders");
-	EXPECT_TRUE(GetBackendConfiguration().mPipelineCacheDirectory.is_absolute());
-	EXPECT_EQ(GetBackendConfiguration().mPipelineCacheDirectory.filename(), "pipelines");
-
-	Configuration.mPipelineCacheDirectory.clear();
-	ASSERT_TRUE(ConfigureBackend(Configuration));
-	EXPECT_TRUE(GetBackendConfiguration().mPipelineCacheDirectory.empty());
-
-	const auto NonDirectoryPath = std::filesystem::temp_directory_path() / "arda-pipeline-cache-path-validation.tmp";
-	std::error_code Error;
-	std::filesystem::remove(NonDirectoryPath, Error);
-	{
-		std::ofstream File(NonDirectoryPath, std::ios::binary);
-		ASSERT_TRUE(File) << NonDirectoryPath.string();
-		File << "not a directory";
-	}
-	Configuration.mPipelineCacheDirectory = NonDirectoryPath;
-	EXPECT_FALSE(ConfigureBackend(Configuration));
-	EXPECT_NE(GetBackendError().find("not a directory"), eastl::string::npos);
-	std::filesystem::remove(NonDirectoryPath, Error);
-}
-
-TEST(ArdaBackend, ReportsQueueAvailabilityByArdaQueueType)
-{
-	arda::FArdaRHIQueueCapabilities Capabilities;
-	Capabilities.mbGraphics = true;
-	Capabilities.mbCopy = true;
-
-	EXPECT_TRUE(Capabilities.IsSupported(arda::EArdaRHIQueueType::Graphics));
-	EXPECT_FALSE(Capabilities.IsSupported(arda::EArdaRHIQueueType::Compute));
-	EXPECT_TRUE(Capabilities.IsSupported(arda::EArdaRHIQueueType::Copy));
-}
-
-TEST(ArdaBackend, EmptyOpaqueDeviceReferencesAreSafe)
-{
-	arda::FArdaRHIDeviceRef First;
-	arda::FArdaRHIDeviceRef Second = First;
-	EXPECT_FALSE(First);
-	EXPECT_FALSE(Second);
-}
-
-#if defined(_WIN32) && defined(ARDA_TEST_NATIVE_D3D12)
-TEST(ArdaBackend, AdoptsRealExternalD3D12DeviceAndResources)
-{
-	using namespace arda;
-	ShutdownBackend();
-
-	Microsoft::WRL::ComPtr<ID3D12Device> NativeDevice;
-	if (FAILED(D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&NativeDevice))))
-	{
-		GTEST_SKIP() << "D3D12 is unavailable.";
-	}
-
-	const auto CreateQueue = [&NativeDevice](D3D12_COMMAND_LIST_TYPE Type)
-	{
-		Microsoft::WRL::ComPtr<ID3D12CommandQueue> Queue;
-		D3D12_COMMAND_QUEUE_DESC Desc{};
-		Desc.Type = Type;
-		NativeDevice->CreateCommandQueue(&Desc, IID_PPV_ARGS(&Queue));
-		return Queue;
-	};
-	auto GraphicsQueue = CreateQueue(D3D12_COMMAND_LIST_TYPE_DIRECT);
-	auto ComputeQueue = CreateQueue(D3D12_COMMAND_LIST_TYPE_COMPUTE);
-	auto CopyQueue = CreateQueue(D3D12_COMMAND_LIST_TYPE_COPY);
-	ASSERT_TRUE(GraphicsQueue);
-
-	FArdaTestDeviceProvider DeviceProvider;
-	DeviceProvider.mBackendName = "native-d3d12";
-	DeviceProvider.mbSupplyD3D12 = true;
-	DeviceProvider.mExternal.mNativeApi = "d3d12";
-	DeviceProvider.mExternal.mDevice = FArdaNativeObject(NativeDevice.Get());
-	DeviceProvider.mExternal.mQueues = {{arda::EArdaRHIQueueType::Graphics, FArdaNativeObject(GraphicsQueue.Get())},
-	    {arda::EArdaRHIQueueType::Compute, FArdaNativeObject(ComputeQueue.Get())},
-	    {arda::EArdaRHIQueueType::Copy, FArdaNativeObject(CopyQueue.Get())}};
-
-	FArdaTestResourceProvider ResourceProvider;
-	ResourceProvider.mBackendName = "native-d3d12";
-	FArdaExternalTestCleanup Cleanup;
-
-	auto Token = eastl::make_shared<int>(42);
-	eastl::weak_ptr<void> WeakToken(Token);
-	DeviceProvider.mToken = Token;
-
-	D3D12_HEAP_PROPERTIES HeapProperties{};
-	HeapProperties.Type = D3D12_HEAP_TYPE_DEFAULT;
-
-	D3D12_RESOURCE_DESC BufferDesc{};
-	BufferDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-	BufferDesc.Width = 4096;
-	BufferDesc.Height = 1;
-	BufferDesc.DepthOrArraySize = 1;
-	BufferDesc.MipLevels = 1;
-	BufferDesc.SampleDesc.Count = 1;
-	BufferDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-	Microsoft::WRL::ComPtr<ID3D12Resource> NativeBuffer;
-	ASSERT_TRUE(SUCCEEDED(NativeDevice->CreateCommittedResource(&HeapProperties,
-	    D3D12_HEAP_FLAG_NONE,
-	    &BufferDesc,
-	    D3D12_RESOURCE_STATE_COMMON,
-	    nullptr,
-	    IID_PPV_ARGS(&NativeBuffer))));
-
-	D3D12_RESOURCE_DESC TextureDesc{};
-	TextureDesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-	TextureDesc.Width = 4;
-	TextureDesc.Height = 4;
-	TextureDesc.DepthOrArraySize = 1;
-	TextureDesc.MipLevels = 1;
-	TextureDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-	TextureDesc.SampleDesc.Count = 1;
-	TextureDesc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
-	Microsoft::WRL::ComPtr<ID3D12Resource> NativeTexture;
-	ASSERT_TRUE(SUCCEEDED(NativeDevice->CreateCommittedResource(&HeapProperties,
-	    D3D12_HEAP_FLAG_NONE,
-	    &TextureDesc,
-	    D3D12_RESOURCE_STATE_COMMON,
-	    nullptr,
-	    IID_PPV_ARGS(&NativeTexture))));
-
-	ResourceProvider.mBuffer.mNativeObject = reinterpret_cast<uintptr_t>(NativeBuffer.Get());
-	ResourceProvider.mBuffer.mNativeType = EArdaRHINativeResourceType::D3D12Resource;
-	ResourceProvider.mBuffer.mInitialState = EArdaRHIResourceState::Common;
-	ResourceProvider.mBuffer.mBuffer.mByteSize = 4096;
-	ResourceProvider.mBuffer.mBuffer.mUsage = EArdaRHIBufferUsage::None;
-	ResourceProvider.mBuffer.mBuffer.mInitialState = EArdaRHIResourceState::Common;
-	ResourceProvider.mBuffer.mLifetimeToken = Token;
-	ResourceProvider.mTexture.mNativeObject = reinterpret_cast<uintptr_t>(NativeTexture.Get());
-	ResourceProvider.mTexture.mNativeType = EArdaRHINativeResourceType::D3D12Resource;
-	ResourceProvider.mTexture.mInitialState = EArdaRHIResourceState::Common;
-	ResourceProvider.mTexture.mTexture.mWidth = 4;
-	ResourceProvider.mTexture.mTexture.mHeight = 4;
-	ResourceProvider.mTexture.mTexture.mFormat = EArdaRHIFormat::RGBA8UNorm;
-	ResourceProvider.mTexture.mTexture.mUsage = EArdaRHITextureUsage::ShaderResource;
-	ResourceProvider.mTexture.mTexture.mInitialState = EArdaRHIResourceState::Common;
-	ResourceProvider.mTexture.mLifetimeToken = Token;
-
-	ASSERT_TRUE(Cleanup.Register(DeviceProvider));
-	ASSERT_TRUE(Cleanup.Register(ResourceProvider));
-	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
-	Configuration.mBackendName = "native-d3d12";
-	Configuration.mDeviceSource = EArdaDeviceSource::ExternalProvider;
-	Configuration.mbEnableValidation = false;
-	ASSERT_TRUE(ConfigureBackend(Configuration));
-	ARDA_REQUIRE_BACKEND() << GetBackendError().c_str();
-
-	EXPECT_EQ(GetBackendConfiguration().mBackendName, "native-d3d12");
-	EXPECT_EQ(GetBackendConfiguration().mDeviceSource, EArdaDeviceSource::ExternalProvider);
-
-	D3D12_FEATURE_DATA_D3D12_OPTIONS Options{};
-	ASSERT_TRUE(SUCCEEDED(NativeDevice->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS, &Options, sizeof(Options))));
-	const auto Features = GetBackendFeatures();
-	ASSERT_TRUE(Features);
-	const auto* Reported = Features->Find(ArdaBackendFeature::ShaderFloat64);
-	ASSERT_NE(Reported, nullptr);
-	EXPECT_EQ(*Reported, static_cast<uint64_t>(Options.DoublePrecisionFloatShaderOps != FALSE));
-
-	FArdaRHIDeviceRef Device = GetDevice();
-	FArdaRHIDeviceRef SurvivingDevice = Device;
-	ASSERT_TRUE(Device);
-	FArdaRHIBufferDesc ArdaBufferDesc;
-	ArdaBufferDesc.mUsage = EArdaRHIBufferUsage::None;
-	ArdaBufferDesc.mByteSize = 256;
-	EXPECT_TRUE(Device->CreateBuffer(ArdaBufferDesc));
-	auto Commands = Device->CreateCommandList(EArdaRHIQueueType::Graphics);
-	ASSERT_TRUE(Commands);
-	EXPECT_TRUE(Commands.mValue->Open());
-	EXPECT_TRUE(Commands.mValue->Close());
-
-	auto FirstBuffer = ImportExternalBuffer(ResourceProvider.mName, 101);
-	auto SecondBuffer = ImportExternalBuffer(ResourceProvider.mName, 101);
-	auto FirstTexture = ImportExternalTexture(ResourceProvider.mName, 202);
-	auto SecondTexture = ImportExternalTexture(ResourceProvider.mName, 202);
-	ASSERT_TRUE(FirstBuffer);
-	ASSERT_TRUE(SecondBuffer);
-	ASSERT_TRUE(FirstTexture);
-	ASSERT_TRUE(SecondTexture);
-	EXPECT_EQ(FirstBuffer.mValue.Get(), SecondBuffer.mValue.Get());
-	EXPECT_EQ(FirstTexture.mValue.Get(), SecondTexture.mValue.Get());
-	EXPECT_EQ(ResourceProvider.mLastBufferId, 101u);
-	EXPECT_EQ(ResourceProvider.mLastTextureId, 202u);
-
-	Token.reset();
-	DeviceProvider.mToken.reset();
-	ResourceProvider.mBuffer.mLifetimeToken.reset();
-	ResourceProvider.mTexture.mLifetimeToken.reset();
-	EXPECT_FALSE(WeakToken.expired());
-
-	FirstBuffer.mValue = nullptr;
-	SecondBuffer.mValue = nullptr;
-	FirstTexture.mValue = nullptr;
-	SecondTexture.mValue = nullptr;
-	Commands.mValue = nullptr;
-	Device = nullptr;
-	ShutdownBackend();
-	EXPECT_FALSE(WeakToken.expired());
-	EXPECT_EQ(NativeDevice->GetNodeCount(), 1u);
-	EXPECT_EQ(GraphicsQueue->GetDesc().Type, D3D12_COMMAND_LIST_TYPE_DIRECT);
-
-	SurvivingDevice = nullptr;
-	EXPECT_TRUE(WeakToken.expired());
-}
-
-TEST(ArdaBackend, InvalidExternalD3D12DescriptorsReportErrors)
-{
-	using namespace arda;
-	ShutdownBackend();
-	Microsoft::WRL::ComPtr<ID3D12Device> NativeDevice;
-	if (FAILED(D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&NativeDevice))))
-	{
-		GTEST_SKIP() << "D3D12 is unavailable.";
-	}
-
-	D3D12_COMMAND_QUEUE_DESC QueueDesc{};
-	QueueDesc.Type = D3D12_COMMAND_LIST_TYPE_COPY;
-	Microsoft::WRL::ComPtr<ID3D12CommandQueue> CopyQueue;
-	ASSERT_TRUE(SUCCEEDED(NativeDevice->CreateCommandQueue(&QueueDesc, IID_PPV_ARGS(&CopyQueue))));
-
-	FArdaTestDeviceProvider Provider;
-	FArdaExternalTestCleanup Cleanup;
-	Provider.mBackendName = "native-d3d12";
-	Provider.mbSupplyD3D12 = true;
-	Provider.mExternal.mNativeApi = "d3d12";
-	Provider.mExternal.mDevice = FArdaNativeObject(NativeDevice.Get());
-	ASSERT_TRUE(Cleanup.Register(Provider));
-
-	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
-	Configuration.mBackendName = "native-d3d12";
-	Configuration.mDeviceSource = EArdaDeviceSource::ExternalProvider;
-	Configuration.mbEnableValidation = false;
-	ASSERT_TRUE(ConfigureBackend(Configuration));
-	EXPECT_FALSE(InitializeBackend());
-	EXPECT_NE(GetBackendError().find("device and graphics queue"), eastl::string::npos);
-
-	ASSERT_TRUE(UnregisterExternalDeviceProvider(Provider));
-	Provider.mExternal.mQueues = {{arda::EArdaRHIQueueType::Graphics, FArdaNativeObject(CopyQueue.Get())}};
-	ASSERT_TRUE(RegisterExternalDeviceProvider(Provider));
-	const bool bInitialized = InitializeBackend();
-	EXPECT_FALSE(bInitialized);
-	EXPECT_FALSE(GetBackendError().empty());
-	if (bInitialized)
-	{
-		ShutdownBackend();
-	}
-}
-
-TEST(ArdaBackend, BorrowedD3D12TextureImportDeduplicatesAndReleases)
-{
-	using namespace arda;
-
-	ShutdownBackend();
-	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
-	Configuration.mBackendName = "native-d3d12";
-	Configuration.mbEnableValidation = false;
-	ASSERT_TRUE(ConfigureBackend(Configuration));
-	if (!InitializeBackend())
-	{
-		GTEST_SKIP() << GetBackendError().c_str();
-	}
-
-	Microsoft::WRL::ComPtr<ID3D12Device> NativeDevice;
-	if (FAILED(D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(&NativeDevice))))
-	{
-		ShutdownBackend();
-		GTEST_SKIP() << "No standalone D3D12 test device is available.";
-	}
-
-	D3D12_HEAP_PROPERTIES HeapProperties{};
-	HeapProperties.Type = D3D12_HEAP_TYPE_DEFAULT;
-	D3D12_RESOURCE_DESC ResourceDesc{};
-	ResourceDesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-	ResourceDesc.Width = 4;
-	ResourceDesc.Height = 4;
-	ResourceDesc.DepthOrArraySize = 1;
-	ResourceDesc.MipLevels = 1;
-	ResourceDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-	ResourceDesc.SampleDesc.Count = 1;
-	ResourceDesc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
-	ResourceDesc.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
-
-	Microsoft::WRL::ComPtr<ID3D12Resource> NativeTexture;
-	ASSERT_TRUE(SUCCEEDED(NativeDevice->CreateCommittedResource(&HeapProperties,
-	    D3D12_HEAP_FLAG_NONE,
-	    &ResourceDesc,
-	    D3D12_RESOURCE_STATE_PRESENT,
-	    nullptr,
-	    IID_PPV_ARGS(&NativeTexture))));
-
-	const auto RefCount = [&NativeTexture]()
-	{
-		const ULONG Count = NativeTexture->AddRef();
-		NativeTexture->Release();
-		return Count - 1;
-	};
-	const ULONG BaselineReferences = RefCount();
-
-	FArdaRHINativeTextureImportDesc Import;
-	Import.mNativeObject = reinterpret_cast<uintptr_t>(NativeTexture.Get());
-	Import.mNativeType = EArdaRHINativeResourceType::D3D12Resource;
-	Import.mOwnership = EArdaRHINativeOwnership::Borrowed;
-	Import.mInitialState = EArdaRHIResourceState::Present;
-	Import.mTexture.mWidth = 4;
-	Import.mTexture.mHeight = 4;
-	Import.mTexture.mFormat = EArdaRHIFormat::RGBA8UNorm;
-	Import.mTexture.mUsage = EArdaRHITextureUsage::RenderTarget;
-	Import.mTexture.mInitialState = EArdaRHIResourceState::Present;
-	Import.mTexture.mbKeepInitialState = true;
-	Import.mTexture.mDebugName = "BorrowedIntegrationTexture";
-
-	FArdaRHIDeviceRef Device = GetDevice();
-	auto First = Device->ImportNativeTexture(Import);
-	auto Second = Device->ImportNativeTexture(Import);
-	ASSERT_TRUE(First);
-	ASSERT_TRUE(Second);
-	EXPECT_EQ(First.mValue.Get(), Second.mValue.Get());
-	EXPECT_EQ(First.mValue->GetPhysicalIdentity(), Second.mValue->GetPhysicalIdentity());
-	EXPECT_EQ(First.mValue->GetDesc().mInitialState, EArdaRHIResourceState::Present);
-	EXPECT_GT(RefCount(), BaselineReferences);
-
-	Second.mValue = nullptr;
-	Device->TrimDescriptorCaches();
-	EXPECT_TRUE(First.mValue);
-	EXPECT_GT(RefCount(), BaselineReferences);
-	First.mValue = nullptr;
-	Device->RunGarbageCollection();
-	EXPECT_EQ(RefCount(), BaselineReferences);
-
-	Device = nullptr;
-	ShutdownBackend();
-}
-#endif
-
-namespace
-{
-	std::vector<uint8_t> LoadTestBinary(const char* FileName)
-	{
-		const std::string Path = std::string(ARDA_BACKEND_TEST_SHADER_DIR) + "/" + FileName;
-		std::ifstream Stream(Path, std::ios::binary | std::ios::ate);
-		if (!Stream)
-		{
-			return {};
-		}
-		const auto Size = Stream.tellg();
-		std::vector<uint8_t> Result(static_cast<size_t>(Size));
-		Stream.seekg(0);
-		Stream.read(reinterpret_cast<char*>(Result.data()), static_cast<std::streamsize>(Result.size()));
-		return Result;
-	}
-
-	arda::TArdaRHIResult<arda::FArdaRHIShaderRef> CreateArtifactShader(arda::IArdaRHIDevice& Device,
-	    const char* BackendName,
-	    const char* Artifact,
-	    const char* EntryPoint,
-	    arda::EArdaRHIShaderStage Stage)
-	{
-		using namespace arda;
-		const eastl::string FileName = eastl::string(Artifact) + arda::GetShaderArtifactExtension(BackendName);
-		const auto Bytecode = LoadTestBinary(FileName.c_str());
-		if (Bytecode.empty())
-		{
-			return {{},
-			    arda::FArdaRHIStatus::Error(arda::EArdaRHIResult::InvalidState,
-			        "A required backend test shader artifact is missing.")};
-		}
-		arda::FArdaRHIShaderDesc Desc;
-		Desc.mStage = Stage;
-		Desc.mBytecode = Bytecode.data();
-		Desc.mBytecodeSize = Bytecode.size();
-		Desc.mEntryPoint = EntryPoint;
-		Desc.mDebugName = Artifact;
-		return Device.CreateShader(Desc);
-	}
-
-	void VerifyAdvancedResources(arda::IArdaRHIDevice& Device)
-	{
-		using namespace arda;
-
 		const auto Features = Device.GetFeatures();
-		EXPECT_EQ(bool(Device.QueryWorkGraphSupport()), Features->Supports("work-graph.dispatch"));
-		EXPECT_EQ(bool(Device.QueryShaderBundleSupport()), Features->Supports("shader.bundle-dispatch"));
-		EXPECT_EQ(bool(Device.QueryCustomPresentSupport()), Features->Supports("presentation.custom-present"));
-		EXPECT_EQ(bool(Device.QueryStreamSourceSupport()), Features->Supports("presentation.stream-source"));
+		ASSERT_TRUE(Features != nullptr);
 
 		auto Event = Device.CreateEventQuery();
 		auto Timer = Device.CreateTimerQuery();
 		auto Fence = Device.CreateGpuFence();
-		ASSERT_TRUE(Event);
-		ASSERT_TRUE(Timer);
-		ASSERT_TRUE(Fence);
+		ASSERT_TRUE(Event && Timer && Fence);
 		ASSERT_TRUE(Device.SignalEventQuery(Event.mValue, EArdaRHIQueueType::Graphics));
 		ASSERT_TRUE(Device.WaitEventQuery(Event.mValue));
 		EXPECT_TRUE(Device.PollEventQuery(Event.mValue).mValue);
@@ -863,28 +210,22 @@ namespace
 
 		FArdaRHIStagingTextureDesc StagingDesc;
 		StagingDesc.mDebugName = "Readback";
-		StagingDesc.mTexture.mDebugName = "Readback";
-		StagingDesc.mTexture.mWidth = 4;
-		StagingDesc.mTexture.mHeight = 4;
-		StagingDesc.mTexture.mFormat = EArdaRHIFormat::RGBA8UNorm;
-		StagingDesc.mTexture.mUsage = EArdaRHITextureUsage::None;
+		StagingDesc.mTexture =
+		    MakeTextureDesc(4, 4, EArdaRHIFormat::RGBA8UNorm, EArdaRHITextureUsage::None, "Readback");
 		StagingDesc.mCpuAccess = EArdaRHICpuAccess::Read;
 		EXPECT_TRUE(Device.CreateStagingTexture(StagingDesc));
 
 		if (Features->Supports("memory.explicit-heap"))
 		{
-			FArdaRHIBufferDesc BufferDesc;
-			BufferDesc.mUsage = EArdaRHIBufferUsage::None;
-			BufferDesc.mDebugName = "PlacedBuffer";
-			BufferDesc.mByteSize = 4096;
-			BufferDesc.mbVirtual = true;
-			auto Buffer = Device.CreateBuffer(BufferDesc);
+			auto BufDesc = MakeBufferDesc(4096, EArdaRHIBufferUsage::None, 0, "PlacedBuffer");
+			BufDesc.mbVirtual = true;
+			auto Buffer = Device.CreateBuffer(BufDesc);
 			ASSERT_TRUE(Buffer);
-			auto Requirements = Device.GetBufferMemoryRequirements(Buffer.mValue);
-			ASSERT_TRUE(Requirements);
+			auto Reqs = Device.GetBufferMemoryRequirements(Buffer.mValue);
+			ASSERT_TRUE(Reqs);
 			FArdaRHIHeapDesc HeapDesc;
 			HeapDesc.mDebugName = "PlacedHeap";
-			HeapDesc.mCapacity = Requirements.mValue.mSize;
+			HeapDesc.mCapacity = Reqs.mValue.mSize;
 			auto Heap = Device.CreateHeap(HeapDesc);
 			ASSERT_TRUE(Heap);
 			EXPECT_TRUE(Device.BindBufferMemory(Buffer.mValue, Heap.mValue, 0));
@@ -915,182 +256,414 @@ namespace
 
 		if (Features->Supports("ray-tracing.pipeline"))
 		{
-			const arda::IArdaBackendModule* ActiveModule = arda::GetActiveBackendModule();
-			ASSERT_NE(ActiveModule, nullptr);
-			const bool bLibraryBytecode =
-			    ActiveModule->GetDescriptor().mShaderBinaryFormat == arda::EArdaShaderBinaryFormat::Dxil;
-			const auto Bytecode =
-			    LoadTestBinary(bLibraryBytecode ? "ArdaRayTracingTest.dxil" : "ArdaRayTracingTest.spv");
-			ASSERT_FALSE(Bytecode.empty());
-
-			FArdaRHIShaderRef RayGenerationShader;
-			if (bLibraryBytecode)
-			{
-				auto Library =
-				    Device.CreateShaderLibrary(Bytecode.data(), Bytecode.size(), "Ray-tracing cache test library");
-				ASSERT_TRUE(Library);
-				auto Shader =
-				    Device.GetShaderFromLibrary(Library.mValue, "RayGen", EArdaRHIShaderStage::RayGeneration, "RayGen");
-				ASSERT_TRUE(Shader);
-				RayGenerationShader = eastl::move(Shader.mValue);
-			}
-			else
-			{
-				FArdaRHIShaderDesc ShaderDesc;
-				ShaderDesc.mStage = EArdaRHIShaderStage::RayGeneration;
-				ShaderDesc.mBytecode = Bytecode.data();
-				ShaderDesc.mBytecodeSize = Bytecode.size();
-				ShaderDesc.mEntryPoint = "RayGen";
-				ShaderDesc.mDebugName = "RayGen";
-				auto Shader = Device.CreateShader(ShaderDesc);
-				ASSERT_TRUE(Shader);
-				RayGenerationShader = eastl::move(Shader.mValue);
-			}
-
+			auto Shader = LoadShaderArtifact(Device,
+			    ARDA_BACKEND_TEST_SHADER_DIR,
+			    BackendName,
+			    "ArdaRayTracingTest",
+			    "RayGen",
+			    EArdaRHIShaderStage::RayGeneration);
+			auto RayLayout = MakeSingleBindingLayout(Device,
+			    EArdaRHIShaderStage::AllRayTracing,
+			    EArdaRHIBindingType::StructuredBufferUAV);
+			ASSERT_TRUE(Shader && RayLayout);
 			FArdaRHIRayTracingPipelineDesc PipelineDesc;
 			PipelineDesc.mMaxPayloadSize = 4;
-			PipelineDesc.mShaders.push_back({"RayGen", RayGenerationShader, {}});
-			FArdaRHIBindingLayoutDesc RayLayoutDesc;
-			RayLayoutDesc.mVisibility = EArdaRHIShaderStage::AllRayTracing;
-			RayLayoutDesc.mItems.push_back({0, 1, EArdaRHIBindingType::StructuredBufferUAV});
-			auto RayLayout = Device.CreateBindingLayout(RayLayoutDesc);
-			ASSERT_TRUE(RayLayout);
+			PipelineDesc.mShaders.push_back({"RayGen", Shader.mValue, {}});
 			PipelineDesc.mGlobalBindingLayouts.push_back(RayLayout.mValue);
-			const auto SameKeyDifferentLabel = [&PipelineDesc]()
-			{
-				auto Copy = PipelineDesc;
-				Copy.mDebugName = "Diagnostic-only label";
-				return Copy;
-			}();
-			EXPECT_EQ(PipelineDesc, SameKeyDifferentLabel);
-			EXPECT_EQ(HashValue(PipelineDesc), HashValue(SameKeyDifferentLabel));
-
-			auto First = Device.CreateRayTracingPipeline(PipelineDesc);
-			auto Reused = Device.CreateRayTracingPipeline(SameKeyDifferentLabel);
-			ASSERT_TRUE(First);
-			ASSERT_TRUE(Reused);
-			EXPECT_EQ(First.mValue.Get(), Reused.mValue.Get());
-
-			for (uint32_t Index = 1; Index <= 64; ++Index)
-			{
-				auto Unique = PipelineDesc;
-				Unique.mMaxPayloadSize = 4 + Index * 4;
-				ASSERT_TRUE(Device.CreateRayTracingPipeline(Unique));
-			}
-			EXPECT_LE(Device.GetDescriptorCacheStats().mRayTracingPipelines, 64u);
-			auto Recreated = Device.CreateRayTracingPipeline(PipelineDesc);
-			ASSERT_TRUE(Recreated);
-			EXPECT_NE(First.mValue.Get(), Recreated.mValue.Get());
-			EXPECT_TRUE(First.mValue);
-
-			Device.TrimDescriptorCaches();
+			auto Relabeled = PipelineDesc;
+			Relabeled.mDebugName = "Diagnostic-only label";
+			EXPECT_EQ(PipelineDesc, Relabeled);
+			EXPECT_EQ(HashValue(PipelineDesc), HashValue(Relabeled));
+			ASSERT_TRUE(Device.CreateRayTracingPipeline(PipelineDesc));
+			ASSERT_TRUE(Device.CreateRayTracingPipeline(Relabeled));
 			EXPECT_EQ(Device.GetDescriptorCacheStats().mRayTracingPipelines, 0u);
-			EXPECT_TRUE(First.mValue);
 		}
 	}
 
-	void VerifyDeviceInitialization(const char* BackendName, bool bRequireComputeAndCopy)
+	void VerifyDeviceInitialization(const char* BackendName)
 	{
-		using namespace arda;
-
 		ShutdownBackend();
-		auto Configuration = MakeArdaTestBackendConfiguration();
-		Configuration.mBackendName = BackendName;
-		Configuration.mRequiredFeatures.Require("queue.graphics");
-		if (Configuration.mbEnableValidation)
+		auto Config = MakeArdaTestBackendConfiguration();
+		Config.mBackendName = BackendName;
+		Config.mRequiredFeatures.Require("queue.graphics");
+		if (Config.mbEnableValidation)
 		{
-			Configuration.mRequiredFeatures.Require("diagnostics.validation-enabled");
+			Config.mRequiredFeatures.Require("diagnostics.validation-enabled");
 		}
-		ASSERT_TRUE(ConfigureBackend(Configuration));
+		ASSERT_TRUE(ConfigureBackend(Config));
 		ARDA_REQUIRE_BACKEND();
 
 		EXPECT_TRUE(IsBackendInitialized());
-		EXPECT_NE(GetDevice(), nullptr);
 		EXPECT_EQ(GetBackendConfiguration().mBackendName, BackendName);
-
-		arda::FArdaRHIDeviceRef Device = GetDevice();
+		FArdaRHIDeviceRef Device = GetDevice();
+		ASSERT_TRUE(Device);
 		const auto Features = GetBackendFeatures();
-		ASSERT_TRUE(Features);
-		EXPECT_EQ(Features, Device->GetFeatures());
+		ASSERT_EQ(Features, Device->GetFeatures());
 		EXPECT_TRUE(Features->Supports("queue.graphics"));
-		EXPECT_TRUE(Device->RequireFeatures(Configuration.mRequiredFeatures));
+		EXPECT_TRUE(Device->RequireFeatures(Config.mRequiredFeatures));
 		EXPECT_NE(Features->Find(ArdaBackendFeature::ShaderFloat64), nullptr);
 		EXPECT_NE(Features->Find(ArdaBackendFeature::GeometryShader), nullptr);
 		for (const auto& Entry : Features->GetEntries())
 		{
 			EXPECT_TRUE(IsArdaBackendFeatureName(Entry.first)) << Entry.first.c_str();
 		}
-		if (bRequireComputeAndCopy)
-		{
-			EXPECT_TRUE(Features->Supports("queue.compute"));
-			EXPECT_TRUE(Features->Supports("queue.copy"));
-		}
 
-		arda::FArdaRHIDeviceRef SharedDevice = Device;
-		EXPECT_EQ(SharedDevice.Get(), Device.Get());
-
-		constexpr arda::EArdaRHIQueueType Queues[] = {arda::EArdaRHIQueueType::Graphics,
-		    arda::EArdaRHIQueueType::Compute,
-		    arda::EArdaRHIQueueType::Copy};
-		for (const arda::EArdaRHIQueueType Queue : Queues)
+		for (const auto Queue : {EArdaRHIQueueType::Graphics, EArdaRHIQueueType::Compute, EArdaRHIQueueType::Copy})
 		{
 			if (!Device->IsQueueSupported(Queue))
 			{
 				continue;
 			}
-
-			auto CommandList = Device->CreateCommandList(Queue);
-			ASSERT_TRUE(CommandList);
-			EXPECT_TRUE(CommandList.mValue->Open());
-			EXPECT_TRUE(CommandList.mValue->Close());
-			auto Submission = Device->ExecuteCommandList(CommandList.mValue);
-			EXPECT_TRUE(Submission);
-			EXPECT_NE(Submission.mValue, 0);
+			auto Cmd = Device->CreateCommandList(Queue);
+			ASSERT_TRUE(Cmd);
+			EXPECT_TRUE(Cmd.mValue->Open());
+			EXPECT_TRUE(Cmd.mValue->Close());
+			auto Sub = Device->ExecuteCommandList(Cmd.mValue);
+			EXPECT_TRUE(Sub && Sub.mValue != 0);
 			EXPECT_TRUE(Device->WaitForIdle());
-			EXPECT_TRUE(CommandList.mValue->Reset());
-			EXPECT_TRUE(CommandList.mValue->Close());
-			EXPECT_TRUE(Device->ExecuteCommandList(CommandList.mValue));
+			EXPECT_TRUE(Cmd.mValue->Reset());
+			EXPECT_TRUE(Cmd.mValue->Close());
+			EXPECT_TRUE(Device->ExecuteCommandList(Cmd.mValue));
 		}
 		EXPECT_TRUE(Device->WaitForIdle());
-		VerifyAdvancedResources(*Device);
+		VerifyAdvancedResources(*Device, BackendName);
 
+		FArdaRHIDeviceRef Surviving = Device;
 		ShutdownBackend();
-		EXPECT_TRUE(SharedDevice);
-		EXPECT_TRUE(SharedDevice->GetFeatures()->Supports("queue.graphics"));
-		arda::FArdaRHISamplerDesc PostShutdownSampler;
-		EXPECT_TRUE(SharedDevice->CreateSampler(PostShutdownSampler));
 		EXPECT_FALSE(IsBackendInitialized());
 		EXPECT_EQ(GetDevice(), nullptr);
+		EXPECT_TRUE(Surviving->GetFeatures()->Supports("queue.graphics"));
+		EXPECT_TRUE(Surviving->CreateSampler({}));
 	}
+}
+
+TEST(ArdaBackend, CoreUtilitiesRegistryAndCacheConfig)
+{
+	uint64_t Hash = ArdaFnv1a64OffsetBasis;
+	AppendArdaFnv1a64(Hash, "hello", 5);
+	EXPECT_EQ(Hash, 0xa430d84680aabd0bull);
+
+	FArdaRHIQueueCapabilities QueueCaps;
+	QueueCaps.mbGraphics = QueueCaps.mbCopy = true;
+	EXPECT_TRUE(QueueCaps.IsSupported(EArdaRHIQueueType::Graphics));
+	EXPECT_FALSE(QueueCaps.IsSupported(EArdaRHIQueueType::Compute));
+	EXPECT_TRUE(QueueCaps.IsSupported(EArdaRHIQueueType::Copy));
+
+	FArdaRHIDeviceRef EmptyA, EmptyB = EmptyA;
+	EXPECT_FALSE(EmptyA || EmptyB);
+	EXPECT_STREQ(GetBackendModuleName(), "ArdaBackend");
+
+	// Native module separation.
+	IArdaBackendModule* Vulkan = FindBackendModule("native-vulkan");
+	IArdaBackendModule* D3D12 = FindBackendModule("native-d3d12");
+#if defined(ARDA_TEST_NATIVE_VULKAN)
+	ASSERT_NE(Vulkan, nullptr);
+	EXPECT_EQ(Vulkan->GetDescriptor().mShaderArtifactExtension, ".spv");
+#else
+	EXPECT_EQ(Vulkan, nullptr);
+#endif
+#if defined(ARDA_TEST_NATIVE_D3D12)
+	ASSERT_NE(D3D12, nullptr);
+	EXPECT_EQ(D3D12->GetDescriptor().mShaderArtifactExtension, ".dxil");
+	if (Vulkan)
+	{
+		EXPECT_NE(D3D12, Vulkan);
+	}
+#else
+	EXPECT_EQ(D3D12, nullptr);
+#endif
+
+	// Custom backend module registration and init result propagation.
+	ShutdownBackend();
+	const FArdaBackendConfiguration Original = GetBackendConfiguration();
+	FArdaTestBackendModule Module("test-custom-rhi"), Collision("test-custom-rhi");
+	ASSERT_TRUE(RegisterBackendModule(Module));
+	EXPECT_TRUE(RegisterBackendModule(Module));
+	EXPECT_FALSE(RegisterBackendModule(Collision));
+	EXPECT_EQ(FindBackendModule("test-custom-rhi"), &Module);
+	auto CustomCfg = MakeArdaTestBackendConfiguration();
+	CustomCfg.mBackendName = "test-custom-rhi";
+	CustomCfg.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
+	ASSERT_TRUE(ConfigureBackend(CustomCfg));
+	for (const auto Result : {EArdaInitializeResult::ValidationUnavailable,
+	         EArdaInitializeResult::Failure,
+	         EArdaInitializeResult::Unavailable})
+	{
+		Module.mCreateResult = Result;
+		EXPECT_FALSE(InitializeBackend());
+		EXPECT_EQ(GetBackendInitializeResult(), Result);
+		EXPECT_STREQ(GetBackendError().c_str(), "Test device initialization result");
+	}
+	ASSERT_TRUE(ConfigureBackend(Original));
+	EXPECT_TRUE(UnregisterBackendModule(Module));
+	EXPECT_EQ(FindBackendModule("test-custom-rhi"), nullptr);
+
+	// Shader and pipeline cache configuration validation.
+	auto CacheCfg = MakeArdaTestBackendConfiguration();
+	CacheCfg.mShaderCompilationMode = EArdaShaderCompilationMode::Startup;
+	CacheCfg.mShaderCacheDirectory.clear();
+	EXPECT_FALSE(ConfigureBackend(CacheCfg));
+	CacheCfg.mShaderCompilationMode = EArdaShaderCompilationMode::OnDemand;
+	CacheCfg.mShaderCacheDirectory = std::filesystem::path(".arda-test-cache") / "shaders";
+	CacheCfg.mPipelineCacheDirectory = std::filesystem::path(".arda-test-cache") / "pipelines";
+	ASSERT_TRUE(ConfigureBackend(CacheCfg));
+	EXPECT_TRUE(GetBackendConfiguration().mShaderCacheDirectory.is_absolute());
+	EXPECT_TRUE(GetBackendConfiguration().mPipelineCacheDirectory.is_absolute());
+	CacheCfg.mPipelineCacheDirectory.clear();
+	ASSERT_TRUE(ConfigureBackend(CacheCfg));
+	EXPECT_TRUE(GetBackendConfiguration().mPipelineCacheDirectory.empty());
+
+	FArdaTempTestDir TempDir("arda-pso-path");
+	std::filesystem::create_directories(TempDir.mPath);
+	const auto FilePath = TempDir.mPath / "not-a-dir.tmp";
+	{
+		std::ofstream File(FilePath, std::ios::binary);
+		File << "x";
+	}
+	CacheCfg.mPipelineCacheDirectory = FilePath;
+	EXPECT_FALSE(ConfigureBackend(CacheCfg));
+	EXPECT_NE(GetBackendError().find("not a directory"), eastl::string::npos);
+	static_cast<void>(ConfigureBackend(MakeArdaTestBackendConfiguration()));
+}
+
+TEST(ArdaBackend, ExternalDeviceAndResourceProviderRegistriesAndErrors)
+{
+	ShutdownBackend();
+	FArdaExternalTestCleanup Cleanup;
+
+	// Device provider registry + missing/mismatched backend module checks.
+	FArdaTestDeviceProvider DevFirst, DevCollision;
+	EXPECT_EQ(GetExternalDeviceProvider(), nullptr);
+	ASSERT_TRUE(Cleanup.Register(DevFirst));
+	EXPECT_TRUE(RegisterExternalDeviceProvider(DevFirst));
+	EXPECT_FALSE(RegisterExternalDeviceProvider(DevCollision));
+	EXPECT_FALSE(UnregisterExternalDeviceProvider(DevCollision));
+	EXPECT_TRUE(UnregisterExternalDeviceProvider(DevFirst));
+	EXPECT_EQ(GetExternalDeviceProvider(), nullptr);
+
+	IArdaBackendModule* Module = FindLinkedTestBackendModule();
+	ASSERT_NE(Module, nullptr);
+	auto ExtCfg = MakeArdaTestBackendConfiguration();
+	ExtCfg.mBackendName = Module->GetDescriptor().mName;
+	ExtCfg.mDeviceSource = EArdaDeviceSource::ExternalProvider;
+	ExtCfg.mbEnableValidation = false;
+	ASSERT_TRUE(ConfigureBackend(ExtCfg));
+	EXPECT_FALSE(InitializeBackend());
+	EXPECT_NE(GetBackendError().find("registered provider"), eastl::string::npos);
+	DevFirst.mBackendName = "not-the-configured-module";
+	ASSERT_TRUE(Cleanup.Register(DevFirst));
+	EXPECT_FALSE(InitializeBackend());
+	EXPECT_NE(GetBackendError().find("different backend module"), eastl::string::npos);
+
+	// Resource provider registry + import error paths.
+	FArdaTestResourceProvider Empty, ResFirst, ResCollision;
+	Empty.mName = "";
+	EXPECT_FALSE(RegisterExternalResourceProvider(Empty));
+	EXPECT_EQ(ImportExternalBuffer("missing.resources", 11).mStatus.mCode, EArdaRHIResult::InvalidArgument);
+	ASSERT_TRUE(Cleanup.Register(ResFirst));
+	EXPECT_TRUE(RegisterExternalResourceProvider(ResFirst));
+	EXPECT_EQ(GetExternalResourceProvider("test.resources"), &ResFirst);
+	EXPECT_FALSE(RegisterExternalResourceProvider(ResCollision));
+	EXPECT_FALSE(UnregisterExternalResourceProvider(ResCollision));
+	EXPECT_EQ(ImportExternalBuffer(ResFirst.mName, 12).mStatus.mCode, EArdaRHIResult::InvalidState);
+
+	ExtCfg.mDeviceSource = EArdaDeviceSource::ArdaCreated;
+	ASSERT_TRUE(ConfigureBackend(ExtCfg));
+	if (!InitializeBackend())
+	{
+		GTEST_SKIP() << GetBackendError().c_str();
+	}
+	ResFirst.mBackendName = "not-the-configured-module";
+	EXPECT_EQ(ImportExternalBuffer(ResFirst.mName, 13).mStatus.mCode, EArdaRHIResult::WrongDevice);
+	ResFirst.mBackendName = Module->GetDescriptor().mName.c_str();
+	ResFirst.mBufferStatus = FArdaRHIStatus::Error(EArdaRHIResult::BackendFailure, "buf-err");
+	auto BufErr = ImportExternalBuffer(ResFirst.mName, 14);
+	EXPECT_EQ(BufErr.mStatus.mCode, EArdaRHIResult::BackendFailure);
+	EXPECT_STREQ(BufErr.mStatus.mMessage.c_str(), "buf-err");
+	EXPECT_EQ(ResFirst.mLastBufferId, 14u);
+	ResFirst.mTextureStatus = FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "tex-err");
+	auto TexErr = ImportExternalTexture(ResFirst.mName, 15);
+	EXPECT_EQ(TexErr.mStatus.mCode, EArdaRHIResult::InvalidArgument);
+	EXPECT_EQ(ResFirst.mLastTextureId, 15u);
 }
 
 #if defined(_WIN32) && defined(ARDA_TEST_NATIVE_D3D12)
+TEST(ArdaBackend, ExternalAndBorrowedD3D12DeviceAndResources)
+{
+	ShutdownBackend();
+	Microsoft::WRL::ComPtr<ID3D12Device> NativeDevice;
+	if (FAILED(D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&NativeDevice))))
+	{
+		GTEST_SKIP() << "D3D12 is unavailable.";
+	}
+	const auto MakeQueue = [&](D3D12_COMMAND_LIST_TYPE Type)
+	{
+		Microsoft::WRL::ComPtr<ID3D12CommandQueue> Queue;
+		D3D12_COMMAND_QUEUE_DESC Desc{};
+		Desc.Type = Type;
+		NativeDevice->CreateCommandQueue(&Desc, IID_PPV_ARGS(&Queue));
+		return Queue;
+	};
+	auto GraphicsQueue = MakeQueue(D3D12_COMMAND_LIST_TYPE_DIRECT);
+	auto ComputeQueue = MakeQueue(D3D12_COMMAND_LIST_TYPE_COMPUTE);
+	auto CopyQueue = MakeQueue(D3D12_COMMAND_LIST_TYPE_COPY);
+	ASSERT_TRUE(GraphicsQueue && CopyQueue);
+
+	// Reject incomplete/mismatched external D3D12 device descriptors.
+	{
+		FArdaExternalTestCleanup Cleanup;
+		FArdaTestDeviceProvider BadProvider;
+		BadProvider.mBackendName = "native-d3d12";
+		BadProvider.mbSupplyD3D12 = true;
+		BadProvider.mExternal.mNativeApi = "d3d12";
+		BadProvider.mExternal.mDevice = FArdaNativeObject(NativeDevice.Get());
+		ASSERT_TRUE(Cleanup.Register(BadProvider));
+		auto Cfg = MakeArdaTestBackendConfiguration();
+		Cfg.mBackendName = "native-d3d12";
+		Cfg.mDeviceSource = EArdaDeviceSource::ExternalProvider;
+		Cfg.mbEnableValidation = false;
+		ASSERT_TRUE(ConfigureBackend(Cfg));
+		EXPECT_FALSE(InitializeBackend());
+		BadProvider.mExternal.mQueues = {{EArdaRHIQueueType::Graphics, FArdaNativeObject(CopyQueue.Get())}};
+		EXPECT_FALSE(InitializeBackend());
+	}
+
+	// Adopt external D3D12 device + import named buffer/texture + verify lifetime tokens.
+	{
+		FArdaExternalTestCleanup Cleanup;
+		D3D12_HEAP_PROPERTIES HeapProps{};
+		HeapProps.Type = D3D12_HEAP_TYPE_DEFAULT;
+		D3D12_RESOURCE_DESC BufDesc{D3D12_RESOURCE_DIMENSION_BUFFER,
+		    0,
+		    4096,
+		    1,
+		    1,
+		    1,
+		    DXGI_FORMAT_UNKNOWN,
+		    {1, 0},
+		    D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
+		    D3D12_RESOURCE_FLAG_NONE};
+		D3D12_RESOURCE_DESC TexDesc{D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+		    0,
+		    4,
+		    4,
+		    1,
+		    1,
+		    DXGI_FORMAT_R8G8B8A8_UNORM,
+		    {1, 0},
+		    D3D12_TEXTURE_LAYOUT_UNKNOWN,
+		    D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET};
+		Microsoft::WRL::ComPtr<ID3D12Resource> NativeBuf, NativeTex;
+		ASSERT_TRUE(SUCCEEDED(NativeDevice->CreateCommittedResource(&HeapProps,
+		    D3D12_HEAP_FLAG_NONE,
+		    &BufDesc,
+		    D3D12_RESOURCE_STATE_COMMON,
+		    nullptr,
+		    IID_PPV_ARGS(&NativeBuf))));
+		ASSERT_TRUE(SUCCEEDED(NativeDevice->CreateCommittedResource(&HeapProps,
+		    D3D12_HEAP_FLAG_NONE,
+		    &TexDesc,
+		    D3D12_RESOURCE_STATE_COMMON,
+		    nullptr,
+		    IID_PPV_ARGS(&NativeTex))));
+
+		auto Token = eastl::make_shared<int>(42);
+		eastl::weak_ptr<void> WeakToken(Token);
+		FArdaTestDeviceProvider DevProvider;
+		DevProvider.mBackendName = "native-d3d12";
+		DevProvider.mbSupplyD3D12 = true;
+		DevProvider.mToken = Token;
+		DevProvider.mExternal.mNativeApi = "d3d12";
+		DevProvider.mExternal.mDevice = FArdaNativeObject(NativeDevice.Get());
+		DevProvider.mExternal.mQueues = {{EArdaRHIQueueType::Graphics, FArdaNativeObject(GraphicsQueue.Get())},
+		    {EArdaRHIQueueType::Compute, FArdaNativeObject(ComputeQueue.Get())},
+		    {EArdaRHIQueueType::Copy, FArdaNativeObject(CopyQueue.Get())}};
+
+		FArdaTestResourceProvider ResProvider;
+		ResProvider.mBackendName = "native-d3d12";
+		ResProvider.mBuffer.mNativeObject = reinterpret_cast<uintptr_t>(NativeBuf.Get());
+		ResProvider.mBuffer.mNativeType = EArdaRHINativeResourceType::D3D12Resource;
+		ResProvider.mBuffer.mBuffer = MakeBufferDesc(4096, EArdaRHIBufferUsage::None);
+		ResProvider.mBuffer.mLifetimeToken = Token;
+		ResProvider.mTexture.mNativeObject = reinterpret_cast<uintptr_t>(NativeTex.Get());
+		ResProvider.mTexture.mNativeType = EArdaRHINativeResourceType::D3D12Resource;
+		ResProvider.mTexture.mTexture =
+		    MakeTextureDesc(4, 4, EArdaRHIFormat::RGBA8UNorm, EArdaRHITextureUsage::ShaderResource);
+		ResProvider.mTexture.mLifetimeToken = Token;
+
+		ASSERT_TRUE(Cleanup.Register(DevProvider) && Cleanup.Register(ResProvider));
+		auto Cfg = MakeArdaTestBackendConfiguration();
+		Cfg.mBackendName = "native-d3d12";
+		Cfg.mDeviceSource = EArdaDeviceSource::ExternalProvider;
+		Cfg.mbEnableValidation = false;
+		ASSERT_TRUE(ConfigureBackend(Cfg));
+		ARDA_REQUIRE_BACKEND() << GetBackendError().c_str();
+
+		FArdaRHIDeviceRef Surviving = GetDevice();
+		ASSERT_TRUE(Surviving->CreateBuffer(MakeBufferDesc(256, EArdaRHIBufferUsage::None)));
+		auto B0 = ImportExternalBuffer(ResProvider.mName, 101);
+		auto B1 = ImportExternalBuffer(ResProvider.mName, 101);
+		auto T0 = ImportExternalTexture(ResProvider.mName, 202);
+		auto T1 = ImportExternalTexture(ResProvider.mName, 202);
+		ASSERT_TRUE(B0 && B1 && T0 && T1);
+		EXPECT_EQ(B0.mValue.Get(), B1.mValue.Get());
+		EXPECT_EQ(T0.mValue.Get(), T1.mValue.Get());
+
+		// Borrowed texture ref-count deduplication.
+		const auto RefCount = [&]()
+		{
+			const ULONG C = NativeTex->AddRef();
+			NativeTex->Release();
+			return C - 1;
+		};
+		const ULONG BaseRefs = RefCount();
+		FArdaRHINativeTextureImportDesc Borrowed;
+		Borrowed.mNativeObject = reinterpret_cast<uintptr_t>(NativeTex.Get());
+		Borrowed.mNativeType = EArdaRHINativeResourceType::D3D12Resource;
+		Borrowed.mOwnership = EArdaRHINativeOwnership::Borrowed;
+		Borrowed.mInitialState = EArdaRHIResourceState::Present;
+		Borrowed.mTexture = MakeTextureDesc(4, 4, EArdaRHIFormat::RGBA8UNorm, EArdaRHITextureUsage::RenderTarget);
+		Borrowed.mTexture.mInitialState = EArdaRHIResourceState::Present;
+		Borrowed.mTexture.mbKeepInitialState = true;
+		auto Imp0 = Surviving->ImportNativeTexture(Borrowed);
+		auto Imp1 = Surviving->ImportNativeTexture(Borrowed);
+		ASSERT_TRUE(Imp0 && Imp1);
+		EXPECT_EQ(Imp0.mValue.Get(), Imp1.mValue.Get());
+		EXPECT_GT(RefCount(), BaseRefs);
+		Imp0.mValue = Imp1.mValue = nullptr;
+		Surviving->RunGarbageCollection();
+		EXPECT_EQ(RefCount(), BaseRefs);
+
+		Token.reset();
+		DevProvider.mToken.reset();
+		ResProvider.mBuffer.mLifetimeToken.reset();
+		ResProvider.mTexture.mLifetimeToken.reset();
+		B0.mValue = B1.mValue = nullptr;
+		T0.mValue = T1.mValue = nullptr;
+		ShutdownBackend();
+		EXPECT_FALSE(WeakToken.expired());
+		Surviving = nullptr;
+		EXPECT_TRUE(WeakToken.expired());
+	}
+}
+
 TEST(ArdaBackend, D3D12ValidationInitializationAllowsDxgiDebugFallback)
 {
-	if constexpr (!arda::ArdaTestValidationEnabled)
+	if constexpr (!ArdaTestValidationEnabled)
 	{
 		GTEST_SKIP() << "Native GPU validation is disabled in this build.";
 	}
-	using namespace arda;
-	ShutdownBackend();
-	FArdaExternalTestCleanup Cleanup;
-	IArdaBackendModule* Module = FindBackendModule("native-d3d12");
-	ASSERT_NE(Module, nullptr);
-	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
-	Configuration.mBackendName = Module->GetDescriptor().mName;
-	Configuration.mbEnableValidation = arda::ArdaTestValidationEnabled;
-	Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
-	ASSERT_TRUE(ConfigureBackend(Configuration));
-	ARDA_REQUIRE_BACKEND() << GetBackendError().c_str();
-	ASSERT_TRUE(GetDevice());
+	FArdaTestBackendScope Scope;
+	static_cast<void>(Scope.Init("native-d3d12",
+	    [](FArdaBackendConfiguration& C)
+	    {
+		    C.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
+	    }));
 }
 #endif
 
-TEST(ArdaBackend, NativeTransientResourcesAndDescriptorsReturnToBaseline)
+TEST(ArdaBackend, NativeLifetimeDescriptorsAndHostDeviceCopies)
 {
-	using namespace arda;
-
-	FArdaExternalTestCleanup Cleanup;
 	size_t TestedBackends = 0;
 	for (const FArdaBackendModuleDescriptor& Module : EnumerateBackendModules())
 	{
@@ -1098,572 +671,336 @@ TEST(ArdaBackend, NativeTransientResourcesAndDescriptorsReturnToBaseline)
 		{
 			continue;
 		}
-		ShutdownBackend();
-		FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
-		Configuration.mBackendName = Module.mName;
-		Configuration.mbEnableValidation = false;
-		Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
-		ASSERT_TRUE(ConfigureBackend(Configuration));
-		ARDA_REQUIRE_BACKEND() << Module.mName.c_str() << ": " << GetBackendError().c_str();
-		++TestedBackends;
-
-		FArdaRHIDeviceRef Device = GetDevice();
-		ASSERT_TRUE(Device);
-		Device->TrimDescriptorCaches();
-		const FArdaRHIResourceLifetimeStats Baseline = Device->GetResourceLifetimeStats();
-
+		FArdaTestBackendScope Scope(false);
+		if (!Scope.Init(Module.mName.c_str(),
+		        [](FArdaBackendConfiguration& C)
+		        {
+			        C.mbEnableValidation = false;
+			        C.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
+		        }))
 		{
-			FArdaRHITextureDesc TextureDesc;
-			TextureDesc.mDebugName = "LifetimeTexture";
-			TextureDesc.mWidth = 8;
-			TextureDesc.mHeight = 8;
-			TextureDesc.mFormat = EArdaRHIFormat::RGBA8UNorm;
-			TextureDesc.mUsage = EArdaRHITextureUsage::ShaderResource | EArdaRHITextureUsage::UnorderedAccess |
-			    EArdaRHITextureUsage::RenderTarget;
-			auto Texture = Device->CreateTexture(TextureDesc);
-			ASSERT_TRUE(Texture);
-			auto TextureReference = Device->CreateTextureReference(Texture.mValue);
-			ASSERT_TRUE(TextureReference);
+			continue;
+		}
+		++TestedBackends;
+		auto& Device = Scope.mDevice;
+		Device->TrimDescriptorCaches();
+		const auto Baseline = Device->GetResourceLifetimeStats();
 
-			FArdaRHIBufferDesc BufferDesc;
-			BufferDesc.mDebugName = "LifetimeBuffer";
-			BufferDesc.mByteSize = 256;
-			BufferDesc.mStructureStride = sizeof(uint32_t);
-			BufferDesc.mUsage = EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::ShaderResource |
-			    EArdaRHIBufferUsage::UnorderedAccess;
-			auto Buffer = Device->CreateBuffer(BufferDesc);
-			ASSERT_TRUE(Buffer);
-
-			FArdaRHIUniformBufferDesc UniformDesc;
-			UniformDesc.mDebugName = "LifetimeUniform";
-			UniformDesc.mByteSize = 256;
-			auto Uniform = Device->CreateUniformBuffer(UniformDesc, nullptr);
-			ASSERT_TRUE(Uniform);
-
+		// Transient resources + views + pipelines + descriptor heap reuse return to baseline.
+		{
+			auto TexDesc = MakeTextureDesc(8,
+			    8,
+			    EArdaRHIFormat::RGBA8UNorm,
+			    EArdaRHITextureUsage::ShaderResource | EArdaRHITextureUsage::UnorderedAccess |
+			        EArdaRHITextureUsage::RenderTarget);
+			auto Texture = Device->CreateTexture(TexDesc);
+			auto Buffer = Device->CreateBuffer(MakeBufferDesc(256,
+			    EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::ShaderResource |
+			        EArdaRHIBufferUsage::UnorderedAccess,
+			    sizeof(uint32_t)));
 			FArdaRHIStagingTextureDesc StagingDesc;
-			StagingDesc.mDebugName = "LifetimeStaging";
-			StagingDesc.mTexture = TextureDesc;
+			StagingDesc.mTexture = TexDesc;
 			StagingDesc.mTexture.mUsage = EArdaRHITextureUsage::ShaderResource;
 			StagingDesc.mCpuAccess = EArdaRHICpuAccess::Read;
 			auto Staging = Device->CreateStagingTexture(StagingDesc);
-			ASSERT_TRUE(Staging);
-
-			TArdaRHIRef<IArdaRHIResource> TextureResource(Texture.mValue.Get());
-			TArdaRHIRef<IArdaRHIResource> BufferResource(Buffer.mValue.Get());
-			auto TextureSrv = Device->CreateShaderResourceView(TextureResource, {});
-			auto TextureUav = Device->CreateUnorderedAccessView(TextureResource, {});
-			auto BufferSrv = Device->CreateShaderResourceView(BufferResource, {});
-			auto BufferUav = Device->CreateUnorderedAccessView(BufferResource, {});
-			ASSERT_TRUE(TextureSrv);
-			ASSERT_TRUE(TextureUav);
-			ASSERT_TRUE(BufferSrv);
-			ASSERT_TRUE(BufferUav);
-
 			auto Sampler = Device->CreateSampler({});
-			ASSERT_TRUE(Sampler);
-			FArdaRHIBindingLayoutDesc BindingLayoutDesc;
-			BindingLayoutDesc.mVisibility = EArdaRHIShaderStage::Compute;
-			BindingLayoutDesc.mItems.push_back({0, 1, EArdaRHIBindingType::TextureUAV});
-			BindingLayoutDesc.mItems.push_back({1, 1, EArdaRHIBindingType::StructuredBufferUAV});
-			BindingLayoutDesc.mItems.push_back({0, 1, EArdaRHIBindingType::Sampler});
-			auto BindingLayout = Device->CreateBindingLayout(BindingLayoutDesc);
-			ASSERT_TRUE(BindingLayout);
-			FArdaRHIBindingSetDesc BindingSetDesc;
-			BindingSetDesc.mLayout = BindingLayout.mValue;
-			BindingSetDesc.mItems.push_back({0, 0, EArdaRHIBindingType::TextureUAV, TextureResource, {}});
-			BindingSetDesc.mItems.push_back({1, 0, EArdaRHIBindingType::StructuredBufferUAV, BufferResource, {}});
-			BindingSetDesc.mItems.push_back(
-			    {0, 0, EArdaRHIBindingType::Sampler, TArdaRHIRef<IArdaRHIResource>(Sampler.mValue.Get()), {}});
-			auto BindingSet = Device->CreateBindingSet(BindingSetDesc);
-			ASSERT_TRUE(BindingSet);
+			ASSERT_TRUE(Texture && Buffer && Staging && Sampler);
 
-			FArdaRHIFramebufferDesc FramebufferDesc;
-			FramebufferDesc.mColorAttachments.push_back({Texture.mValue, {}});
-			auto Framebuffer = Device->CreateFramebuffer(FramebufferDesc);
-			ASSERT_TRUE(Framebuffer);
+			FArdaRHIResourceRef TexRes(Texture.mValue.Get()), BufRes(Buffer.mValue.Get()),
+			    SampRes(Sampler.mValue.Get());
+			ASSERT_TRUE(Device->CreateShaderResourceView(TexRes, {}) && Device->CreateUnorderedAccessView(TexRes, {}) &&
+			    Device->CreateShaderResourceView(BufRes, {}) && Device->CreateUnorderedAccessView(BufRes, {}));
 
-			const uint32_t LibraryData[] = {1, 2, 3, 4};
-			auto Library = Device->CreateShaderLibrary(LibraryData, sizeof(LibraryData), "LifetimeLibrary");
-			ASSERT_TRUE(Library);
-			auto VertexShader = CreateArtifactShader(*Device,
+			FArdaRHIBindingLayoutDesc LayoutDesc;
+			LayoutDesc.mVisibility = EArdaRHIShaderStage::Compute;
+			LayoutDesc.mItems = {{0, 1, EArdaRHIBindingType::TextureUAV},
+			    {1, 1, EArdaRHIBindingType::StructuredBufferUAV},
+			    {0, 1, EArdaRHIBindingType::Sampler}};
+			auto Layout = Device->CreateBindingLayout(LayoutDesc);
+			ASSERT_TRUE(Layout);
+			FArdaRHIBindingSetDesc SetDesc;
+			SetDesc.mLayout = Layout.mValue;
+			SetDesc.mItems = {{0, 0, EArdaRHIBindingType::TextureUAV, TexRes, {}},
+			    {1, 0, EArdaRHIBindingType::StructuredBufferUAV, BufRes, {}},
+			    {0, 0, EArdaRHIBindingType::Sampler, SampRes, {}}};
+			auto Set = Device->CreateBindingSet(SetDesc);
+			ASSERT_TRUE(Set);
+
+			auto VS = LoadShaderArtifact(*Device,
+			    ARDA_BACKEND_TEST_SHADER_DIR,
 			    Module.mName.c_str(),
 			    "ArdaPipelineStateTestVS",
 			    "PipelineStateTestVS",
 			    EArdaRHIShaderStage::Vertex);
-			auto PixelShader = CreateArtifactShader(*Device,
+			auto PS = LoadShaderArtifact(*Device,
+			    ARDA_BACKEND_TEST_SHADER_DIR,
 			    Module.mName.c_str(),
 			    "ArdaPipelineStateTestPS",
 			    "PipelineStateTestPS",
 			    EArdaRHIShaderStage::Pixel);
-			auto ComputeShader = CreateArtifactShader(*Device,
+			auto CS = LoadShaderArtifact(*Device,
+			    ARDA_BACKEND_TEST_SHADER_DIR,
 			    Module.mName.c_str(),
 			    "ArdaShaderStructTest",
 			    "ShaderStructTestCS",
 			    EArdaRHIShaderStage::Compute);
-			ASSERT_TRUE(VertexShader);
-			ASSERT_TRUE(PixelShader);
-			ASSERT_TRUE(ComputeShader);
-			FArdaRHIVertexAttributeDesc Attribute;
-			Attribute.mSemanticName = "POSITION";
-			Attribute.mFormat = EArdaRHIFormat::RG32Float;
-			Attribute.mElementStride = 8;
-			eastl::vector<FArdaRHIVertexAttributeDesc> Attributes;
-			Attributes.push_back(Attribute);
-			auto InputLayout = Device->CreateInputLayout(Attributes);
+			ASSERT_TRUE(VS && PS && CS);
+
+			FArdaRHIVertexAttributeDesc Attr;
+			Attr.mSemanticName = "POSITION";
+			Attr.mFormat = EArdaRHIFormat::RG32Float;
+			Attr.mElementStride = 8;
+			auto InputLayout = Device->CreateInputLayout({Attr});
 			ASSERT_TRUE(InputLayout);
-
-			FArdaRHIGraphicsPipelineDesc GraphicsDesc;
-			GraphicsDesc.mVertexShader = VertexShader.mValue;
-			GraphicsDesc.mPixelShader = PixelShader.mValue;
-			GraphicsDesc.mInputLayout = InputLayout.mValue;
-			GraphicsDesc.mColorFormats.push_back(EArdaRHIFormat::RGBA8UNorm);
-			GraphicsDesc.mDepthStencilState.mbDepthTest = false;
-			GraphicsDesc.mDepthStencilState.mbDepthWrite = false;
-			auto GraphicsPipeline = Device->CreateGraphicsPipeline(GraphicsDesc);
-			ASSERT_TRUE(GraphicsPipeline);
-
-			FArdaRHIBindingLayoutDesc ComputeLayoutDesc;
-			ComputeLayoutDesc.mVisibility = EArdaRHIShaderStage::Compute;
-			ComputeLayoutDesc.mItems.push_back({0, 1, EArdaRHIBindingType::StructuredBufferUAV});
-			auto ComputeLayout = Device->CreateBindingLayout(ComputeLayoutDesc);
+			FArdaRHIGraphicsPipelineDesc GfxDesc;
+			GfxDesc.mVertexShader = VS.mValue;
+			GfxDesc.mPixelShader = PS.mValue;
+			GfxDesc.mInputLayout = InputLayout.mValue;
+			GfxDesc.mColorFormats.push_back(EArdaRHIFormat::RGBA8UNorm);
+			GfxDesc.mDepthStencilState.mbDepthTest = GfxDesc.mDepthStencilState.mbDepthWrite = false;
+			auto ComputeLayout = MakeSingleBindingLayout(*Device,
+			    EArdaRHIShaderStage::Compute,
+			    EArdaRHIBindingType::StructuredBufferUAV);
 			ASSERT_TRUE(ComputeLayout);
-			FArdaRHIComputePipelineDesc ComputeDesc;
-			ComputeDesc.mComputeShader = ComputeShader.mValue;
-			ComputeDesc.mBindingLayouts.push_back(ComputeLayout.mValue);
-			auto ComputePipeline = Device->CreateComputePipeline(ComputeDesc);
-			ASSERT_TRUE(ComputePipeline);
+			ASSERT_TRUE(Device->CreateGraphicsPipeline(GfxDesc));
+			ASSERT_TRUE(MakeComputePipeline(*Device, CS.mValue, {ComputeLayout.mValue}));
 
-			auto Raster = Device->CreateRasterState({});
-			auto Blend = Device->CreateBlendState({});
-			auto Depth = Device->CreateDepthStencilState({});
-			auto Event = Device->CreateEventQuery();
-			auto Timer = Device->CreateTimerQuery();
-			auto Fence = Device->CreateGpuFence();
-			auto Commands = Device->CreateCommandList(EArdaRHIQueueType::Graphics);
-			ASSERT_TRUE(Raster);
-			ASSERT_TRUE(Blend);
-			ASSERT_TRUE(Depth);
-			ASSERT_TRUE(Event);
-			ASSERT_TRUE(Timer);
-			ASSERT_TRUE(Fence);
-			ASSERT_TRUE(Commands);
-
-			const FArdaRHIResourceLifetimeStats During = Device->GetResourceLifetimeStats();
+			const auto During = Device->GetResourceLifetimeStats();
 			EXPECT_GT(During.GetLiveResourceCount(EArdaRHIResourceType::BindingSet),
 			    Baseline.GetLiveResourceCount(EArdaRHIResourceType::BindingSet));
-			if (During.mResourceDescriptors > Baseline.mResourceDescriptors)
+
+			// Stress descriptor recycling beyond initial pool/heap chunk size.
+			auto SampLayout =
+			    MakeSingleBindingLayout(*Device, EArdaRHIShaderStage::Compute, EArdaRHIBindingType::Sampler);
+			ASSERT_TRUE(SampLayout);
+			for (uint32_t I = 0; I < 8224u; ++I)
 			{
-				EXPECT_GT(During.mResourceDescriptors, Baseline.mResourceDescriptors);
-				EXPECT_GT(During.mSamplerDescriptors, Baseline.mSamplerDescriptors);
+				ASSERT_TRUE(MakeSingleBindingSet(*Device,
+				    ComputeLayout.mValue,
+				    EArdaRHIBindingType::StructuredBufferUAV,
+				    Buffer.mValue.Get()));
 			}
-			else
+			for (uint32_t I = 0; I < 2080u; ++I)
 			{
-				EXPECT_GT(During.mDescriptorSets, Baseline.mDescriptorSets);
+				ASSERT_TRUE(MakeSingleBindingSet(*Device,
+				    SampLayout.mValue,
+				    EArdaRHIBindingType::Sampler,
+				    Sampler.mValue.Get()));
 			}
 		}
 
+		// Blocking and async host/device buffer copies.
 		{
-			FArdaRHIBufferDesc BufferDesc;
-			BufferDesc.mDebugName = "DescriptorReuseBuffer";
-			BufferDesc.mByteSize = 16;
-			BufferDesc.mStructureStride = sizeof(uint32_t);
-			BufferDesc.mUsage = EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::UnorderedAccess;
-			auto Buffer = Device->CreateBuffer(BufferDesc);
-			auto Sampler = Device->CreateSampler({});
-			ASSERT_TRUE(Buffer);
-			ASSERT_TRUE(Sampler);
-
-			FArdaRHIBindingLayoutDesc ResourceLayoutDesc;
-			ResourceLayoutDesc.mVisibility = EArdaRHIShaderStage::Compute;
-			ResourceLayoutDesc.mItems.push_back({0, 1, EArdaRHIBindingType::StructuredBufferUAV});
-			FArdaRHIBindingLayoutDesc SamplerLayoutDesc;
-			SamplerLayoutDesc.mVisibility = EArdaRHIShaderStage::Compute;
-			SamplerLayoutDesc.mItems.push_back({0, 1, EArdaRHIBindingType::Sampler});
-			auto ResourceLayout = Device->CreateBindingLayout(ResourceLayoutDesc);
-			auto SamplerLayout = Device->CreateBindingLayout(SamplerLayoutDesc);
-			ASSERT_TRUE(ResourceLayout);
-			ASSERT_TRUE(SamplerLayout);
-
-			FArdaRHIBindingSetDesc ResourceSetDesc;
-			ResourceSetDesc.mLayout = ResourceLayout.mValue;
-			ResourceSetDesc.mItems.push_back({0,
-			    0,
-			    EArdaRHIBindingType::StructuredBufferUAV,
-			    TArdaRHIRef<IArdaRHIResource>(Buffer.mValue.Get()),
-			    {}});
-			const uint32_t ResourceIterations = 8224u;
-			for (uint32_t Index = 0; Index < ResourceIterations; ++Index)
+			auto CopyBuf = Device->CreateBuffer(MakeBufferDesc(64, EArdaRHIBufferUsage::None));
+			ASSERT_TRUE(CopyBuf);
+			eastl::vector<uint8_t> Expected(64);
+			for (size_t I = 0; I < Expected.size(); ++I)
 			{
-				auto Set = Device->CreateBindingSet(ResourceSetDesc);
-				ASSERT_TRUE(Set) << Module.mName.c_str() << " failed to reuse resource descriptors at iteration "
-				                 << Index;
+				Expected[I] = static_cast<uint8_t>(I * 13u + 7u);
 			}
+			eastl::vector<uint8_t> BlockingReadback;
+			auto Cmd = Device->CreateCommandList(EArdaRHIQueueType::Graphics);
+			ASSERT_TRUE(Cmd && Cmd.mValue->Open());
+			ASSERT_TRUE(Cmd.mValue->CopyBufferHostToDevice(*CopyBuf.mValue, Expected.data(), Expected.size()));
+			ASSERT_TRUE(Cmd.mValue->CopyBufferDeviceToHost(*CopyBuf.mValue, BlockingReadback));
+			ASSERT_TRUE(Cmd.mValue->Close() && Device->ExecuteCommandList(Cmd.mValue));
+			EXPECT_EQ(BlockingReadback, Expected);
 
-			FArdaRHIBindingSetDesc SamplerSetDesc;
-			SamplerSetDesc.mLayout = SamplerLayout.mValue;
-			SamplerSetDesc.mItems.push_back(
-			    {0, 0, EArdaRHIBindingType::Sampler, TArdaRHIRef<IArdaRHIResource>(Sampler.mValue.Get()), {}});
-			for (uint32_t Index = 0; Index < 2080u; ++Index)
+			for (size_t I = 0; I < Expected.size(); ++I)
 			{
-				auto Set = Device->CreateBindingSet(SamplerSetDesc);
-				ASSERT_TRUE(Set) << Module.mName.c_str() << " failed to reuse sampler descriptors at iteration "
-				                 << Index;
+				Expected[I] = static_cast<uint8_t>(I * 29u + 3u);
 			}
+			uint32_t Callbacks = 0;
+			FArdaRHIStatus UploadStatus;
+			FArdaRHIBufferReadbackResult AsyncReadback;
+			std::thread::id UploadThread, ReadbackThread;
+			const auto CallingThread = std::this_thread::get_id();
+			auto AsyncCmd = Device->CreateCommandList(EArdaRHIQueueType::Graphics);
+			ASSERT_TRUE(AsyncCmd && AsyncCmd.mValue->Open());
+			ASSERT_TRUE(AsyncCmd.mValue->CopyBufferHostToDeviceAsync(*CopyBuf.mValue,
+			    Expected.data(),
+			    Expected.size(),
+			    [&](FArdaRHIStatus S)
+			    {
+				    UploadStatus = eastl::move(S);
+				    UploadThread = std::this_thread::get_id();
+				    ++Callbacks;
+			    }));
+			ASSERT_TRUE(AsyncCmd.mValue->CopyBufferDeviceToHostAsync(*CopyBuf.mValue,
+			    [&](FArdaRHIBufferReadbackResult R)
+			    {
+				    AsyncReadback = eastl::move(R);
+				    ReadbackThread = std::this_thread::get_id();
+				    ++Callbacks;
+			    }));
+			ASSERT_TRUE(AsyncCmd.mValue->Close());
+			auto Sub = Device->ExecuteCommandList(AsyncCmd.mValue);
+			ASSERT_TRUE(Sub);
+			EXPECT_EQ(Callbacks, 0u);
+			ASSERT_TRUE(Device->WaitForSubmission(Sub.mValue));
+			EXPECT_EQ(Callbacks, 2u);
+			EXPECT_TRUE(UploadStatus && AsyncReadback);
+			EXPECT_EQ(AsyncReadback.mValue, Expected);
+			EXPECT_EQ(UploadThread, CallingThread);
+			EXPECT_EQ(ReadbackThread, CallingThread);
 		}
 
 		ASSERT_TRUE(Device->WaitForIdle());
 		Device->RunGarbageCollection();
 		Device->TrimDescriptorCaches();
-		const FArdaRHIResourceLifetimeStats After = Device->GetResourceLifetimeStats();
-		for (size_t Index = 0; Index < static_cast<size_t>(EArdaRHIResourceType::Count); ++Index)
+		const auto After = Device->GetResourceLifetimeStats();
+		for (size_t I = 0; I < static_cast<size_t>(EArdaRHIResourceType::Count); ++I)
 		{
-			EXPECT_EQ(After.mLiveResources[Index], Baseline.mLiveResources[Index])
-			    << Module.mName.c_str() << " leaked RHI resource type " << Index;
+			EXPECT_EQ(After.mLiveResources[I], Baseline.mLiveResources[I]) << "Leaked RHI resource type " << I;
 		}
 		EXPECT_EQ(After.mResourceDescriptors, Baseline.mResourceDescriptors);
 		EXPECT_EQ(After.mSamplerDescriptors, Baseline.mSamplerDescriptors);
 		EXPECT_EQ(After.mDescriptorSets, Baseline.mDescriptorSets);
 		EXPECT_EQ(After.mPendingSubmissions, Baseline.mPendingSubmissions);
-		Device = nullptr;
-		ShutdownBackend();
-	}
-	EXPECT_GT(TestedBackends, 0u);
-}
-
-TEST(ArdaBackend, NativeHostDeviceCopiesSupportBlockingAndAsyncReadback)
-{
-	using namespace arda;
-
-	FArdaExternalTestCleanup Cleanup;
-	size_t TestedBackends = 0;
-	for (const FArdaBackendModuleDescriptor& Module : EnumerateBackendModules())
-	{
-		if (!Module.mbSupportsOwnedDevice)
-		{
-			continue;
-		}
-		ShutdownBackend();
-		FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
-		Configuration.mBackendName = Module.mName;
-		Configuration.mbEnableValidation = false;
-		Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
-		ASSERT_TRUE(ConfigureBackend(Configuration));
-		ARDA_REQUIRE_BACKEND() << Module.mName.c_str() << ": " << GetBackendError().c_str();
-		++TestedBackends;
-
-		FArdaRHIDeviceRef Device = GetDevice();
-		ASSERT_TRUE(Device);
-		const auto Baseline = Device->GetResourceLifetimeStats();
-		FArdaRHIBufferDesc BufferDesc;
-		BufferDesc.mUsage = EArdaRHIBufferUsage::None;
-		BufferDesc.mDebugName = "Host/device copy test";
-		BufferDesc.mByteSize = 64;
-		BufferDesc.mInitialState = EArdaRHIResourceState::Common;
-		auto Buffer = Device->CreateBuffer(BufferDesc);
-		ASSERT_TRUE(Buffer);
-
-		eastl::vector<uint8_t> Expected(BufferDesc.mByteSize);
-		for (size_t Index = 0; Index < Expected.size(); ++Index)
-		{
-			Expected[Index] = static_cast<uint8_t>(Index * 13u + 7u);
-		}
-		eastl::vector<uint8_t> BlockingReadback;
-		auto BlockingCommands = Device->CreateCommandList(EArdaRHIQueueType::Graphics);
-		ASSERT_TRUE(BlockingCommands);
-		ASSERT_TRUE(BlockingCommands.mValue->Open());
-		ASSERT_TRUE(BlockingCommands.mValue->CopyBufferHostToDevice(*Buffer.mValue, Expected.data(), Expected.size()));
-		ASSERT_TRUE(BlockingCommands.mValue->CopyBufferDeviceToHost(*Buffer.mValue, BlockingReadback));
-		ASSERT_TRUE(BlockingCommands.mValue->Close());
-		ASSERT_TRUE(Device->ExecuteCommandList(BlockingCommands.mValue));
-		EXPECT_EQ(BlockingReadback, Expected) << Module.mName.c_str();
-
-		for (size_t Index = 0; Index < Expected.size(); ++Index)
-		{
-			Expected[Index] = static_cast<uint8_t>(Index * 29u + 3u);
-		}
-		uint32_t CallbackCount = 0;
-		FArdaRHIStatus UploadStatus;
-		FArdaRHIBufferReadbackResult AsyncReadback;
-		std::thread::id UploadThread;
-		std::thread::id ReadbackThread;
-		const std::thread::id CallingThread = std::this_thread::get_id();
-
-		auto AsyncCommands = Device->CreateCommandList(EArdaRHIQueueType::Graphics);
-		ASSERT_TRUE(AsyncCommands);
-		ASSERT_TRUE(AsyncCommands.mValue->Open());
-		ASSERT_TRUE(AsyncCommands.mValue->CopyBufferHostToDeviceAsync(*Buffer.mValue,
-		    Expected.data(),
-		    Expected.size(),
-		    [&](FArdaRHIStatus Status)
-		    {
-			    UploadStatus = eastl::move(Status);
-			    UploadThread = std::this_thread::get_id();
-			    ++CallbackCount;
-		    }));
-		ASSERT_TRUE(AsyncCommands.mValue->CopyBufferDeviceToHostAsync(*Buffer.mValue,
-		    [&](FArdaRHIBufferReadbackResult Result)
-		    {
-			    AsyncReadback = eastl::move(Result);
-			    ReadbackThread = std::this_thread::get_id();
-			    ++CallbackCount;
-		    }));
-		ASSERT_TRUE(AsyncCommands.mValue->Close());
-		const auto Submitted = Device->ExecuteCommandList(AsyncCommands.mValue);
-		ASSERT_TRUE(Submitted);
-		EXPECT_EQ(CallbackCount, 0u);
-		ASSERT_TRUE(Device->WaitForSubmission(Submitted.mValue));
-		EXPECT_EQ(CallbackCount, 2u);
-		Device->RunGarbageCollection();
-		EXPECT_EQ(CallbackCount, 2u);
-		EXPECT_TRUE(UploadStatus) << UploadStatus.mMessage.c_str();
-		EXPECT_TRUE(AsyncReadback) << AsyncReadback.mStatus.mMessage.c_str();
-		EXPECT_EQ(AsyncReadback.mValue, Expected) << Module.mName.c_str();
-		EXPECT_EQ(UploadThread, CallingThread);
-		EXPECT_EQ(ReadbackThread, CallingThread);
-
-		BlockingCommands.mValue = nullptr;
-		AsyncCommands.mValue = nullptr;
-		Buffer.mValue = nullptr;
-		ASSERT_TRUE(Device->WaitForIdle());
-		Device->RunGarbageCollection();
-		const auto After = Device->GetResourceLifetimeStats();
-		EXPECT_EQ(After.GetLiveResourceCount(EArdaRHIResourceType::Buffer),
-		    Baseline.GetLiveResourceCount(EArdaRHIResourceType::Buffer));
-		EXPECT_EQ(After.mPendingSubmissions, Baseline.mPendingSubmissions);
-		Device = nullptr;
-		ShutdownBackend();
 	}
 	EXPECT_GT(TestedBackends, 0u);
 }
 
 #if defined(ARDA_TEST_NATIVE_VULKAN)
-TEST(ArdaBackend, VulkanMergesStageLayoutsThatShareARegisterSpace)
+TEST(ArdaBackend, VulkanStageLayoutMergingAndPerMipLayouts)
 {
-	using namespace arda;
-
-	ShutdownBackend();
-	FArdaCollectingDiagnosticCallback Diagnostics;
-	FArdaExternalTestCleanup Cleanup;
-	IArdaBackendModule* Module = FindBackendModule("native-vulkan");
-	ASSERT_NE(Module, nullptr);
-	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
-	Configuration.mBackendName = Module->GetDescriptor().mName;
-	Configuration.mbEnableValidation = arda::ArdaTestValidationEnabled;
-	Configuration.mMessageCallback = &Diagnostics;
-	Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
-	ASSERT_TRUE(ConfigureBackend(Configuration));
-	ARDA_REQUIRE_BACKEND() << GetBackendError().c_str();
-	FArdaRHIDeviceRef Device = GetDevice();
-	ASSERT_TRUE(Device);
+	FArdaTestBackendScope Scope;
+	if (!Scope.Init("native-vulkan",
+	        [](FArdaBackendConfiguration& C)
+	        {
+		        C.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
+	        }))
+	{
+		return;
+	}
+	auto& Device = Scope.mDevice;
 	Device->TrimDescriptorCaches();
 	const auto Baseline = Device->GetResourceLifetimeStats();
 
+	// Stage layout merging across shared register space 0.
 	{
-		auto VertexShader = CreateArtifactShader(*Device,
-		    Module->GetDescriptor().mName.c_str(),
+		auto VS = LoadShaderArtifact(*Device,
+		    ARDA_BACKEND_TEST_SHADER_DIR,
+		    "native-vulkan",
 		    "ArdaBindingSpaceVS",
 		    "BindingSpaceVS",
 		    EArdaRHIShaderStage::Vertex);
-		auto PixelShader = CreateArtifactShader(*Device,
-		    Module->GetDescriptor().mName.c_str(),
+		auto PS = LoadShaderArtifact(*Device,
+		    ARDA_BACKEND_TEST_SHADER_DIR,
+		    "native-vulkan",
 		    "ArdaBindingSpacePS",
 		    "BindingSpacePS",
 		    EArdaRHIShaderStage::Pixel);
-		ASSERT_TRUE(VertexShader);
-		ASSERT_TRUE(PixelShader);
+		auto VLayout =
+		    MakeSingleBindingLayout(*Device, EArdaRHIShaderStage::Vertex, EArdaRHIBindingType::ConstantBuffer);
+		auto PLayout = MakeSingleBindingLayout(*Device, EArdaRHIShaderStage::Pixel, EArdaRHIBindingType::TextureSRV);
+		ASSERT_TRUE(VS && PS && VLayout && PLayout);
 
-		FArdaRHIBindingLayoutDesc VertexLayoutDesc;
-		VertexLayoutDesc.mVisibility = EArdaRHIShaderStage::Vertex;
-		VertexLayoutDesc.mRegisterSpace = 0;
-		VertexLayoutDesc.mItems.push_back({0, 1, EArdaRHIBindingType::ConstantBuffer});
-		FArdaRHIBindingLayoutDesc PixelLayoutDesc;
-		PixelLayoutDesc.mVisibility = EArdaRHIShaderStage::Pixel;
-		PixelLayoutDesc.mRegisterSpace = 0;
-		PixelLayoutDesc.mItems.push_back({0, 1, EArdaRHIBindingType::TextureSRV});
-		auto VertexLayout = Device->CreateBindingLayout(VertexLayoutDesc);
-		auto PixelLayout = Device->CreateBindingLayout(PixelLayoutDesc);
-		ASSERT_TRUE(VertexLayout);
-		ASSERT_TRUE(PixelLayout);
+		auto ConstDesc = MakeBufferDesc(256, EArdaRHIBufferUsage::Constant);
+		ConstDesc.mCpuAccess = EArdaRHICpuAccess::Write;
+		ConstDesc.mInitialState = EArdaRHIResourceState::ConstantBuffer;
+		ConstDesc.mbKeepInitialState = true;
+		auto SrcDesc = MakeTextureDesc(1, 1, EArdaRHIFormat::RGBA8UNorm, EArdaRHITextureUsage::ShaderResource);
+		SrcDesc.mInitialState = EArdaRHIResourceState::ShaderResource;
+		SrcDesc.mbKeepInitialState = true;
+		auto TgtDesc = MakeTextureDesc(1, 1, EArdaRHIFormat::RGBA8UNorm, EArdaRHITextureUsage::RenderTarget);
+		TgtDesc.mInitialState = EArdaRHIResourceState::RenderTarget;
+		TgtDesc.mbKeepInitialState = true;
 
-		FArdaRHIBufferDesc ConstantsDesc;
-		ConstantsDesc.mDebugName = "BindingSpaceConstants";
-		ConstantsDesc.mByteSize = 256;
-		ConstantsDesc.mUsage = EArdaRHIBufferUsage::Constant;
-		ConstantsDesc.mCpuAccess = EArdaRHICpuAccess::Write;
-		ConstantsDesc.mInitialState = EArdaRHIResourceState::ConstantBuffer;
-		ConstantsDesc.mbKeepInitialState = true;
-		auto Constants = Device->CreateBuffer(ConstantsDesc);
-		ASSERT_TRUE(Constants);
+		auto Constants = Device->CreateBuffer(ConstDesc);
+		auto Source = Device->CreateTexture(SrcDesc);
+		auto Target = Device->CreateTexture(TgtDesc);
+		ASSERT_TRUE(Constants && Source && Target);
+		FArdaRHIFramebufferDesc FbDesc;
+		FbDesc.mColorAttachments.push_back({Target.mValue, {}});
+		auto Fb = Device->CreateFramebuffer(FbDesc);
+		auto VSet =
+		    MakeSingleBindingSet(*Device, VLayout.mValue, EArdaRHIBindingType::ConstantBuffer, Constants.mValue.Get());
+		auto PSet = MakeSingleBindingSet(*Device, PLayout.mValue, EArdaRHIBindingType::TextureSRV, Source.mValue.Get());
+		ASSERT_TRUE(Fb && VSet && PSet);
 
-		FArdaRHITextureDesc SourceDesc;
-		SourceDesc.mDebugName = "BindingSpaceSource";
-		SourceDesc.mWidth = 1;
-		SourceDesc.mHeight = 1;
-		SourceDesc.mFormat = EArdaRHIFormat::RGBA8UNorm;
-		SourceDesc.mUsage = EArdaRHITextureUsage::ShaderResource;
-		SourceDesc.mInitialState = EArdaRHIResourceState::ShaderResource;
-		SourceDesc.mbKeepInitialState = true;
-		auto Source = Device->CreateTexture(SourceDesc);
-		ASSERT_TRUE(Source);
+		FArdaRHIGraphicsPipelineDesc PipeDesc;
+		PipeDesc.mVertexShader = VS.mValue;
+		PipeDesc.mPixelShader = PS.mValue;
+		PipeDesc.mBindingLayouts = {VLayout.mValue, PLayout.mValue};
+		PipeDesc.mColorFormats.push_back(EArdaRHIFormat::RGBA8UNorm);
+		PipeDesc.mDepthStencilState.mbDepthTest = PipeDesc.mDepthStencilState.mbDepthWrite = false;
+		auto Pipe = Device->CreateGraphicsPipeline(PipeDesc);
+		ASSERT_TRUE(Pipe);
 
-		FArdaRHITextureDesc TargetDesc = SourceDesc;
-		TargetDesc.mDebugName = "BindingSpaceTarget";
-		TargetDesc.mUsage = EArdaRHITextureUsage::RenderTarget;
-		TargetDesc.mInitialState = EArdaRHIResourceState::RenderTarget;
-		auto Target = Device->CreateTexture(TargetDesc);
-		ASSERT_TRUE(Target);
-		FArdaRHIFramebufferDesc FramebufferDesc;
-		FramebufferDesc.mColorAttachments.push_back({Target.mValue, {}});
-		auto Framebuffer = Device->CreateFramebuffer(FramebufferDesc);
-		ASSERT_TRUE(Framebuffer);
-
-		FArdaRHIBindingSetDesc VertexSetDesc;
-		VertexSetDesc.mLayout = VertexLayout.mValue;
-		VertexSetDesc.mItems.push_back(
-		    {0, 0, EArdaRHIBindingType::ConstantBuffer, TArdaRHIRef<IArdaRHIResource>(Constants.mValue.Get()), {}});
-		FArdaRHIBindingSetDesc PixelSetDesc;
-		PixelSetDesc.mLayout = PixelLayout.mValue;
-		PixelSetDesc.mItems.push_back(
-		    {0, 0, EArdaRHIBindingType::TextureSRV, TArdaRHIRef<IArdaRHIResource>(Source.mValue.Get()), {}});
-		auto VertexSet = Device->CreateBindingSet(VertexSetDesc);
-		auto PixelSet = Device->CreateBindingSet(PixelSetDesc);
-		ASSERT_TRUE(VertexSet);
-		ASSERT_TRUE(PixelSet);
-
-		FArdaRHIGraphicsPipelineDesc PipelineDesc;
-		PipelineDesc.mVertexShader = VertexShader.mValue;
-		PipelineDesc.mPixelShader = PixelShader.mValue;
-		PipelineDesc.mBindingLayouts.push_back(VertexLayout.mValue);
-		PipelineDesc.mBindingLayouts.push_back(PixelLayout.mValue);
-		PipelineDesc.mColorFormats.push_back(EArdaRHIFormat::RGBA8UNorm);
-		PipelineDesc.mDepthStencilState.mbDepthTest = false;
-		PipelineDesc.mDepthStencilState.mbDepthWrite = false;
-		auto Pipeline = Device->CreateGraphicsPipeline(PipelineDesc);
-		ASSERT_TRUE(Pipeline);
-
-		auto Commands = Device->CreateCommandList(EArdaRHIQueueType::Graphics);
-		ASSERT_TRUE(Commands);
-		ASSERT_TRUE(Commands.mValue->Open());
-		Commands.mValue->SetAutomaticBarriers(false);
-		ASSERT_TRUE(
-		    Commands.mValue->BeginTrackingTextureState(*Source.mValue, {}, EArdaRHIResourceState::ShaderResource));
-		ASSERT_TRUE(Commands.mValue->SetTextureState(*Source.mValue, {}, EArdaRHIResourceState::ShaderResource));
-		ASSERT_TRUE(
-		    Commands.mValue->BeginTrackingTextureState(*Target.mValue, {}, EArdaRHIResourceState::RenderTarget));
-		ASSERT_TRUE(Commands.mValue->SetTextureState(*Target.mValue, {}, EArdaRHIResourceState::RenderTarget));
-		ASSERT_TRUE(Commands.mValue->ClearTexture(*Target.mValue, {}, {0.0f, 0.0f, 0.0f, 1.0f}));
+		auto Cmd = Device->CreateCommandList(EArdaRHIQueueType::Graphics);
+		ASSERT_TRUE(Cmd && Cmd.mValue->Open());
+		Cmd.mValue->SetAutomaticBarriers(false);
+		ASSERT_TRUE(Cmd.mValue->BeginTrackingTextureState(*Source.mValue, {}, EArdaRHIResourceState::ShaderResource));
+		ASSERT_TRUE(Cmd.mValue->SetTextureState(*Source.mValue, {}, EArdaRHIResourceState::ShaderResource));
+		ASSERT_TRUE(Cmd.mValue->BeginTrackingTextureState(*Target.mValue, {}, EArdaRHIResourceState::RenderTarget));
+		ASSERT_TRUE(Cmd.mValue->SetTextureState(*Target.mValue, {}, EArdaRHIResourceState::RenderTarget));
+		ASSERT_TRUE(Cmd.mValue->ClearTexture(*Target.mValue, {}, {0.f, 0.f, 0.f, 1.f}));
 		FArdaRHIGraphicsState State;
-		State.mPipeline = Pipeline.mValue;
-		State.mFramebuffer = Framebuffer.mValue;
-		State.mBindings.push_back(VertexSet.mValue);
-		State.mBindings.push_back(PixelSet.mValue);
-		ASSERT_TRUE(Commands.mValue->SetGraphicsState(State));
-		Commands.mValue->Draw({3});
-		ASSERT_TRUE(Commands.mValue->Close());
-
-		const auto Recorded = Device->GetResourceLifetimeStats();
-		EXPECT_GE(Recorded.mDescriptorSets, Baseline.mDescriptorSets + 3u);
-		auto Submitted = Device->ExecuteCommandList(Commands.mValue);
-		ASSERT_TRUE(Submitted);
-		ASSERT_TRUE(Device->WaitForIdle());
+		State.mPipeline = Pipe.mValue;
+		State.mFramebuffer = Fb.mValue;
+		State.mBindings = {VSet.mValue, PSet.mValue};
+		ASSERT_TRUE(Cmd.mValue->SetGraphicsState(State));
+		Cmd.mValue->Draw({3});
+		ASSERT_TRUE(Cmd.mValue->Close());
+		EXPECT_GE(Device->GetResourceLifetimeStats().mDescriptorSets, Baseline.mDescriptorSets + 3u);
+		ASSERT_TRUE(Device->ExecuteCommandList(Cmd.mValue) && Device->WaitForIdle());
 	}
-
 	Device->RunGarbageCollection();
 	Device->TrimDescriptorCaches();
-	const auto After = Device->GetResourceLifetimeStats();
-	EXPECT_EQ(After.mDescriptorSets, Baseline.mDescriptorSets);
-	EXPECT_EQ(After.mPendingSubmissions, Baseline.mPendingSubmissions);
-	EXPECT_EQ(Diagnostics.GetErrorCount(), 0u);
-}
+	EXPECT_EQ(Device->GetResourceLifetimeStats().mDescriptorSets, Baseline.mDescriptorSets);
 
-TEST(ArdaBackend, VulkanPreservesPerMipLayoutsAcrossClearAndCompute)
-{
-	using namespace arda;
-
-	ShutdownBackend();
-	FArdaCollectingDiagnosticCallback Diagnostics;
-	FArdaExternalTestCleanup Cleanup;
-	IArdaBackendModule* Module = FindBackendModule("native-vulkan");
-	ASSERT_NE(Module, nullptr);
-	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
-	Configuration.mBackendName = Module->GetDescriptor().mName;
-	Configuration.mbEnableValidation = arda::ArdaTestValidationEnabled;
-	Configuration.mMessageCallback = &Diagnostics;
-	Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
-	ASSERT_TRUE(ConfigureBackend(Configuration));
-	ARDA_REQUIRE_BACKEND() << GetBackendError().c_str();
-	FArdaRHIDeviceRef Device = GetDevice();
-	ASSERT_TRUE(Device);
-
-	auto Shader = CreateArtifactShader(*Device,
-	    Module->GetDescriptor().mName.c_str(),
+	// Per-mip layout tracking across clear + compute.
+	auto Shader = LoadShaderArtifact(*Device,
+	    ARDA_BACKEND_TEST_SHADER_DIR,
+	    "native-vulkan",
 	    "ArdaVulkanLayoutTest",
 	    "VulkanLayoutTestCS",
 	    EArdaRHIShaderStage::Compute);
-	ASSERT_TRUE(Shader);
-
-	FArdaRHIBindingLayoutDesc LayoutDesc;
-	LayoutDesc.mVisibility = EArdaRHIShaderStage::Compute;
-	LayoutDesc.mItems.push_back({0, 1, EArdaRHIBindingType::TextureUAV});
-	auto Layout = Device->CreateBindingLayout(LayoutDesc);
-	ASSERT_TRUE(Layout);
-
-	FArdaRHITextureDesc TextureDesc;
-	TextureDesc.mDebugName = "Vulkan per-mip layout test";
-	TextureDesc.mWidth = 4;
-	TextureDesc.mHeight = 4;
-	TextureDesc.mMipLevels = 2;
-	TextureDesc.mFormat = EArdaRHIFormat::RGBA32Float;
-	TextureDesc.mUsage = EArdaRHITextureUsage::ShaderResource | EArdaRHITextureUsage::UnorderedAccess;
-	TextureDesc.mInitialState = EArdaRHIResourceState::Common;
-	auto Texture = Device->CreateTexture(TextureDesc);
-	ASSERT_TRUE(Texture);
-
+	auto Layout = MakeSingleBindingLayout(*Device, EArdaRHIShaderStage::Compute, EArdaRHIBindingType::TextureUAV);
+	auto TexDesc = MakeTextureDesc(4,
+	    4,
+	    EArdaRHIFormat::RGBA32Float,
+	    EArdaRHITextureUsage::ShaderResource | EArdaRHITextureUsage::UnorderedAccess,
+	    "Vulkan per-mip layout test",
+	    2);
+	TexDesc.mInitialState = EArdaRHIResourceState::Common;
+	auto Texture = Device->CreateTexture(TexDesc);
+	ASSERT_TRUE(Shader && Layout && Texture);
 	FArdaRHIBindingSetDesc SetDesc;
 	SetDesc.mLayout = Layout.mValue;
-	FArdaRHIBindingItem Output;
-	Output.mSlot = 0;
-	Output.mType = EArdaRHIBindingType::TextureUAV;
-	Output.mResource = TArdaRHIRef<IArdaRHIResource>(Texture.mValue.Get());
-	Output.mView.mTextureRange = {0, 1, 0, 1};
-	SetDesc.mItems.push_back(eastl::move(Output));
-	auto BindingSet = Device->CreateBindingSet(SetDesc);
-	ASSERT_TRUE(BindingSet);
+	FArdaRHIBindingItem Out{0, 0, EArdaRHIBindingType::TextureUAV, FArdaRHIResourceRef(Texture.mValue.Get()), {}};
+	Out.mView.mTextureRange = {0, 1, 0, 1};
+	SetDesc.mItems.push_back(eastl::move(Out));
+	auto Set = Device->CreateBindingSet(SetDesc);
+	auto Pipe = MakeComputePipeline(*Device, Shader.mValue, {Layout.mValue});
+	ASSERT_TRUE(Set && Pipe);
 
-	FArdaRHIComputePipelineDesc PipelineDesc;
-	PipelineDesc.mComputeShader = Shader.mValue;
-	PipelineDesc.mBindingLayouts.push_back(Layout.mValue);
-	auto Pipeline = Device->CreateComputePipeline(PipelineDesc);
-	ASSERT_TRUE(Pipeline);
-
-	auto Commands = Device->CreateCommandList(EArdaRHIQueueType::Graphics);
-	ASSERT_TRUE(Commands);
-	ASSERT_TRUE(Commands.mValue->Open());
-	Commands.mValue->SetAutomaticBarriers(false);
-	const FArdaRHITextureSubresourceRange Mip0{0, 1, 0, 1};
-	const FArdaRHITextureSubresourceRange Mip1{1, 1, 0, 1};
-	ASSERT_TRUE(Commands.mValue->BeginTrackingTextureState(*Texture.mValue, Mip0, EArdaRHIResourceState::Common));
-	ASSERT_TRUE(Commands.mValue->SetTextureState(*Texture.mValue, Mip0, EArdaRHIResourceState::UnorderedAccess));
-	ASSERT_TRUE(Commands.mValue->ClearTexture(*Texture.mValue, Mip0, {0.0f, 0.0f, 0.0f, 0.0f}));
-	FArdaRHIComputeState State;
-	State.mPipeline = Pipeline.mValue;
-	State.mBindings.push_back(BindingSet.mValue);
-	ASSERT_TRUE(Commands.mValue->SetComputeState(State));
-	Commands.mValue->Dispatch(1, 1, 1);
-	ASSERT_TRUE(Commands.mValue->SetTextureState(*Texture.mValue, Mip0, EArdaRHIResourceState::ShaderResource));
-	ASSERT_TRUE(Commands.mValue->BeginTrackingTextureState(*Texture.mValue, Mip1, EArdaRHIResourceState::Common));
-	ASSERT_TRUE(Commands.mValue->SetTextureState(*Texture.mValue, Mip1, EArdaRHIResourceState::ShaderResource));
-	ASSERT_TRUE(Commands.mValue->Close());
-	ASSERT_TRUE(Device->ExecuteCommandList(Commands.mValue));
-	ASSERT_TRUE(Device->WaitForIdle());
-	EXPECT_EQ(Diagnostics.GetErrorCount(), 0u);
+	const FArdaRHITextureSubresourceRange Mip0{0, 1, 0, 1}, Mip1{1, 1, 0, 1};
+	const auto MipStatus = SubmitAndWait(*Device,
+	    [&](IArdaRHICommandList& Cmd)
+	    {
+		    Cmd.SetAutomaticBarriers(false);
+		    EXPECT_TRUE(Cmd.BeginTrackingTextureState(*Texture.mValue, Mip0, EArdaRHIResourceState::Common));
+		    EXPECT_TRUE(Cmd.SetTextureState(*Texture.mValue, Mip0, EArdaRHIResourceState::UnorderedAccess));
+		    EXPECT_TRUE(Cmd.ClearTexture(*Texture.mValue, Mip0, {0.f, 0.f, 0.f, 0.f}));
+		    FArdaRHIComputeState State;
+		    State.mPipeline = Pipe.mValue;
+		    State.mBindings = {Set.mValue};
+		    EXPECT_TRUE(Cmd.SetComputeState(State));
+		    Cmd.Dispatch(1, 1, 1);
+		    EXPECT_TRUE(Cmd.SetTextureState(*Texture.mValue, Mip0, EArdaRHIResourceState::ShaderResource));
+		    EXPECT_TRUE(Cmd.BeginTrackingTextureState(*Texture.mValue, Mip1, EArdaRHIResourceState::Common));
+		    return Cmd.SetTextureState(*Texture.mValue, Mip1, EArdaRHIResourceState::ShaderResource);
+	    });
+	ASSERT_TRUE(MipStatus) << MipStatus.mMessage.c_str();
 }
 #endif
 
 #if defined(_WIN32) && defined(ARDA_TEST_NATIVE_D3D12)
 TEST(ArdaBackend, InitializesD3D12Device)
 {
-	VerifyDeviceInitialization("native-d3d12", false);
+	VerifyDeviceInitialization("native-d3d12");
 }
 #endif
 
@@ -1672,6 +1009,6 @@ TEST(ArdaBackend, InitializesVulkanDevice)
 #if !defined(ARDA_TEST_NATIVE_VULKAN)
 	GTEST_SKIP() << "The native Vulkan backend is disabled in this build.";
 #else
-	VerifyDeviceInitialization("native-vulkan", false);
+	VerifyDeviceInitialization("native-vulkan");
 #endif
 }

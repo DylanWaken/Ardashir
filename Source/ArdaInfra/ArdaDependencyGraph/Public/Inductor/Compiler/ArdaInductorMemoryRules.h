@@ -18,11 +18,6 @@ namespace arda
 			return "FArdaPlanMemoryRule";
 		}
 
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return true;
-		}
-
 		FArdaRHIStatus Compile(const FArdaInductorGraph& Graph, FArdaInductorCompileResult& Result) const;
 		bool mbAllowSerialization;
 	};

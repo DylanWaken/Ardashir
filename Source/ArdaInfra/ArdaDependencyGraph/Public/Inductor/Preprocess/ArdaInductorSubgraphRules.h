@@ -18,12 +18,6 @@ namespace arda
 			return "FArdaExpandSubgraphsRule";
 		}
 
-		/** Expansion preserves the resulting graph's eligibility for adaptive scheduling. */
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return true;
-		}
-
 		/** Expand content using the preprocessor's isolated working graph and authoring scope. */
 		FArdaRHIStatus Preprocess(FArdaInductorGraph& Graph) const;
 	};

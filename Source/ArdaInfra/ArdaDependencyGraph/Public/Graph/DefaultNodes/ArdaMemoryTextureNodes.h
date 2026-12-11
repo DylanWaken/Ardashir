@@ -66,8 +66,6 @@ namespace arda
 		static FArdaDependencyNodeMetadata GetMetadata();
 		/** Validates resource identities and normalizes the selected region during attachment. */
 		static FArdaRHIStatus DeclareResources(FArdaDependencyResourceContext& Context, FArdaParameters& Parameters);
-		/** Encodes the complete resource identities, region, and operation inputs. */
-		static eastl::string GetCanonicalKey(const FArdaParameters& Parameters);
 		/** Declares the affected subresources and required resource states. */
 		static FArdaDependencyNodeDesc Describe(const FArdaParameters& Parameters, const FArdaState& State);
 		/** Records native work and returns failures without submitting the command list. */
@@ -89,7 +87,7 @@ namespace arda
 		static FArdaDependencyNodeMetadata GetMetadata();
 		/** Validates resource identities and normalizes the selected region during attachment. */
 		static FArdaRHIStatus DeclareResources(FArdaDependencyResourceContext& Context, FArdaParameters& Parameters);
-		/** Encodes the complete resource identities, region, and operation inputs. */
+		/** Encodes source resource identity, region, and destination identity. */
 		static eastl::string GetCanonicalKey(const FArdaParameters& Parameters);
 		/** Declares the affected subresources and required resource states. */
 		static FArdaDependencyNodeDesc Describe(const FArdaParameters& Parameters, const FArdaState& State);
@@ -112,8 +110,6 @@ namespace arda
 		static FArdaDependencyNodeMetadata GetMetadata();
 		/** Validates resource identities and normalizes the selected region during attachment. */
 		static FArdaRHIStatus DeclareResources(FArdaDependencyResourceContext& Context, FArdaParameters& Parameters);
-		/** Encodes the complete resource identities, region, and operation inputs. */
-		static eastl::string GetCanonicalKey(const FArdaParameters& Parameters);
 		/** Declares the affected subresources and required resource states. */
 		static FArdaDependencyNodeDesc Describe(const FArdaParameters& Parameters, const FArdaState& State);
 		/** Records native work and returns failures without submitting the command list. */
@@ -135,8 +131,6 @@ namespace arda
 		static FArdaDependencyNodeMetadata GetMetadata();
 		/** Validates resource identities and normalizes the selected region during attachment. */
 		static FArdaRHIStatus DeclareResources(FArdaDependencyResourceContext& Context, FArdaParameters& Parameters);
-		/** Encodes the complete resource identities, region, and operation inputs. */
-		static eastl::string GetCanonicalKey(const FArdaParameters& Parameters);
 		/** Declares the affected subresources and required resource states. */
 		static FArdaDependencyNodeDesc Describe(const FArdaParameters& Parameters, const FArdaState& State);
 		/** Records native work and returns failures without submitting the command list. */

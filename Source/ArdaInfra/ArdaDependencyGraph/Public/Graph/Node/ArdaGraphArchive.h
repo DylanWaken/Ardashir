@@ -179,16 +179,13 @@ namespace arda
 	template <class T>
 	struct TArdaGraphCodec<T, eastl::enable_if_t<eastl::is_integral_v<T> || eastl::is_enum_v<T>>>
 	{
-		/** Whether this field type has an explicit portable representation. */
 		static constexpr bool mSupported = sizeof(T) <= 8;
 
-		/** Encode semantic fields in their declared order. */
 		static void Write(FArdaGraphArchiveWriter& Archive, T Value)
 		{
 			Archive.WriteInteger(static_cast<uint64_t>(Value), sizeof(T));
 		}
 
-		/** Restore semantic fields while retaining malformed-input diagnostics. */
 		static void Read(FArdaGraphArchiveReader& Archive, T& Value)
 		{
 			const auto Raw = Archive.ReadInteger(sizeof(T));
@@ -206,10 +203,8 @@ namespace arda
 	template <class T>
 	struct TArdaGraphCodec<T, eastl::enable_if_t<eastl::is_floating_point_v<T>>>
 	{
-		/** Whether this field type has an explicit portable representation. */
 		static constexpr bool mSupported = (sizeof(T) == 4 || sizeof(T) == 8) && std::numeric_limits<T>::is_iec559;
 
-		/** Encode semantic fields in their declared order. */
 		static void Write(FArdaGraphArchiveWriter& Archive, T Value)
 		{
 			using FArdaBits = eastl::conditional_t<sizeof(T) == 4, uint32_t, uint64_t>;
@@ -218,7 +213,6 @@ namespace arda
 			Archive.Write(Bits);
 		}
 
-		/** Restore semantic fields while retaining malformed-input diagnostics. */
 		static void Read(FArdaGraphArchiveReader& Archive, T& Value)
 		{
 			using FArdaBits = eastl::conditional_t<sizeof(T) == 4, uint32_t, uint64_t>;
@@ -231,17 +225,14 @@ namespace arda
 	template <>
 	struct TArdaGraphCodec<eastl::string>
 	{
-		/** Whether this field type has an explicit portable representation. */
 		static constexpr bool mSupported = true;
 
-		/** Encode semantic fields in their declared order. */
 		static void Write(FArdaGraphArchiveWriter& Archive, const eastl::string& Value)
 		{
 			Archive.WriteInteger(Value.size(), 8);
 			Archive.WriteBytes(Value.data(), Value.size());
 		}
 
-		/** Restore semantic fields while retaining malformed-input diagnostics. */
 		static void Read(FArdaGraphArchiveReader& Archive, eastl::string& Value)
 		{
 			const auto Count = Archive.ReadInteger(8);
@@ -257,10 +248,8 @@ namespace arda
 	template <class T, size_t Count>
 	struct TArdaGraphCodec<eastl::array<T, Count>>
 	{
-		/** Whether this field type has an explicit portable representation. */
 		static constexpr bool mSupported = TArdaGraphCodec<T>::mSupported;
 
-		/** Encode semantic fields in their declared order. */
 		static void Write(FArdaGraphArchiveWriter& Archive, const eastl::array<T, Count>& Values)
 		{
 			for (const auto& Value : Values)
@@ -269,7 +258,6 @@ namespace arda
 			}
 		}
 
-		/** Restore semantic fields while retaining malformed-input diagnostics. */
 		static void Read(FArdaGraphArchiveReader& Archive, eastl::array<T, Count>& Values)
 		{
 			for (auto& Value : Values)
@@ -282,10 +270,8 @@ namespace arda
 	template <class T, class Allocator>
 	struct TArdaGraphCodec<eastl::vector<T, Allocator>>
 	{
-		/** Whether this field type has an explicit portable representation. */
 		static constexpr bool mSupported = TArdaGraphCodec<T>::mSupported;
 
-		/** Encode semantic fields in their declared order. */
 		static void Write(FArdaGraphArchiveWriter& Archive, const eastl::vector<T, Allocator>& Values)
 		{
 			if constexpr (!eastl::is_same_v<T, uint8_t>)
@@ -310,7 +296,6 @@ namespace arda
 			}
 		}
 
-		/** Restore semantic fields while retaining malformed-input diagnostics. */
 		static void Read(FArdaGraphArchiveReader& Archive, eastl::vector<T, Allocator>& Values)
 		{
 			if constexpr (eastl::is_same_v<T, uint8_t>)
@@ -341,10 +326,8 @@ namespace arda
 	template <>
 	struct TArdaGraphCodec<FArdaDependencyResourceHandle>
 	{
-		/** Whether this field type has an explicit portable representation. */
 		static constexpr bool mSupported = true;
 
-		/** Encode semantic fields in their declared order. */
 		static void Write(FArdaGraphArchiveWriter& Archive, FArdaDependencyResourceHandle Value)
 		{
 			if (Value && !Archive.mResourceIndex)
@@ -355,7 +338,6 @@ namespace arda
 			Archive.WriteInteger(Value ? Archive.mResourceIndex(Value) : UINT32_MAX, 4);
 		}
 
-		/** Restore semantic fields while retaining malformed-input diagnostics. */
 		static void Read(FArdaGraphArchiveReader& Archive, FArdaDependencyResourceHandle& Value)
 		{
 			Value = Archive.ReadResource();
@@ -365,16 +347,13 @@ namespace arda
 	template <EArdaGraphResourceKind Kind>
 	struct TArdaGraphCodec<TArdaGraphValue<Kind>>
 	{
-		/** Whether this field type has an explicit portable representation. */
 		static constexpr bool mSupported = true;
 
-		/** Encode semantic fields in their declared order. */
 		static void Write(FArdaGraphArchiveWriter& Archive, TArdaGraphValue<Kind> Value)
 		{
 			Archive.Write(Value.GetHandle());
 		}
 
-		/** Restore semantic fields while retaining malformed-input diagnostics. */
 		static void Read(FArdaGraphArchiveReader& Archive, TArdaGraphValue<Kind>& Value)
 		{
 			Value = Archive.ReadTypedResource<Kind>();
@@ -384,10 +363,8 @@ namespace arda
 	template <>
 	struct TArdaGraphCodec<FArdaGraphStageValue>
 	{
-		/** Whether this field type has an explicit portable representation. */
 		static constexpr bool mSupported = true;
 
-		/** Encode semantic fields in their declared order. */
 		static void Write(FArdaGraphArchiveWriter& Archive, FArdaGraphStageValue Value)
 		{
 			if (Value && !Archive.mNodeIndex)
@@ -399,7 +376,6 @@ namespace arda
 			Archive.Write(Value.GetKind());
 		}
 
-		/** Restore semantic fields while retaining malformed-input diagnostics. */
 		static void Read(FArdaGraphArchiveReader& Archive, FArdaGraphStageValue& Value)
 		{
 			const auto Node = Archive.ReadNode();
@@ -416,7 +392,6 @@ namespace arda
 	template <EArdaGraphStageValueKind Kind>
 	struct TArdaGraphCodec<TArdaGraphStageValue<Kind>> : TArdaGraphCodec<FArdaGraphStageValue>
 	{
-		/** Restore semantic fields while retaining malformed-input diagnostics. */
 		static void Read(FArdaGraphArchiveReader& Archive, TArdaGraphStageValue<Kind>& Value)
 		{
 			Value = Archive.ReadTypedStage<Kind>();
@@ -427,129 +402,38 @@ namespace arda
 	template <class T>
 	struct TArdaGraphCodec<T, eastl::void_t<decltype(T::GetNodeParameterMetadata())>>
 	{
-		/** Whether this field type has an explicit portable representation. */
 		static constexpr bool mSupported = true;
 
-		/** Encode semantic fields in their declared order. */
 		static void Write(FArdaGraphArchiveWriter& Archive, const T& Value)
 		{
 			(void)T::GetNodeParameterMetadata().Serialize(Value, Archive);
 		}
 
-		/** Restore semantic fields while retaining malformed-input diagnostics. */
 		static void Read(FArdaGraphArchiveReader& Archive, T& Value)
 		{
 			(void)T::GetNodeParameterMetadata().Deserialize(Value, Archive);
 		}
 	};
 
-	/** Portable buffer descriptor, excluding any allocated storage. */
-	template <>
-	struct TArdaGraphCodec<FArdaRHIBufferDesc>
-	{
-		/** Whether this field type has an explicit portable representation. */
-		static constexpr bool mSupported = true;
-		/** Encode semantic fields in their declared order. */
-		static void Write(FArdaGraphArchiveWriter& Archive, const FArdaRHIBufferDesc& Value);
-		/** Restore semantic fields while retaining malformed-input diagnostics. */
-		static void Read(FArdaGraphArchiveReader& Archive, FArdaRHIBufferDesc& Value);
-	};
+#define ARDA_DECLARE_GRAPH_CODEC(Type)                                                                                 \
+	template <>                                                                                                        \
+	struct TArdaGraphCodec<Type>                                                                                       \
+	{                                                                                                                  \
+		static constexpr bool mSupported = true;                                                                       \
+		static void Write(FArdaGraphArchiveWriter& Archive, const Type& Value);                                        \
+		static void Read(FArdaGraphArchiveReader& Archive, Type& Value);                                               \
+	}
 
-	/** Portable texture descriptor, excluding any allocated storage. */
-	template <>
-	struct TArdaGraphCodec<FArdaRHITextureDesc>
-	{
-		/** Whether this field type has an explicit portable representation. */
-		static constexpr bool mSupported = true;
-		/** Encode semantic fields in their declared order. */
-		static void Write(FArdaGraphArchiveWriter& Archive, const FArdaRHITextureDesc& Value);
-		/** Restore semantic fields while retaining malformed-input diagnostics. */
-		static void Read(FArdaGraphArchiveReader& Archive, FArdaRHITextureDesc& Value);
-	};
-
-	/** Portable byte range. */
-	template <>
-	struct TArdaGraphCodec<FArdaRHIBufferRange>
-	{
-		/** Whether this field type has an explicit portable representation. */
-		static constexpr bool mSupported = true;
-		/** Encode semantic fields in their declared order. */
-		static void Write(FArdaGraphArchiveWriter& Archive, const FArdaRHIBufferRange& Value);
-		/** Restore semantic fields while retaining malformed-input diagnostics. */
-		static void Read(FArdaGraphArchiveReader& Archive, FArdaRHIBufferRange& Value);
-	};
-
-	/** Portable mip, array and plane range. */
-	template <>
-	struct TArdaGraphCodec<FArdaRHITextureSubresourceRange>
-	{
-		/** Whether this field type has an explicit portable representation. */
-		static constexpr bool mSupported = true;
-		/** Encode semantic fields in their declared order. */
-		static void Write(FArdaGraphArchiveWriter& Archive, const FArdaRHITextureSubresourceRange& Value);
-		/** Restore semantic fields while retaining malformed-input diagnostics. */
-		static void Read(FArdaGraphArchiveReader& Archive, FArdaRHITextureSubresourceRange& Value);
-	};
-
-	/** Portable resource view declaration. */
-	template <>
-	struct TArdaGraphCodec<FArdaRHIViewDesc>
-	{
-		/** Whether this field type has an explicit portable representation. */
-		static constexpr bool mSupported = true;
-		/** Encode semantic fields in their declared order. */
-		static void Write(FArdaGraphArchiveWriter& Archive, const FArdaRHIViewDesc& Value);
-		/** Restore semantic fields while retaining malformed-input diagnostics. */
-		static void Read(FArdaGraphArchiveReader& Archive, FArdaRHIViewDesc& Value);
-	};
-
-	/** Portable clear color value. */
-	template <>
-	struct TArdaGraphCodec<FArdaRHIColor>
-	{
-		/** Whether this field type has an explicit portable representation. */
-		static constexpr bool mSupported = true;
-		/** Encode semantic fields in their declared order. */
-		static void Write(FArdaGraphArchiveWriter& Archive, const FArdaRHIColor& Value);
-		/** Restore semantic fields while retaining malformed-input diagnostics. */
-		static void Read(FArdaGraphArchiveReader& Archive, FArdaRHIColor& Value);
-	};
-
-	/** Portable texture copy region. */
-	template <>
-	struct TArdaGraphCodec<FArdaRHITextureSlice>
-	{
-		/** Whether this field type has an explicit portable representation. */
-		static constexpr bool mSupported = true;
-		/** Encode semantic fields in their declared order. */
-		static void Write(FArdaGraphArchiveWriter& Archive, const FArdaRHITextureSlice& Value);
-		/** Restore semantic fields while retaining malformed-input diagnostics. */
-		static void Read(FArdaGraphArchiveReader& Archive, FArdaRHITextureSlice& Value);
-	};
-
-	/** Portable texture row layout in buffer storage. */
-	template <>
-	struct TArdaGraphCodec<FArdaRHITextureBufferLayout>
-	{
-		/** Whether this field type has an explicit portable representation. */
-		static constexpr bool mSupported = true;
-		/** Encode semantic fields in their declared order. */
-		static void Write(FArdaGraphArchiveWriter& Archive, const FArdaRHITextureBufferLayout& Value);
-		/** Restore semantic fields while retaining malformed-input diagnostics. */
-		static void Read(FArdaGraphArchiveReader& Archive, FArdaRHITextureBufferLayout& Value);
-	};
-
-	/** Portable acceleration-structure shape. Geometry native resource references must be empty. */
-	template <>
-	struct TArdaGraphCodec<FArdaRHIAccelStructDesc>
-	{
-		/** Whether a pointer-free shape can be archived. */
-		static constexpr bool mSupported = true;
-		/** Encode geometry capacities, formats and build flags without native addresses. */
-		static void Write(FArdaGraphArchiveWriter& Archive, const FArdaRHIAccelStructDesc& Value);
-		/** Restore the expected shape with no native geometry bindings. */
-		static void Read(FArdaGraphArchiveReader& Archive, FArdaRHIAccelStructDesc& Value);
-	};
+	ARDA_DECLARE_GRAPH_CODEC(FArdaRHIBufferDesc);
+	ARDA_DECLARE_GRAPH_CODEC(FArdaRHITextureDesc);
+	ARDA_DECLARE_GRAPH_CODEC(FArdaRHIBufferRange);
+	ARDA_DECLARE_GRAPH_CODEC(FArdaRHITextureSubresourceRange);
+	ARDA_DECLARE_GRAPH_CODEC(FArdaRHIViewDesc);
+	ARDA_DECLARE_GRAPH_CODEC(FArdaRHIColor);
+	ARDA_DECLARE_GRAPH_CODEC(FArdaRHITextureSlice);
+	ARDA_DECLARE_GRAPH_CODEC(FArdaRHITextureBufferLayout);
+	ARDA_DECLARE_GRAPH_CODEC(FArdaRHIAccelStructDesc);
+#undef ARDA_DECLARE_GRAPH_CODEC
 
 	/** Context-owned references use the graph's explicit named binding table. */
 	template <class T>

@@ -90,11 +90,6 @@ namespace arda
 		/** Stores the scissor. */
 		bool mbScissor = false;
 
-		/**
-         * Compares two values for equality.
-         * @param O The o.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		bool operator==(const FArdaRHIRasterState& O) const noexcept
 		{
 			return mFillMode == O.mFillMode && mCullMode == O.mCullMode &&
@@ -113,11 +108,6 @@ namespace arda
 		/** Reversed device Z by default: near=1, far/clear=0. */
 		EArdaRHIComparisonFunc mDepthFunc = EArdaRHIComparisonFunc::GreaterOrEqual;
 
-		/**
-         * Compares two values for equality.
-         * @param O The o.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		bool operator==(const FArdaRHIDepthStencilState& O) const noexcept
 		{
 			return mbDepthTest == O.mbDepthTest && mbDepthWrite == O.mbDepthWrite && mDepthFunc == O.mDepthFunc;
@@ -138,11 +128,6 @@ namespace arda
 		/** Stores the destination alpha. */
 		EArdaRHIBlendFactor mDestinationAlpha = EArdaRHIBlendFactor::Zero;
 
-		/**
-         * Compares two values for equality.
-         * @param O The o.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		bool operator==(const FArdaRHIBlendTargetState& O) const noexcept
 		{
 			return mbEnable == O.mbEnable && mSourceColor == O.mSourceColor &&
@@ -159,11 +144,6 @@ namespace arda
 		/** Stores the alpha to coverage. */
 		bool mbAlphaToCoverage = false;
 
-		/**
-         * Compares two values for equality.
-         * @param O The o.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		bool operator==(const FArdaRHIBlendState& O) const noexcept
 		{
 			if (mbAlphaToCoverage != O.mbAlphaToCoverage)
@@ -185,68 +165,11 @@ namespace arda
 	// State hashing
 	// ================================
 
-	/**
-     * Tests for the requested h value.
-     * @param Value The value.
-     * @return The requested numeric value.
-     */
 	[[nodiscard]] size_t HashValue(const FArdaRHIRasterState& Value) noexcept;
 
-	/**
-     * Tests for the requested h value.
-     * @param Value The value.
-     * @return The requested numeric value.
-     */
 	[[nodiscard]] size_t HashValue(const FArdaRHIDepthStencilState& Value) noexcept;
 
-	/**
-     * Tests for the requested h value.
-     * @param Value The value.
-     * @return The requested numeric value.
-     */
 	[[nodiscard]] size_t HashValue(const FArdaRHIBlendTargetState& Value) noexcept;
 
-	/**
-     * Tests for the requested h value.
-     * @param Value The value.
-     * @return The requested numeric value.
-     */
 	[[nodiscard]] size_t HashValue(const FArdaRHIBlendState& Value) noexcept;
-
-	// ================================
-	// Fixed-function state resources
-	// ================================
-
-	/** Interface for raster state. */
-	class IArdaRHIRasterState : public virtual IArdaRHIResource
-	{
-	public:
-		/**
-         * Returns the desc.
-         * @return A reference to the requested value.
-         */
-		[[nodiscard]] virtual const FArdaRHIRasterState& GetDesc() const noexcept = 0;
-	};
-
-	/** Interface for blend state. */
-	class IArdaRHIBlendState : public virtual IArdaRHIResource
-	{
-	public:
-		/**
-         * Returns the desc.
-         * @return A reference to the requested value.
-         */
-		[[nodiscard]] virtual const FArdaRHIBlendState& GetDesc() const noexcept = 0;
-	};
-
-	/** Interface for depth stencil state. */
-	class IArdaRHIDepthStencilState : public virtual IArdaRHIResource
-	{
-	public:
-		/**
-         * Returns the desc.
-         * @return A reference to the requested value.
-         */
-		[[nodiscard]] virtual const FArdaRHIDepthStencilState& GetDesc() const noexcept = 0;
-	};
 }

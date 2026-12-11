@@ -50,34 +50,6 @@ namespace arda
 		}
 	};
 
-	struct FArdaCudaTimingQueryAccess
-	{
-		static FArdaRHIStatus Attach(FArdaCudaTimingQuery& Query,
-		    eastl::shared_ptr<void> State,
-		    eastl::function<TArdaRHIResult<FArdaCudaTimingResult>()> Poll)
-		{
-			std::lock_guard<std::mutex> Lock(Query.mMutex);
-			if (Query.mNativeState)
-			{
-				return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState,
-				    "Consume the previous CUDA timing sample before reusing its query.");
-			}
-			Query.mNativeState = eastl::move(State);
-			Query.mPoll = eastl::move(Poll);
-			return {};
-		}
-
-		static void Cancel(FArdaCudaTimingQuery& Query, const void* State)
-		{
-			std::lock_guard<std::mutex> Lock(Query.mMutex);
-			if (Query.mNativeState.get() == State)
-			{
-				Query.mPoll = {};
-				Query.mNativeState.reset();
-			}
-		}
-	};
-
 	namespace
 	{
 		// Resolve versioned driver entry points without creating a mandatory CUDA DLL import.
@@ -248,8 +220,6 @@ namespace arda
 		struct FArdaCudaContext;
 		struct FArdaCudaGraphExecutable;
 		struct FArdaCudaStream;
-		struct FArdaCudaTimingEvents;
-		struct FArdaCudaTimingLease;
 
 		struct FArdaCudaLoadedModule
 		{
@@ -406,16 +376,12 @@ namespace arda
 				eastl::shared_ptr<const IArdaCudaKernelEntry> mEntry;
 				FArdaCudaLaunchConfig mConfig;
 				eastl::vector<uint8_t> mParameters;
-				eastl::shared_ptr<const IArdaCudaExternalCall> mExternalFactory;
-				eastl::unique_ptr<IArdaCudaPreparedCall> mExternalCall;
-				uint64_t mExternalRevision = 0;
 
 				FArdaRHIStatus Enqueue(CUstream Stream) const
 				{
 					try
 					{
-						return mExternalCall ? mExternalCall->Enqueue(Stream)
-						                     : mEntry->Launch(Stream, mConfig, mParameters.data(), mParameters.size());
+						return mEntry->Launch(Stream, mConfig, mParameters.data(), mParameters.size());
 					}
 					catch (const std::exception& Error)
 					{
@@ -434,7 +400,6 @@ namespace arda
 				eastl::vector<FArdaCudaLaunch> mLaunches;
 				eastl::shared_ptr<FArdaCudaGraphExecutable> mGraph;
 				eastl::shared_ptr<FArdaCudaGraphCache> mCache;
-				eastl::shared_ptr<FArdaCudaTimingLease> mTiming;
 				FArdaRHIStatus Enqueue(CUstream Stream) const;
 			};
 
@@ -591,21 +556,12 @@ namespace arda
 				return {eastl::move(Entry), {}};
 			}
 
-			struct FArdaExternalState
-			{
-				eastl::shared_ptr<const IArdaCudaExternalCall> mFactory;
-				eastl::unique_ptr<IArdaCudaExternalCallState> mState;
-			};
-
-			std::unordered_map<const IArdaCudaExternalCall*, FArdaExternalState> mExternalStates;
-
 			~FArdaCudaContext() override
 			{
 				if (mContext)
 				{
 					{
 						FArdaCudaScope Scope(*mDriver, mContext);
-						mExternalStates.clear();
 						mKernelCache.clear();
 					}
 					mDriver->cuCtxDestroy(mContext);
@@ -644,197 +600,7 @@ namespace arda
 			}
 		};
 
-		struct FArdaCudaTimingEvents
-		{
-			eastl::shared_ptr<FArdaCudaContext> mContext;
-			eastl::vector<FArdaCudaTimingRegion> mRegions;
-			eastl::vector<CUevent> mEvents;
-			std::atomic<bool> mbReserved{false};
-
-			~FArdaCudaTimingEvents()
-			{
-				FArdaCudaScope Scope(*mContext->mDriver, mContext->mContext);
-				if (Scope.mResult == CUDA_SUCCESS)
-				{
-					for (const auto Event : mEvents)
-					{
-						if (Event)
-						{
-							mContext->mDriver->cuEventDestroy(Event);
-						}
-					}
-				}
-			}
-
-			FArdaRHIStatus Initialize()
-			{
-				auto& D = *mContext->mDriver;
-				if (!D.HasTiming())
-				{
-					return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
-					    "The CUDA driver does not expose region timing events.");
-				}
-				mEvents.resize(mRegions.size() * 2, nullptr);
-				for (auto& Event : mEvents)
-				{
-					if (auto Status =
-					        D.Check(D.cuEventCreate(&Event, CU_EVENT_DEFAULT), "Create CUDA region timing event");
-					    !Status)
-					{
-						return Status;
-					}
-				}
-				return {};
-			}
-
-			FArdaRHIStatus RecordBoundary(size_t Operation, CUstream Stream, bool Capture) const
-			{
-				auto& D = *mContext->mDriver;
-				for (size_t I = 0; I < mRegions.size(); ++I)
-				{
-					const auto& Region = mRegions[I];
-					CUevent Event = Region.mEndOperation == Operation ? mEvents[I * 2 + 1] : nullptr;
-					if (Region.mFirstOperation == Operation)
-					{
-						Event = mEvents[I * 2];
-					}
-					if (Event)
-					{
-						const auto Result = Capture ? D.cuEventRecordWithFlags(Event, Stream, CU_EVENT_RECORD_EXTERNAL)
-						                            : D.cuEventRecord(Event, Stream);
-						if (auto Status = D.Check(Result, "Record CUDA region timing event"); !Status)
-						{
-							return Status;
-						}
-					}
-				}
-				return {};
-			}
-
-			bool Matches(const eastl::vector<FArdaCudaTimingRegion>& Regions) const
-			{
-				if (mbReserved.load() || mRegions.size() != Regions.size())
-				{
-					return false;
-				}
-				for (size_t I = 0; I < Regions.size(); ++I)
-				{
-					const auto& A = mRegions[I];
-					const auto& B = Regions[I];
-					if (A.mRegionId != B.mRegionId || A.mFirstOperation != B.mFirstOperation ||
-					    A.mEndOperation != B.mEndOperation)
-					{
-						return false;
-					}
-				}
-				return true;
-			}
-		};
-
-		struct FArdaCudaTimingSample
-		{
-			eastl::shared_ptr<FArdaCudaContext> mContext;
-			eastl::shared_ptr<FArdaCudaTimingEvents> mEvents;
-			FArdaRHIStatus mStatus;
-			std::atomic<bool> mbSubmitted{false};
-			bool mbConsumed = false;
-
-			~FArdaCudaTimingSample()
-			{
-				ReleaseEvents();
-			}
-
-			void ReleaseEvents()
-			{
-				if (mEvents && !mbConsumed)
-				{
-					mEvents->mbReserved.store(false);
-					mbConsumed = true;
-				}
-			}
-
-			TArdaRHIResult<FArdaCudaTimingResult> Poll()
-			{
-				if (!mbSubmitted.load())
-				{
-					return {{}, {}};
-				}
-				std::unique_lock<std::mutex> Lock(mContext->mMutex, std::try_to_lock);
-				if (!Lock.owns_lock())
-				{
-					return {{}, {}};
-				}
-				if (!mStatus)
-				{
-					ReleaseEvents();
-					return {{}, mStatus};
-				}
-				auto& D = *mContext->mDriver;
-				FArdaCudaScope Scope(D, mContext->mContext);
-				if (auto Status = D.Check(Scope.mResult, "Push CUDA timing context"); !Status)
-				{
-					ReleaseEvents();
-					return {{}, Status};
-				}
-				for (const auto Event : mEvents->mEvents)
-				{
-					const auto Native = D.cuEventQuery(Event);
-					if (Native == CUDA_ERROR_NOT_READY)
-					{
-						return {{}, {}};
-					}
-					if (auto Status = D.Check(Native, "Query CUDA region timing event"); !Status)
-					{
-						ReleaseEvents();
-						return {{}, Status};
-					}
-				}
-				FArdaCudaTimingResult Result;
-				for (size_t I = 0; I < mEvents->mRegions.size(); ++I)
-				{
-					float Milliseconds = 0;
-					const auto Native =
-					    D.cuEventElapsedTime(&Milliseconds, mEvents->mEvents[I * 2], mEvents->mEvents[I * 2 + 1]);
-					if (Native == CUDA_ERROR_NOT_READY)
-					{
-						return {{}, {}};
-					}
-					if (auto Status = D.Check(Native, "Read CUDA region elapsed time"); !Status)
-					{
-						ReleaseEvents();
-						return {{}, Status};
-					}
-					if (!std::isfinite(Milliseconds) || Milliseconds < 0)
-					{
-						ReleaseEvents();
-						return {{},
-						    FArdaRHIStatus::Error(EArdaRHIResult::BackendFailure,
-						        "CUDA returned an invalid elapsed duration.")};
-					}
-					Result.mRegions.push_back(
-					    {mEvents->mRegions[I].mRegionId, static_cast<double>(Milliseconds) * 0.001});
-				}
-				Result.mbReady = true;
-				ReleaseEvents();
-				return {eastl::move(Result), {}};
-			}
-		};
-
-		struct FArdaCudaTimingLease
-		{
-			eastl::shared_ptr<FArdaCudaTimingQuery> mQuery;
-			eastl::shared_ptr<FArdaCudaTimingSample> mSample;
-
-			~FArdaCudaTimingLease()
-			{
-				if (mSample && !mSample->mbSubmitted.load())
-				{
-					FArdaCudaTimingQueryAccess::Cancel(*mQuery, mSample.get());
-				}
-			}
-		};
-
-		// Executables retain their capture stream, library state, modules and resource identities.
+		// Executables retain their capture stream, modules and resource identities.
 		// Each submitted batch holds its own reference, so replacement never retires in-flight work.
 		struct FArdaCudaGraphExecutable
 		{
@@ -843,7 +609,6 @@ namespace arda
 			eastl::vector<FArdaRHIResourceRef> mResources;
 			CUgraphExec mExecutable = nullptr;
 			eastl::shared_ptr<FArdaCudaStream> mCaptureStream;
-			eastl::shared_ptr<FArdaCudaTimingEvents> mTimingEvents;
 			bool mbLaunched = false;
 
 			~FArdaCudaGraphExecutable()
@@ -862,13 +627,8 @@ namespace arda
 
 			bool Matches(const FArdaCudaContext* Context,
 			    const eastl::vector<FArdaCudaBatch::FArdaCudaLaunch>& Launches,
-			    const eastl::vector<FArdaRHIResourceRef>& Resources,
-			    const eastl::vector<FArdaCudaTimingRegion>& Regions) const
+			    const eastl::vector<FArdaRHIResourceRef>& Resources) const
 			{
-				if (mTimingEvents ? !mTimingEvents->Matches(Regions) : !Regions.empty())
-				{
-					return false;
-				}
 				if (mContext.get() != Context || mResources != Resources || mLaunches.size() != Launches.size())
 				{
 					return false;
@@ -877,8 +637,7 @@ namespace arda
 				{
 					const auto& A = mLaunches[I];
 					const auto& B = Launches[I];
-					if (A.mEntry != B.mEntry || A.mExternalFactory != B.mExternalFactory ||
-					    A.mExternalRevision != B.mExternalRevision || A.mParameters != B.mParameters ||
+					if (A.mEntry != B.mEntry || A.mParameters != B.mParameters ||
 					    A.mConfig.mSharedMemoryBytes != B.mConfig.mSharedMemoryBytes)
 					{
 						return false;
@@ -919,18 +678,9 @@ namespace arda
 				}
 				return Status;
 			}
-			for (size_t I = 0; I <= mLaunches.size(); ++I)
+			for (const auto& Launch : mLaunches)
 			{
-				if (mTiming && mTiming->mSample->mStatus && mTiming->mSample->mEvents)
-				{
-					// Ordinary streams and direct CiG capture preserve these events without graph-external flags.
-					mTiming->mSample->mStatus = mTiming->mSample->mEvents->RecordBoundary(I, Stream, false);
-				}
-				if (I == mLaunches.size())
-				{
-					break;
-				}
-				if (auto Status = mLaunches[I].Enqueue(Stream); !Status)
+				if (auto Status = Launch.Enqueue(Stream); !Status)
 				{
 					return Status;
 				}
@@ -938,7 +688,7 @@ namespace arda
 			return {};
 		}
 
-		FArdaRHIStatus ValidateGraphNodes(FArdaCudaDriver& D, CUgraph Graph, const FArdaCudaTimingEvents* Timing)
+		FArdaRHIStatus ValidateGraphNodes(FArdaCudaDriver& D, CUgraph Graph)
 		{
 			size_t Count = 0;
 			if (auto S = D.Check(D.cuGraphGetNodes(Graph, nullptr, &Count), "Inspect captured CUDA Graph"); !S)
@@ -966,24 +716,9 @@ namespace arda
 					{
 						return S;
 					}
-					if (auto S = ValidateGraphNodes(D, Child, Timing); !S)
+					if (auto S = ValidateGraphNodes(D, Child); !S)
 					{
 						return S;
-					}
-				}
-				else if (Type == CU_GRAPH_NODE_TYPE_EVENT_RECORD && Timing)
-				{
-					CUevent Event = nullptr;
-					if (auto S =
-					        D.Check(D.cuGraphEventRecordNodeGetEvent(Node, &Event), "Inspect CUDA timing event node");
-					    !S)
-					{
-						return S;
-					}
-					if (eastl::find(Timing->mEvents.begin(), Timing->mEvents.end(), Event) == Timing->mEvents.end())
-					{
-						return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
-						    "Captured event nodes must belong to the explicit CUDA timing regions.");
 					}
 				}
 				else if (Type != CU_GRAPH_NODE_TYPE_KERNEL && Type != CU_GRAPH_NODE_TYPE_MEMCPY &&
@@ -1236,13 +971,6 @@ namespace arda
 		{
 			std::lock_guard<std::mutex> Lock(mContext->mMutex);
 			mbSubmitted = true;
-			for (const auto& Group : mGroups)
-			{
-				if (Group.mTiming)
-				{
-					Group.mTiming->mSample->mbSubmitted.store(true);
-				}
-			}
 			if (mContext->mRecording == this)
 			{
 				mContext->mRecording = nullptr;
@@ -1318,12 +1046,7 @@ namespace arda
 						    "Compiled CUDA kernel exceeds its thread/shared-memory limit.");
 					}
 				}
-				FArdaCudaLaunch Launch{eastl::move(Entry),
-				    K,
-				    K.mParameters,
-				    K.mExternalCall,
-				    {},
-				    K.mExternalCall ? K.mExternalCall->GetGraphCaptureRevision() : 0};
+				FArdaCudaLaunch Launch{eastl::move(Entry), K, K.mParameters};
 				for (const auto& P : K.mPatches)
 				{
 					const auto Address = Bindings[P.mBindingIndex];
@@ -1348,59 +1071,6 @@ namespace arda
 				}
 			}
 			Group.mCache = Batch ? Batch->mCache : nullptr;
-			eastl::vector<FArdaCudaTimingRegion> TimingRegions;
-			if (Batch && (!Batch->mTimingRegions.empty() || Batch->mTimingQuery))
-			{
-				if (!Batch->mTimingQuery || Batch->mTimingRegions.empty())
-				{
-					return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
-					    "CUDA timing requires a query and nonempty regions.");
-				}
-				uint32_t PreviousEnd = 0;
-				for (size_t I = 0; I < Batch->mTimingRegions.size(); ++I)
-				{
-					const auto& Region = Batch->mTimingRegions[I];
-					if (Region.mFirstOperation < PreviousEnd || Region.mFirstOperation >= Region.mEndOperation ||
-					    Region.mEndOperation > Kernels.size())
-					{
-						return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
-						    "CUDA timing regions must be ordered, disjoint and within the operation batch.");
-					}
-					for (size_t J = 0; J < I; ++J)
-					{
-						if (Batch->mTimingRegions[J].mRegionId == Region.mRegionId)
-						{
-							return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
-							    "CUDA timing region IDs must be unique.");
-						}
-					}
-					PreviousEnd = Region.mEndOperation;
-				}
-				Group.mTiming = eastl::make_shared<FArdaCudaTimingLease>();
-				Group.mTiming->mQuery = Batch->mTimingQuery;
-				auto Sample = eastl::make_shared<FArdaCudaTimingSample>();
-				Sample->mContext = mContext;
-				Group.mTiming->mSample = Sample;
-				if (auto Status = FArdaCudaTimingQueryAccess::Attach(*Batch->mTimingQuery,
-				        Sample,
-				        [Sample]
-				        {
-					        return Sample->Poll();
-				        });
-				    !Status)
-				{
-					return Status;
-				}
-				if (D.HasTiming())
-				{
-					TimingRegions = Batch->mTimingRegions;
-				}
-				else
-				{
-					Sample->mStatus = FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
-					    "CUDA region timing events are unavailable on this driver.");
-				}
-			}
 			const auto Mode = Group.mCache ? Group.mCache->GetMode() : EArdaCudaGraphMode::Disabled;
 			if (Mode > EArdaCudaGraphMode::Require)
 			{
@@ -1415,14 +1085,6 @@ namespace arda
 			if (bCapture)
 			{
 				const char* Reason = D.HasGraphs() ? nullptr : "CUDA driver does not expose the required graph APIs.";
-				for (const auto& Launch : Prepared)
-				{
-					if (Launch.mExternalFactory &&
-					    !Launch.mExternalFactory->SupportsGraphCapture(mContext->mCapabilities))
-					{
-						Reason = "External CUDA call did not opt into graph capture and repeated replay.";
-					}
-				}
 				FArdaCudaGraphCacheAccess Cache(*Group.mCache);
 				if (Reason)
 				{
@@ -1439,7 +1101,7 @@ namespace arda
 					auto Variants = eastl::static_pointer_cast<FArdaCudaGraphVariants>(Cache.State());
 					for (auto It = Variants->mEntries.begin(); It != Variants->mEntries.end(); ++It)
 					{
-						if ((*It)->Matches(mContext.get(), Prepared, Batch->mResources, TimingRegions))
+						if ((*It)->Matches(mContext.get(), Prepared, Batch->mResources))
 						{
 							Group.mGraph = *It;
 							Variants->mEntries.erase(It);
@@ -1451,83 +1113,6 @@ namespace arda
 					}
 				}
 			}
-			if (!TimingRegions.empty())
-			{
-				auto Events = Group.mGraph ? Group.mGraph->mTimingEvents : eastl::make_shared<FArdaCudaTimingEvents>();
-				if (!Group.mGraph)
-				{
-					Events->mContext = mContext;
-					Events->mRegions = TimingRegions;
-					Group.mTiming->mSample->mStatus = Events->Initialize();
-				}
-				if (Group.mTiming->mSample->mStatus)
-				{
-					Events->mbReserved.store(true);
-					Group.mTiming->mSample->mEvents = eastl::move(Events);
-				}
-				else
-				{
-					TimingRegions.clear();
-				}
-			}
-			const FArdaCudaExternalCallContext BaseCallContext{mContext->mContext,
-			    mStream,
-			    mContext->mCapabilities.mLaunchMode,
-			    mContext->mCapabilities.mComputeCapability};
-			for (auto& Launch : Prepared)
-			{
-				if (Group.mGraph || !Launch.mExternalFactory)
-				{
-					continue;
-				}
-				try
-				{
-					auto CallContext = BaseCallContext;
-					auto Found = mContext->mExternalStates.find(Launch.mExternalFactory.get());
-					if (Found == mContext->mExternalStates.end())
-					{
-						auto State = Launch.mExternalFactory->CreateContextState(CallContext);
-						if (!State)
-						{
-							return State.mStatus;
-						}
-						if (State.mValue)
-						{
-							Found = mContext->mExternalStates
-							            .emplace(Launch.mExternalFactory.get(),
-							                FArdaCudaContext::FArdaExternalState{Launch.mExternalFactory,
-							                    eastl::move(State.mValue)})
-							            .first;
-						}
-					}
-					if (Found != mContext->mExternalStates.end())
-					{
-						CallContext.mState = Found->second.mState.get();
-					}
-					auto Call = Launch.mExternalFactory->Prepare(CallContext,
-					    Launch.mParameters.data(),
-					    Launch.mParameters.size());
-					if (!Call)
-					{
-						return Call.mStatus;
-					}
-					if (!Call.mValue)
-					{
-						return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
-						    "External CUDA preparation returned no callable state.");
-					}
-					Launch.mExternalCall = eastl::move(Call.mValue);
-				}
-				catch (const std::exception& Error)
-				{
-					return FArdaRHIStatus::Error(EArdaRHIResult::BackendFailure, Error.what());
-				}
-				catch (...)
-				{
-					return FArdaRHIStatus::Error(EArdaRHIResult::BackendFailure,
-					    "External CUDA preparation threw an exception.");
-				}
-			}
 
 			if (bCapture)
 			{
@@ -1536,73 +1121,36 @@ namespace arda
 				Executable->mCaptureStream = mStreamLifetime;
 				Executable->mResources = Batch->mResources;
 				Executable->mLaunches = eastl::move(Prepared);
-				Executable->mTimingEvents = Group.mTiming ? Group.mTiming->mSample->mEvents : nullptr;
 				CUgraph Graph = nullptr;
 				bool bOperationFailed = false;
-				FArdaRHIStatus Status;
-				for (uint32_t Attempt = 0; Attempt < 2; ++Attempt)
+				FArdaRHIStatus Status = D.Check(D.cuStreamBeginCapture(mStream, CU_STREAM_CAPTURE_MODE_THREAD_LOCAL),
+				    "Begin retained CUDA Graph capture");
+				if (Status)
 				{
-					Status = D.Check(D.cuStreamBeginCapture(mStream, CU_STREAM_CAPTURE_MODE_THREAD_LOCAL),
-					    "Begin retained CUDA Graph capture");
-					if (Status)
+					for (const auto& Launch : Executable->mLaunches)
 					{
-						for (size_t I = 0; I <= Executable->mLaunches.size(); ++I)
+						Status = Launch.Enqueue(mStream);
+						if (!Status)
 						{
-							if (Executable->mTimingEvents)
-							{
-								Status = Executable->mTimingEvents->RecordBoundary(I, mStream, true);
-								if (!Status)
-								{
-									break;
-								}
-							}
-							if (I == Executable->mLaunches.size())
-							{
-								break;
-							}
-							Status = Executable->mLaunches[I].Enqueue(mStream);
-							if (!Status)
-							{
-								bOperationFailed = true;
-								break;
-							}
-						}
-						// Always leave capture mode, including invalidated captures and adapter failures.
-						auto End = D.Check(D.cuStreamEndCapture(mStream, &Graph), "End retained CUDA Graph capture");
-						if (Status && !End)
-						{
-							Status = End;
+							bOperationFailed = true;
+							break;
 						}
 					}
-					if (Status)
+					// Always leave capture mode, including invalidated captures and failures.
+					auto End = D.Check(D.cuStreamEndCapture(mStream, &Graph), "End retained CUDA Graph capture");
+					if (Status && !End)
 					{
-						Status = ValidateGraphNodes(D, Graph, Executable->mTimingEvents.get());
+						Status = End;
 					}
-					if (Status)
-					{
-						Status = D.Check(D.cuGraphInstantiate(&Executable->mExecutable, Graph, 0),
-						    "Instantiate retained CUDA Graph");
-					}
-					if (Status || !Executable->mTimingEvents || bOperationFailed)
-					{
-						break;
-					}
-					// No captured work has executed. Retry optional instrumentation/capture infrastructure
-					// failures without markers; actual kernel/library operation errors are never retried.
-					if (Graph)
-					{
-						D.cuGraphDestroy(Graph);
-						Graph = nullptr;
-					}
-					if (Executable->mExecutable)
-					{
-						D.cuGraphExecDestroy(Executable->mExecutable);
-						Executable->mExecutable = nullptr;
-					}
-					Group.mTiming->mSample->mStatus = Status;
-					Group.mTiming->mSample->ReleaseEvents();
-					Group.mTiming->mSample->mEvents.reset();
-					Executable->mTimingEvents.reset();
+				}
+				if (Status)
+				{
+					Status = ValidateGraphNodes(D, Graph);
+				}
+				if (Status)
+				{
+					Status = D.Check(D.cuGraphInstantiate(&Executable->mExecutable, Graph, 0),
+					    "Instantiate retained CUDA Graph");
 				}
 				if (Graph)
 				{
@@ -1731,17 +1279,6 @@ namespace arda
 			}
 			mbSubmitted = true;
 			mbFailed = !Status;
-			for (const auto& Group : mGroups)
-			{
-				if (Group.mTiming)
-				{
-					if (!Status)
-					{
-						Group.mTiming->mSample->mStatus = Status;
-					}
-					Group.mTiming->mSample->mbSubmitted.store(true);
-				}
-			}
 			return Status;
 		}
 	}

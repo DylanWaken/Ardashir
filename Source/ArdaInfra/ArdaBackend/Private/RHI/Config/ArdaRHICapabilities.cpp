@@ -103,7 +103,6 @@ namespace arda
 
 		Features.Add("resource.aliased-sparse-mapping", mResidency.mbAliasedMappings);
 		Features.Add("resource.buffer-device-address", mMachineLearning.mbBufferDeviceAddress);
-		Features.Add("resource.collections", mbResourceCollections);
 		Features.Add("resource.reserved-buffer", mResidency.mbReservedBuffers);
 		Features.Add("resource.reserved-texture-2d", mResidency.mbReservedTexture2D);
 		Features.Add("resource.reserved-texture-3d", mResidency.mbReservedTexture3D);
@@ -114,12 +113,10 @@ namespace arda
 		Features.Add("sampler.feedback", mSamplerFeedbackTier != EArdaRHISamplerFeedbackTier::None);
 		Features.Add("sampler.feedback-tier", static_cast<uint64_t>(mSamplerFeedbackTier));
 
-		Features.Add("shader.bundle-dispatch", mbShaderBundleDispatch);
 		Features.Add("shader.float16", mMachineLearning.mbNativeFloat16);
 		Features.Add("shader.fragment-stores-and-atomics", mbFragmentShaderStoresAndAtomics);
 		Features.Add("shader.geometry", mbGeometryShaders);
 		Features.Add("shader.integer-dot-product", mMachineLearning.mbNativeInt8);
-		Features.Add("shader.library", mbShaderLibraries);
 		Features.Add("shader.mesh", SupportsMeshShaderTier(EArdaRHIMeshShaderTier::MeshShadersOnly));
 		Features.Add("shader.mesh-tier",
 		    SupportsMeshShaderTier(EArdaRHIMeshShaderTier::MeshAndAmplificationShaders) ? 2

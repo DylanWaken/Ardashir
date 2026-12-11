@@ -46,11 +46,6 @@ namespace arda
 		/** Optional complete allocation metadata supplied by the native allocation owner. */
 		FArdaRHIMemoryAllocationInfo mMemoryAllocationInfo;
 
-		/**
-         * Compares two values for equality.
-         * @param O The o.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		bool operator==(const FArdaRHINativeTextureImportDesc& O) const noexcept
 		{
 			return mMemoryAllocationInfo == O.mMemoryAllocationInfo && mNativeObject == O.mNativeObject &&
@@ -90,11 +85,6 @@ namespace arda
 		/** Optional complete allocation metadata supplied by the native allocation owner. */
 		FArdaRHIMemoryAllocationInfo mMemoryAllocationInfo;
 
-		/**
-         * Compares two values for equality.
-         * @param O The o.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		bool operator==(const FArdaRHINativeBufferImportDesc& O) const noexcept
 		{
 			return mMemoryAllocationInfo == O.mMemoryAllocationInfo && mNativeObject == O.mNativeObject &&

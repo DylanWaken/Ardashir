@@ -5,149 +5,184 @@
 
 namespace arda::detail
 {
+	namespace
+	{
+		template <typename TWrapper, typename TRef, typename TCreateFn>
+		TArdaRHIResult<TRef> CreateSyncObject(FArdaRHIDeviceImpl* Device,
+		    const char* Name,
+		    eastl::shared_ptr<FArdaLifetimeTracker>& Tracker,
+		    TCreateFn Create)
+		{
+			auto Native = Create();
+			if (!Native)
+			{
+				return Failure<TRef>(eastl::move(Native.mStatus));
+			}
+			return {TRef(new TWrapper(Name, eastl::move(Native.mValue), Device, Tracker)), {}};
+		}
+
+		template <typename TWrapper, typename TPublicRef, typename TCall>
+		auto ForwardOwnedSync(const FArdaRHIDeviceImpl& Device, const TPublicRef& Ref, TCall Call)
+		    -> decltype(Call(eastl::declval<TWrapper&>().mNative))
+		{
+			using TArdaSyncResult = decltype(Call(eastl::declval<TWrapper&>().mNative));
+			auto* Native = Cast<TWrapper>(Ref.Get());
+			if (!Native || !Device.Owns(Native))
+			{
+				if constexpr (eastl::is_same_v<TArdaSyncResult, FArdaRHIStatus>)
+				{
+					return WrongDevice();
+				}
+				else
+				{
+					return TArdaSyncResult{{}, WrongDevice()};
+				}
+			}
+			return Call(Native->mNative);
+		}
+	}
+
 	TArdaRHIResult<FArdaRHIEventQueryRef> FArdaRHIDeviceImpl::CreateEventQuery()
 	{
-		auto Native = mDevice->CreateEventQuery();
-		if (!Native)
-		{
-			return Failure<FArdaRHIEventQueryRef>(eastl::move(Native.mStatus));
-		}
-		return {FArdaRHIEventQueryRef(
-		            new FArdaEventQuery("EventQuery", eastl::move(Native.mValue), this, mLifetimeTracker)),
-		    {}};
+		return CreateSyncObject<FArdaEventQuery, FArdaRHIEventQueryRef>(this,
+		    "EventQuery",
+		    mLifetimeTracker,
+		    [this]
+		    {
+			    return mDevice->CreateEventQuery();
+		    });
 	}
 
 	TArdaRHIResult<FArdaRHITimerQueryRef> FArdaRHIDeviceImpl::CreateTimerQuery()
 	{
-		auto Native = mDevice->CreateTimerQuery();
-		if (!Native)
-		{
-			return Failure<FArdaRHITimerQueryRef>(eastl::move(Native.mStatus));
-		}
-		return {FArdaRHITimerQueryRef(
-		            new FArdaTimerQuery("TimerQuery", eastl::move(Native.mValue), this, mLifetimeTracker)),
-		    {}};
+		return CreateSyncObject<FArdaTimerQuery, FArdaRHITimerQueryRef>(this,
+		    "TimerQuery",
+		    mLifetimeTracker,
+		    [this]
+		    {
+			    return mDevice->CreateTimerQuery();
+		    });
 	}
 
 	TArdaRHIResult<FArdaRHIGpuFenceRef> FArdaRHIDeviceImpl::CreateGpuFence()
 	{
-		auto Native = mDevice->CreateGpuFence();
-		if (!Native)
-		{
-			return Failure<FArdaRHIGpuFenceRef>(eastl::move(Native.mStatus));
-		}
-		return {FArdaRHIGpuFenceRef(new FArdaGpuFence("GpuFence", eastl::move(Native.mValue), this, mLifetimeTracker)),
-		    {}};
+		return CreateSyncObject<FArdaGpuFence, FArdaRHIGpuFenceRef>(this,
+		    "GpuFence",
+		    mLifetimeTracker,
+		    [this]
+		    {
+			    return mDevice->CreateGpuFence();
+		    });
 	}
 
 	FArdaRHIStatus FArdaRHIDeviceImpl::SignalEventQuery(const FArdaRHIEventQueryRef& Query, EArdaRHIQueueType Queue)
 	{
-		auto* Native = Cast<FArdaEventQuery>(Query.Get());
-		if (!Native || !Owns(Native))
-		{
-			return WrongDevice();
-		}
-		return mDevice->SignalEventQuery(Native->mNative, Queue);
+		return ForwardOwnedSync<FArdaEventQuery>(*this,
+		    Query,
+		    [&](const auto& Native)
+		    {
+			    return mDevice->SignalEventQuery(Native, Queue);
+		    });
 	}
 
 	TArdaRHIResult<bool> FArdaRHIDeviceImpl::PollEventQuery(const FArdaRHIEventQueryRef& Query)
 	{
-		auto* Native = Cast<FArdaEventQuery>(Query.Get());
-		if (!Native || !Owns(Native))
-		{
-			return Failure<bool>(WrongDevice());
-		}
-		return mDevice->PollEventQuery(Native->mNative);
+		return ForwardOwnedSync<FArdaEventQuery>(*this,
+		    Query,
+		    [&](const auto& Native)
+		    {
+			    return mDevice->PollEventQuery(Native);
+		    });
 	}
 
 	FArdaRHIStatus FArdaRHIDeviceImpl::WaitEventQuery(const FArdaRHIEventQueryRef& Query)
 	{
-		auto* Native = Cast<FArdaEventQuery>(Query.Get());
-		if (!Native || !Owns(Native))
-		{
-			return WrongDevice();
-		}
-		return mDevice->WaitEventQuery(Native->mNative);
+		return ForwardOwnedSync<FArdaEventQuery>(*this,
+		    Query,
+		    [&](const auto& Native)
+		    {
+			    return mDevice->WaitEventQuery(Native);
+		    });
 	}
 
 	FArdaRHIStatus FArdaRHIDeviceImpl::ResetEventQuery(const FArdaRHIEventQueryRef& Query)
 	{
-		auto* Native = Cast<FArdaEventQuery>(Query.Get());
-		if (!Native || !Owns(Native))
-		{
-			return WrongDevice();
-		}
-		return mDevice->ResetEventQuery(Native->mNative);
+		return ForwardOwnedSync<FArdaEventQuery>(*this,
+		    Query,
+		    [&](const auto& Native)
+		    {
+			    return mDevice->ResetEventQuery(Native);
+		    });
 	}
 
 	TArdaRHIResult<bool> FArdaRHIDeviceImpl::PollTimerQuery(const FArdaRHITimerQueryRef& Query)
 	{
-		auto* Native = Cast<FArdaTimerQuery>(Query.Get());
-		if (!Native || !Owns(Native))
-		{
-			return Failure<bool>(WrongDevice());
-		}
-		return mDevice->PollTimerQuery(Native->mNative);
+		return ForwardOwnedSync<FArdaTimerQuery>(*this,
+		    Query,
+		    [&](const auto& Native)
+		    {
+			    return mDevice->PollTimerQuery(Native);
+		    });
 	}
 
 	TArdaRHIResult<float> FArdaRHIDeviceImpl::GetTimerQuerySeconds(const FArdaRHITimerQueryRef& Query)
 	{
-		auto* Native = Cast<FArdaTimerQuery>(Query.Get());
-		if (!Native || !Owns(Native))
-		{
-			return Failure<float>(WrongDevice());
-		}
-		return mDevice->GetTimerQuerySeconds(Native->mNative);
+		return ForwardOwnedSync<FArdaTimerQuery>(*this,
+		    Query,
+		    [&](const auto& Native)
+		    {
+			    return mDevice->GetTimerQuerySeconds(Native);
+		    });
 	}
 
 	FArdaRHIStatus FArdaRHIDeviceImpl::ResetTimerQuery(const FArdaRHITimerQueryRef& Query)
 	{
-		auto* Native = Cast<FArdaTimerQuery>(Query.Get());
-		if (!Native || !Owns(Native))
-		{
-			return WrongDevice();
-		}
-		return mDevice->ResetTimerQuery(Native->mNative);
+		return ForwardOwnedSync<FArdaTimerQuery>(*this,
+		    Query,
+		    [&](const auto& Native)
+		    {
+			    return mDevice->ResetTimerQuery(Native);
+		    });
 	}
 
 	FArdaRHIStatus FArdaRHIDeviceImpl::SignalGpuFence(const FArdaRHIGpuFenceRef& Fence, EArdaRHIQueueType Queue)
 	{
-		auto* Native = Cast<FArdaGpuFence>(Fence.Get());
-		if (!Native || !Owns(Native))
-		{
-			return WrongDevice();
-		}
-		return mDevice->SignalGpuFence(Native->mNative, Queue);
+		return ForwardOwnedSync<FArdaGpuFence>(*this,
+		    Fence,
+		    [&](const auto& Native)
+		    {
+			    return mDevice->SignalGpuFence(Native, Queue);
+		    });
 	}
 
 	TArdaRHIResult<bool> FArdaRHIDeviceImpl::PollGpuFence(const FArdaRHIGpuFenceRef& Fence)
 	{
-		auto* Native = Cast<FArdaGpuFence>(Fence.Get());
-		if (!Native || !Owns(Native))
-		{
-			return Failure<bool>(WrongDevice());
-		}
-		return mDevice->PollGpuFence(Native->mNative);
+		return ForwardOwnedSync<FArdaGpuFence>(*this,
+		    Fence,
+		    [&](const auto& Native)
+		    {
+			    return mDevice->PollGpuFence(Native);
+		    });
 	}
 
 	FArdaRHIStatus FArdaRHIDeviceImpl::WaitGpuFence(const FArdaRHIGpuFenceRef& Fence)
 	{
-		auto* Native = Cast<FArdaGpuFence>(Fence.Get());
-		if (!Native || !Owns(Native))
-		{
-			return WrongDevice();
-		}
-		return mDevice->WaitGpuFence(Native->mNative);
+		return ForwardOwnedSync<FArdaGpuFence>(*this,
+		    Fence,
+		    [&](const auto& Native)
+		    {
+			    return mDevice->WaitGpuFence(Native);
+		    });
 	}
 
 	FArdaRHIStatus FArdaRHIDeviceImpl::ResetGpuFence(const FArdaRHIGpuFenceRef& Fence)
 	{
-		auto* Native = Cast<FArdaGpuFence>(Fence.Get());
-		if (!Native || !Owns(Native))
-		{
-			return WrongDevice();
-		}
-		return mDevice->ResetGpuFence(Native->mNative);
+		return ForwardOwnedSync<FArdaGpuFence>(*this,
+		    Fence,
+		    [&](const auto& Native)
+		    {
+			    return mDevice->ResetGpuFence(Native);
+		    });
 	}
 
 	TArdaRHIResult<FArdaRHICommandListRef> FArdaRHIDeviceImpl::CreateCommandList(EArdaRHIQueueType Queue,
@@ -353,7 +388,7 @@ namespace arda::detail
 		{
 			return Failure<uint64_t>(WrongDevice());
 		}
-		if (const FArdaRHIStatus Status = Native->ValidateFacadeStartStates(); !Status)
+		if (const FArdaRHIStatus& Status = Native->GetRecordingStatus(); !Status)
 		{
 			return Failure<uint64_t>(Status);
 		}

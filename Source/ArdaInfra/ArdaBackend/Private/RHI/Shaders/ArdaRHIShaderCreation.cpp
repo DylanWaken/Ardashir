@@ -34,42 +34,6 @@ namespace arda::detail
 		return {FArdaRHIShaderRef(new FArdaShader(Desc, eastl::move(Native.mValue), this, mLifetimeTracker)), {}};
 	}
 
-	TArdaRHIResult<FArdaRHIShaderLibraryRef> FArdaRHIDeviceImpl::CreateShaderLibrary(const void* Bytecode,
-	    size_t BytecodeSize,
-	    const char* DebugName)
-	{
-		if (!Bytecode || BytecodeSize == 0)
-		{
-			return Failure<FArdaRHIShaderLibraryRef>(Invalid("Shader-library bytecode is required."));
-		}
-		return {
-		    FArdaRHIShaderLibraryRef(new FArdaShaderLibrary(Bytecode, BytecodeSize, DebugName, this, mLifetimeTracker)),
-		    {}};
-	}
-
-	TArdaRHIResult<FArdaRHIShaderRef> FArdaRHIDeviceImpl::GetShaderFromLibrary(const FArdaRHIShaderLibraryRef& Library,
-	    const char* EntryPoint,
-	    EArdaRHIShaderStage Stage,
-	    const char* DebugName)
-	{
-		auto* Native = Cast<FArdaShaderLibrary>(Library.Get());
-		if (!Native || !Owns(Native))
-		{
-			return Failure<FArdaRHIShaderRef>(WrongDevice());
-		}
-		if (!EntryPoint || !*EntryPoint)
-		{
-			return Failure<FArdaRHIShaderRef>(Invalid("A shader-library entry point is required."));
-		}
-		FArdaRHIShaderDesc Desc;
-		Desc.mStage = Stage;
-		Desc.mBytecode = Native->mBytecode.data();
-		Desc.mBytecodeSize = Native->mBytecode.size();
-		Desc.mEntryPoint = EntryPoint;
-		Desc.mDebugName = DebugName ? DebugName : EntryPoint;
-		return CreateShader(Desc);
-	}
-
 	TArdaRHIResult<FArdaRHIInputLayoutRef> FArdaRHIDeviceImpl::CreateInputLayout(
 	    const eastl::vector<FArdaRHIVertexAttributeDesc>& Attributes)
 	{
@@ -457,63 +421,6 @@ namespace arda::detail
 		    {}};
 	}
 
-	TArdaRHIResult<FArdaRHIShaderBundleRef> FArdaRHIDeviceImpl::CreateShaderBundle(const FArdaRHIShaderBundleDesc& Desc)
-	{
-		if (!GetCapabilities().mbShaderBundleDispatch)
-		{
-			return UnsupportedResult<FArdaRHIShaderBundleRef>("Shader bundles are unsupported by this device.");
-		}
-		if (!Desc.mMaxRecords)
-		{
-			return Failure<FArdaRHIShaderBundleRef>(Invalid("A shader bundle requires a non-zero record capacity."));
-		}
-		return {FArdaRHIShaderBundleRef(new FArdaShaderBundle(Desc, this, mLifetimeTracker)), {}};
-	}
-
-	FArdaRHIStatus FArdaRHIDeviceImpl::SetShaderBundleRecords(const FArdaRHIShaderBundleRef& BundleRef,
-	    const eastl::vector<FArdaRHIShaderBundleRecord>& Records)
-	{
-		auto* Bundle = Cast<FArdaShaderBundle>(BundleRef.Get());
-		if (!Bundle || !Owns(Bundle))
-		{
-			return WrongDevice();
-		}
-		if (Records.size() > Bundle->mDesc.mMaxRecords)
-		{
-			return Invalid("Shader-bundle records exceed the bundle capacity.");
-		}
-		for (const auto& Record : Records)
-		{
-			const bool bCompute = static_cast<bool>(Record.mComputePipeline);
-			const bool bMesh = static_cast<bool>(Record.mMeshPipeline);
-			if (bCompute == bMesh || bMesh != Bundle->mDesc.mbMeshRecords)
-			{
-				return Invalid("Each shader-bundle record must match its compute or mesh bundle type.");
-			}
-			auto* Pipeline = bCompute ? Cast<FArdaResource>(Record.mComputePipeline.Get())
-			                          : Cast<FArdaResource>(Record.mMeshPipeline.Get());
-			if (!Pipeline || !Owns(Pipeline))
-			{
-				return WrongDevice();
-			}
-			for (const auto& Binding : Record.mBindings)
-			{
-				auto* Set = Cast<FArdaResource>(Binding.Get());
-				if (!Set || !Owns(Set))
-				{
-					return WrongDevice();
-				}
-			}
-			if (!Record.mGroupsX || !Record.mGroupsY || !Record.mGroupsZ)
-			{
-				return Invalid("Shader-bundle dispatch dimensions must be non-zero.");
-			}
-		}
-		std::lock_guard<std::mutex> Lock(Bundle->mMutex);
-		Bundle->mRecords = Records;
-		return {};
-	}
-
 	TArdaRHIResult<FArdaRHIShaderTableRef> FArdaRHIDeviceImpl::CreateShaderTable(
 	    const FArdaRHIRayTracingPipelineRef& PipelineRef,
 	    const FArdaRHIShaderTableDesc& Desc)
@@ -562,7 +469,7 @@ namespace arda::detail
 		{
 			return WrongDevice();
 		}
-		auto NativeBindings = CaptureNativeBindings(Bindings);
+		auto NativeBindings = Bindings ? Bindings->GetProviderObject() : FArdaProviderObjectRef{};
 		if (Record.mBindings && !NativeBindings)
 		{
 			return Invalid("Local shader-table bindings require a populated binding set or descriptor table.");
@@ -598,98 +505,5 @@ namespace arda::detail
 			    "A shader table requires a ray-generation record before commit.");
 		}
 		return mDevice->CommitShaderTable(Table->mNative);
-	}
-
-	FArdaRHIStatus FArdaRHIDeviceImpl::SetShaderTableRayGeneration(const FArdaRHIShaderTableRef& TableRef,
-	    const char* ExportName,
-	    const FArdaRHIBindingSetRef& LocalBindings)
-	{
-		auto* Table = Cast<FArdaShaderTable>(TableRef.Get());
-		auto* Set = Cast<FArdaResource>(LocalBindings.Get());
-		if (!Table || !Owns(Table) || (LocalBindings && (!Set || !Owns(Set))))
-		{
-			return WrongDevice();
-		}
-		if (!ExportName || !*ExportName)
-		{
-			return Invalid("A ray-generation export name is required.");
-		}
-		auto NativeBindings = CaptureNativeBindings(Set);
-		if (LocalBindings && !NativeBindings)
-		{
-			return Invalid("Local shader-table bindings require a populated binding set or descriptor table.");
-		}
-		std::lock_guard<std::mutex> Lock(Table->mMutex);
-		const auto Status = mDevice->SetShaderTableRayGeneration(Table->mNative, ExportName, NativeBindings);
-		if (Status)
-		{
-			Table->mRecordTypes[0] = EArdaRHIShaderTableRecordType::RayGeneration;
-		}
-		return Status;
-	}
-
-	namespace
-	{
-		TArdaRHIResult<int> AddShaderTableEntry(FArdaRHIDeviceImpl& Device,
-		    const FArdaRHIShaderTableRef& TableRef,
-		    const char* ExportName,
-		    const FArdaRHIBindingSetRef& LocalBindings,
-		    uint32_t Category)
-		{
-			auto* Table = Cast<FArdaShaderTable>(TableRef.Get());
-			auto* Set = Cast<FArdaResource>(LocalBindings.Get());
-			if (!Table || !Device.Owns(Table) || (LocalBindings && (!Set || !Device.Owns(Set))))
-			{
-				return Failure<int>(WrongDevice());
-			}
-			if (!ExportName || !*ExportName)
-			{
-				return Failure<int>(Invalid("A shader-table export name is required."));
-			}
-			auto NativeBindings = CaptureNativeBindings(Set);
-			if (LocalBindings && !NativeBindings)
-			{
-				return Failure<int>(
-				    Invalid("Local shader-table bindings require a populated binding set or descriptor table."));
-			}
-			std::lock_guard<std::mutex> Lock(Table->mMutex);
-			if (Table->CountEntries() >= Table->mDesc.mMaxEntries)
-			{
-				return Failure<int>(Invalid("The shader table is at capacity."));
-			}
-			const auto Status =
-			    Device.GetProviderDevice().AddShaderTableEntry(Table->mNative, ExportName, NativeBindings, Category);
-			if (!Status)
-			{
-				return Failure<int>(Status);
-			}
-			const auto Unused = eastl::find(Table->mRecordTypes.begin(), Table->mRecordTypes.end(), eastl::nullopt);
-			const int Index = static_cast<int>(Unused - Table->mRecordTypes.begin());
-			*Unused = Category == 0 ? EArdaRHIShaderTableRecordType::Miss
-			    : Category == 1     ? EArdaRHIShaderTableRecordType::HitGroup
-			                        : EArdaRHIShaderTableRecordType::Callable;
-			return {Index, {}};
-		}
-	}
-
-	TArdaRHIResult<int> FArdaRHIDeviceImpl::AddShaderTableMiss(const FArdaRHIShaderTableRef& Table,
-	    const char* ExportName,
-	    const FArdaRHIBindingSetRef& LocalBindings)
-	{
-		return AddShaderTableEntry(*this, Table, ExportName, LocalBindings, 0);
-	}
-
-	TArdaRHIResult<int> FArdaRHIDeviceImpl::AddShaderTableHitGroup(const FArdaRHIShaderTableRef& Table,
-	    const char* ExportName,
-	    const FArdaRHIBindingSetRef& LocalBindings)
-	{
-		return AddShaderTableEntry(*this, Table, ExportName, LocalBindings, 1);
-	}
-
-	TArdaRHIResult<int> FArdaRHIDeviceImpl::AddShaderTableCallable(const FArdaRHIShaderTableRef& Table,
-	    const char* ExportName,
-	    const FArdaRHIBindingSetRef& LocalBindings)
-	{
-		return AddShaderTableEntry(*this, Table, ExportName, LocalBindings, 2);
 	}
 }

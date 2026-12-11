@@ -29,15 +29,18 @@ namespace arda
 	{
 		return static_cast<EArdaRHIPipeline>(static_cast<uint32_t>(A) | static_cast<uint32_t>(B));
 	}
+
 	constexpr EArdaRHIPipeline operator&(EArdaRHIPipeline A, EArdaRHIPipeline B) noexcept
 	{
 		return static_cast<EArdaRHIPipeline>(static_cast<uint32_t>(A) & static_cast<uint32_t>(B));
 	}
+
 	constexpr EArdaRHIPipeline& operator|=(EArdaRHIPipeline& A, EArdaRHIPipeline B) noexcept
 	{
 		A = A | B;
 		return A;
 	}
+
 	constexpr bool HasAnyFlags(EArdaRHIPipeline Value, EArdaRHIPipeline Flags) noexcept
 	{
 		return static_cast<uint32_t>(Value & Flags) != 0;
@@ -56,15 +59,18 @@ namespace arda
 	{
 		return static_cast<EArdaRHITransitionFlags>(static_cast<uint32_t>(A) | static_cast<uint32_t>(B));
 	}
+
 	constexpr EArdaRHITransitionFlags operator&(EArdaRHITransitionFlags A, EArdaRHITransitionFlags B) noexcept
 	{
 		return static_cast<EArdaRHITransitionFlags>(static_cast<uint32_t>(A) & static_cast<uint32_t>(B));
 	}
+
 	constexpr EArdaRHITransitionFlags& operator|=(EArdaRHITransitionFlags& A, EArdaRHITransitionFlags B) noexcept
 	{
 		A = A | B;
 		return A;
 	}
+
 	constexpr bool HasAnyFlags(EArdaRHITransitionFlags Value, EArdaRHITransitionFlags Flags) noexcept
 	{
 		return static_cast<uint32_t>(Value & Flags) != 0;
@@ -110,15 +116,18 @@ namespace arda
 	{
 		return static_cast<EArdaRHIResourceState>(static_cast<uint32_t>(A) | static_cast<uint32_t>(B));
 	}
+
 	constexpr EArdaRHIResourceState operator&(EArdaRHIResourceState A, EArdaRHIResourceState B) noexcept
 	{
 		return static_cast<EArdaRHIResourceState>(static_cast<uint32_t>(A) & static_cast<uint32_t>(B));
 	}
+
 	constexpr EArdaRHIResourceState& operator|=(EArdaRHIResourceState& A, EArdaRHIResourceState B) noexcept
 	{
 		A = A | B;
 		return A;
 	}
+
 	constexpr bool HasAnyFlags(EArdaRHIResourceState Value, EArdaRHIResourceState Flags) noexcept
 	{
 		return static_cast<uint32_t>(Value & Flags) != 0;

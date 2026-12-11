@@ -1,177 +1,80 @@
 #include "Graph/DefaultNodes/ArdaDependencyGraphNodes.h"
 #include "Graph/DefaultNodes/ArdaGraphicsOperations.h"
+#include "Graph/DefaultNodes/ArdaMemoryNodes.h"
+#include "Graph/Resources/ArdaGraphResourceValidation.h"
+#include <cmath>
 #include <mutex>
 
 namespace arda
 {
 	ARDA_DEFINE_GRAPH_NODE(FArdaGraphSyncNode, SyncNode);
-	ARDA_DEFINE_GRAPH_NODE(FArdaGraphReadbackNode, ReadbackNode);
-	ARDA_DEFINE_GRAPH_NODE(FArdaGraphClearNode, ClearNode);
-	ARDA_DEFINE_GRAPH_NODE(FArdaGraphCopyNode, CopyNode);
-	ARDA_DEFINE_GRAPH_NODE(FArdaGraphUploadNode, UploadNode);
+	ARDA_DEFINE_GRAPH_NODE(FArdaGraphBufferToTextureNode, BufferToTexture);
+	ARDA_DEFINE_GRAPH_NODE(FArdaGraphTextureToBufferNode, TextureToBuffer);
+	ARDA_DEFINE_GRAPH_NODE(FArdaRasterizeNode, Rasterize);
 
-	FArdaRHIStatus InitializeArdaTextureTransferNodes(FArdaNodeRegistry& Registry);
+	FArdaRHIStatus InitializeArdaMemoryNodes(FArdaNodeRegistry& Registry);
 
 	namespace
 	{
-		FArdaDependencyAccess Access(FArdaDependencyResourceHandle H, EArdaDependencyAccess A, EArdaRHIResourceState S)
+		template <typename ParametersType>
+		FArdaRHIStatus ResolveTransfer(FArdaDependencyResourceContext& Context, ParametersType& Parameters)
 		{
-			FArdaDependencyAccess R;
-			R.mResource = H;
-			R.mAccess = A;
-			R.mState = S;
-			return R;
-		}
-	}
-
-	FArdaDependencyNodeMetadata FArdaGraphUploadNode::GetMetadata()
-	{
-		return {"arda.upload", 1};
-	}
-
-	eastl::string FArdaGraphUploadNode::GetCanonicalKey(const FArdaParameters& P)
-	{
-		FArdaDependencyKeyBuilder K;
-		K.Resource(P.mDestination);
-		K.Value(P.mOffset);
-		K.Bytes(P.mBytes.data(), P.mBytes.size());
-		return K.Build();
-	}
-
-	FArdaDependencyNodeDesc FArdaGraphUploadNode::Describe(const FArdaParameters& P, const FArdaState& Prepared)
-	{
-		FArdaDependencyNodeDesc D;
-		auto A = Access(P.mDestination, EArdaDependencyAccess::Write, EArdaRHIResourceState::CopyDest);
-		A.mBufferRange = {P.mOffset, P.mBytes.size()};
-		D.mAccesses.push_back(A);
-		return D;
-	}
-
-	FArdaRHIStatus FArdaGraphUploadNode::Record(FArdaDependencyExecutionContext& C,
-	    const FArdaParameters& P,
-	    const FArdaState& Prepared,
-	    FArdaInstanceState& InstanceState)
-	{
-		auto B = C.GetBuffer(P.mDestination);
-		return C.GetCommands().WriteBuffer(*B, P.mBytes.data(), P.mBytes.size(), P.mOffset);
-	}
-
-	FArdaDependencyNodeMetadata FArdaGraphCopyNode::GetMetadata()
-	{
-		return {"arda.copy-buffer", 1};
-	}
-
-	FArdaRHIStatus FArdaGraphCopyNode::DeclareResources(FArdaDependencyResourceContext& C, FArdaParameters& P)
-	{
-		const auto* Source = C.Find(P.mSource);
-		if (!Source || Source->mbTexture ||
-		    Source->mExternalKind == EArdaGraphExternalResourceKind::AccelerationStructure)
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "Copy needs a valid source buffer.");
-		}
-		if (!P.mByteSize || P.mDestinationOffset > UINT64_MAX - P.mByteSize)
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "Invalid copy output size.");
-		}
-		auto D = Source->mBuffer;
-		// An inferred output needs ordinary GPU-writable storage, independent of the source's backing heap.
-		D.mCpuAccess = EArdaRHICpuAccess::None;
-		D.mbTiled = false;
-		if (P.mDestination)
-		{
-			const auto* Destination = C.Find(P.mDestination);
-			if (!Destination || Destination->mbTexture ||
-			    Destination->mExternalKind == EArdaGraphExternalResourceKind::AccelerationStructure)
+			const auto* Texture = Context.Find(Parameters.mTexture);
+			const auto* Buffer = Context.Find(Parameters.mBuffer);
+			if (!Texture || !Buffer || !Texture->mbTexture || Buffer->mbTexture ||
+			    Buffer->mExternalKind == EArdaGraphExternalResourceKind::AccelerationStructure)
 			{
-				return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "Copy needs a valid destination buffer.");
+				return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
+				    "A texture-buffer transfer requires resources of matching kinds from this graph.");
 			}
-			D = Destination->mBuffer;
+
+			FArdaRHITextureCopyExtent Extent;
+			if (auto Status = ValidateArdaRHITextureBufferCopy(ArdaGraphShapeDescription(Texture->mTexture),
+			        Parameters.mSlice,
+			        ArdaGraphShapeDescription(Buffer->mBuffer),
+			        Parameters.mLayout,
+			        Extent);
+			    !Status)
+			{
+				return Status;
+			}
+
+			Parameters.mRowBytes = uint64_t(Extent.mWidth) * GetArdaRHIFormatElementSize(Texture->mTexture.mFormat);
+			Parameters.mRowCount = uint64_t(Extent.mHeight) * Extent.mDepth;
+			const auto& Slice = Parameters.mSlice;
+			Parameters.mbWholeSubresource = !Slice.mX && !Slice.mY && !Slice.mZ &&
+			    Extent.mWidth == GetArdaRHITextureMipExtent(Texture->mTexture.mWidth, Slice.mMipLevel) &&
+			    Extent.mHeight == GetArdaRHITextureMipExtent(Texture->mTexture.mHeight, Slice.mMipLevel) &&
+			    Extent.mDepth == GetArdaRHITextureMipExtent(Texture->mTexture.mDepth, Slice.mMipLevel);
+			return {};
 		}
-		D.mByteSize = P.mDestinationOffset + P.mByteSize;
-		return C.Buffer(P.mDestination, "Destination", D);
-	}
 
-	eastl::string FArdaGraphCopyNode::GetCanonicalKey(const FArdaParameters& P)
-	{
-		FArdaDependencyKeyBuilder K;
-		K.Resource(P.mSource);
-		K.Resource(P.mDestination);
-		K.Value(P.mByteSize);
-		K.Value(P.mSourceOffset);
-		K.Value(P.mDestinationOffset);
-		return K.Build();
-	}
+		template <typename ParametersType>
+		FArdaDependencyNodeDesc DescribeTransfer(const ParametersType& Parameters, bool bToTexture)
+		{
+			// Texture hazards cover the copied subresource; buffer hazards exclude untouched row padding.
+			FArdaDependencyNodeDesc Desc;
+			FArdaDependencyAccess Texture{Parameters.mTexture,
+			    bToTexture
+			        ? (Parameters.mbWholeSubresource ? EArdaDependencyAccess::Write : EArdaDependencyAccess::ReadWrite)
+			        : EArdaDependencyAccess::Read,
+			    bToTexture ? EArdaRHIResourceState::CopyDest : EArdaRHIResourceState::CopySource};
+			Texture.mTextureRange =
+			    {Parameters.mSlice.mMipLevel, 1, Parameters.mSlice.mArraySlice, 1, Parameters.mSlice.mPlane, 1};
+			Desc.mAccesses.push_back(Texture);
 
-	FArdaDependencyNodeDesc FArdaGraphCopyNode::Describe(const FArdaParameters& P, const FArdaState& Prepared)
-	{
-		FArdaDependencyNodeDesc D;
-		auto S = Access(P.mSource, EArdaDependencyAccess::Read, EArdaRHIResourceState::CopySource);
-		auto T = Access(P.mDestination, EArdaDependencyAccess::Write, EArdaRHIResourceState::CopyDest);
-		S.mBufferRange = {P.mSourceOffset, P.mByteSize};
-		T.mBufferRange = {P.mDestinationOffset, P.mByteSize};
-		D.mAccesses = {S, T};
-		return D;
-	}
-
-	FArdaRHIStatus FArdaGraphCopyNode::Record(FArdaDependencyExecutionContext& C,
-	    const FArdaParameters& P,
-	    const FArdaState& Prepared,
-	    FArdaInstanceState& InstanceState)
-	{
-		return C.GetCommands().CopyBuffer(*C.GetBuffer(P.mDestination),
-		    P.mDestinationOffset,
-		    *C.GetBuffer(P.mSource),
-		    P.mSourceOffset,
-		    P.mByteSize);
-	}
-
-	FArdaDependencyNodeMetadata FArdaGraphClearNode::GetMetadata()
-	{
-		return {"arda.clear-buffer", 1};
-	}
-
-	eastl::string FArdaGraphClearNode::GetCanonicalKey(const FArdaParameters& P)
-	{
-		FArdaDependencyKeyBuilder K;
-		K.Resource(P.mDestination);
-		K.Value(P.mValue);
-		return K.Build();
-	}
-
-	FArdaRHIStatus FArdaGraphClearNode::Record(FArdaDependencyExecutionContext& C,
-	    const FArdaParameters& P,
-	    const FArdaState& Prepared,
-	    FArdaInstanceState& InstanceState)
-	{
-		return C.GetCommands().ClearBufferUInt(*C.GetBuffer(P.mDestination), P.mValue);
-	}
-
-	FArdaDependencyNodeMetadata FArdaGraphReadbackNode::GetMetadata()
-	{
-		return {"arda.readback", 1};
-	}
-
-	eastl::string FArdaGraphReadbackNode::GetCanonicalKey(const FArdaParameters& P)
-	{
-		FArdaDependencyKeyBuilder K;
-		K.Resource(P.mSource);
-		K.Value(reinterpret_cast<uintptr_t>(P.mDestination.get()));
-		return K.Build();
-	}
-
-	FArdaDependencyNodeDesc FArdaGraphReadbackNode::Describe(const FArdaParameters& P, const FArdaState& Prepared)
-	{
-		FArdaDependencyNodeDesc D;
-		D.mbSideEffect = true;
-		return D;
-	}
-
-	FArdaRHIStatus FArdaGraphReadbackNode::Record(FArdaDependencyExecutionContext& C,
-	    const FArdaParameters& P,
-	    const FArdaState& Prepared,
-	    FArdaInstanceState& InstanceState)
-	{
-		return C.ReadbackBuffer(P.mSource, P.mDestination);
+			const bool bContiguous = Parameters.mRowBytes == Parameters.mLayout.mRowPitch;
+			for (uint64_t Row = 0; Row < (bContiguous ? 1 : Parameters.mRowCount); ++Row)
+			{
+				FArdaDependencyAccess Buffer{Parameters.mBuffer,
+				    bToTexture ? EArdaDependencyAccess::Read : EArdaDependencyAccess::Write,
+				    bToTexture ? EArdaRHIResourceState::CopySource : EArdaRHIResourceState::CopyDest};
+				Buffer.mBufferRange = {Parameters.mLayout.mByteOffset + Row * Parameters.mLayout.mRowPitch,
+				    bContiguous ? Parameters.mRowCount * Parameters.mRowBytes : Parameters.mRowBytes};
+				Desc.mAccesses.push_back(Buffer);
+			}
+			return Desc;
+		}
 	}
 
 	FArdaDependencyNodeMetadata FArdaGraphSyncNode::GetMetadata()
@@ -179,14 +82,184 @@ namespace arda
 		return {"arda.sync", 1};
 	}
 
-	eastl::string FArdaGraphSyncNode::GetCanonicalKey(const FArdaParameters& P)
-	{
-		return eastl::string{};
-	}
-
-	FArdaDependencyNodeDesc FArdaGraphSyncNode::Describe(const FArdaParameters& P, const FArdaState& Prepared)
+	FArdaDependencyNodeDesc FArdaGraphSyncNode::Describe(const FArdaParameters&, const FArdaState&)
 	{
 		return FArdaDependencyNodeDesc{};
+	}
+
+	FArdaDependencyNodeMetadata FArdaGraphTextureToBufferNode::GetMetadata()
+	{
+		return {"arda.texture-to-buffer", 1};
+	}
+
+	FArdaRHIStatus FArdaGraphTextureToBufferNode::DeclareResources(FArdaDependencyResourceContext& Context,
+	    FArdaParameters& Parameters)
+	{
+		return ResolveTransfer(Context, Parameters);
+	}
+
+	FArdaDependencyNodeDesc FArdaGraphTextureToBufferNode::Describe(const FArdaParameters& Parameters,
+	    const FArdaState&)
+	{
+		return DescribeTransfer(Parameters, false);
+	}
+
+	FArdaRHIStatus FArdaGraphTextureToBufferNode::Record(FArdaDependencyExecutionContext& Context,
+	    const FArdaParameters& Parameters,
+	    const FArdaState&,
+	    FArdaInstanceState&)
+	{
+		return Context.GetCommands().CopyTextureToBuffer(*Context.GetBuffer(Parameters.mBuffer),
+		    Parameters.mLayout,
+		    *Context.GetTexture(Parameters.mTexture),
+		    Parameters.mSlice);
+	}
+
+	FArdaDependencyNodeMetadata FArdaGraphBufferToTextureNode::GetMetadata()
+	{
+		return {"arda.buffer-to-texture", 1};
+	}
+
+	FArdaRHIStatus FArdaGraphBufferToTextureNode::DeclareResources(FArdaDependencyResourceContext& Context,
+	    FArdaParameters& Parameters)
+	{
+		return ResolveTransfer(Context, Parameters);
+	}
+
+	FArdaDependencyNodeDesc FArdaGraphBufferToTextureNode::Describe(const FArdaParameters& Parameters,
+	    const FArdaState&)
+	{
+		return DescribeTransfer(Parameters, true);
+	}
+
+	FArdaRHIStatus FArdaGraphBufferToTextureNode::Record(FArdaDependencyExecutionContext& Context,
+	    const FArdaParameters& Parameters,
+	    const FArdaState&,
+	    FArdaInstanceState&)
+	{
+		return Context.GetCommands().CopyBufferToTexture(*Context.GetTexture(Parameters.mTexture),
+		    Parameters.mSlice,
+		    *Context.GetBuffer(Parameters.mBuffer),
+		    Parameters.mLayout);
+	}
+
+	FArdaDependencyNodeMetadata FArdaRasterizeNode::GetMetadata()
+	{
+		return {"graphics.rasterize", 2};
+	}
+
+	eastl::string FArdaRasterizeNode::GetCanonicalKey(const FArdaParameters& P)
+	{
+		FArdaDependencyKeyBuilder K;
+		K.Value(P.mConfig.mViewport.mMinX)
+		    .Value(P.mConfig.mViewport.mMaxX)
+		    .Value(P.mConfig.mViewport.mMinY)
+		    .Value(P.mConfig.mViewport.mMaxY)
+		    .Value(P.mConfig.mViewport.mMinZ)
+		    .Value(P.mConfig.mViewport.mMaxZ)
+		    .Value(P.mConfig.mDraw.mVertexCount)
+		    .Value(P.mConfig.mDraw.mInstanceCount)
+		    .Value(P.mConfig.mDraw.mStartIndex)
+		    .Value(P.mConfig.mDraw.mStartVertex)
+		    .Value(P.mConfig.mDraw.mStartInstance)
+		    .Value(P.mConfig.mScissor.mMinX)
+		    .Value(P.mConfig.mScissor.mMaxX)
+		    .Value(P.mConfig.mScissor.mMinY)
+		    .Value(P.mConfig.mScissor.mMaxY)
+		    .Value(P.mConfig.mRasterState.mFillMode)
+		    .Value(P.mConfig.mRasterState.mCullMode)
+		    .Value(P.mConfig.mRasterState.mbFrontCounterClockwise)
+		    .Value(P.mConfig.mRasterState.mbDepthClip)
+		    .Value(P.mConfig.mRasterState.mbScissor)
+		    .Value(P.mConfig.mDepthStencilState.mbDepthTest)
+		    .Value(P.mConfig.mDepthStencilState.mbDepthWrite)
+		    .Value(P.mConfig.mDepthStencilState.mDepthFunc)
+		    .Value(P.mConfig.mBlendState.mbAlphaToCoverage)
+		    .Value(P.mConfig.mTopology)
+		    .Value(P.mConfig.mPatchControlPoints);
+		for (const auto& T : P.mConfig.mBlendState.mTargets)
+		{
+			K.Value(T.mbEnable)
+			    .Value(T.mSourceColor)
+			    .Value(T.mDestinationColor)
+			    .Value(T.mSourceAlpha)
+			    .Value(T.mDestinationAlpha);
+		}
+		return K.Build();
+	}
+
+	FArdaRHIStatus FArdaRasterizeNode::Validate(const FArdaParameters& P)
+	{
+		const auto& V = P.mConfig.mViewport;
+		if (!std::isfinite(V.mMinX) || !std::isfinite(V.mMaxX) || !std::isfinite(V.mMinY) || !std::isfinite(V.mMaxY) ||
+		    !std::isfinite(V.mMinZ) || !std::isfinite(V.mMaxZ) || V.mMaxX <= V.mMinX || V.mMaxY <= V.mMinY ||
+		    V.mMinZ < 0.f || V.mMaxZ > 1.f || V.mMaxZ < V.mMinZ || V.mMinX < float(INT32_MIN) ||
+		    double(V.mMaxX) > double(INT32_MAX) || V.mMinY < float(INT32_MIN) || double(V.mMaxY) > double(INT32_MAX))
+		{
+			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
+			    "Rasterization requires a finite nonempty viewport.");
+		}
+		if (P.mConfig.mRasterState.mbScissor &&
+		    (P.mConfig.mScissor.mMaxX <= P.mConfig.mScissor.mMinX ||
+		        P.mConfig.mScissor.mMaxY <= P.mConfig.mScissor.mMinY))
+		{
+			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "Enabled raster scissor must be nonempty.");
+		}
+		if (P.mConfig.mTopology > EArdaRHIPrimitiveTopology::PatchList || !P.mConfig.mDraw.mInstanceCount ||
+		    (P.mConfig.mTopology == EArdaRHIPrimitiveTopology::PatchList
+		            ? !P.mConfig.mPatchControlPoints || P.mConfig.mPatchControlPoints > 32
+		            : P.mConfig.mPatchControlPoints != 0))
+		{
+			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
+			    "Rasterization requires a supported primitive topology and instance count.");
+		}
+		return {};
+	}
+
+	FArdaDependencyNodeDesc FArdaRasterizeNode::Describe(const FArdaParameters& P, const FArdaState&)
+	{
+		auto Config = eastl::make_shared<FArdaInductorPipelineConfiguration>();
+		auto& D = Config->mGraphics.mDesc;
+		D.mRasterState = P.mConfig.mRasterState;
+		D.mDepthStencilState = P.mConfig.mDepthStencilState;
+		D.mBlendState = P.mConfig.mBlendState;
+		D.mTopology = P.mConfig.mTopology;
+		D.mPatchControlPoints = P.mConfig.mPatchControlPoints;
+		FArdaDependencyNodeDesc Result;
+		Result.mbAutomaticRasterFamily = true;
+		FArdaInductorPipelineContribution C;
+		C.mConfiguration = eastl::move(Config);
+		Result.mPipelineStages.push_back(eastl::move(C));
+		return Result;
+	}
+
+	FArdaRHIStatus FArdaRasterizeNode::ConfigureGraphics(FArdaDependencyExecutionContext&,
+	    const FArdaParameters& P,
+	    const FArdaState&,
+	    FArdaInstanceState&,
+	    FArdaGraphicsWork& Work)
+	{
+		Work.mState.mViewports = {P.mConfig.mViewport};
+		Work.mState.mScissors = {P.mConfig.mRasterState.mbScissor
+		        ? P.mConfig.mScissor
+		        : FArdaRHIRect{int32_t(std::floor(P.mConfig.mViewport.mMinX)),
+		              int32_t(std::ceil(P.mConfig.mViewport.mMaxX)),
+		              int32_t(std::floor(P.mConfig.mViewport.mMinY)),
+		              int32_t(std::ceil(P.mConfig.mViewport.mMaxY))}};
+		if (P.mConfig.mDraw.mVertexCount)
+		{
+			Work.mDraw = P.mConfig.mDraw;
+		}
+		Work.mMeshletState.mViewports = Work.mState.mViewports;
+		Work.mMeshletState.mScissors = Work.mState.mScissors;
+		return {};
+	}
+
+	FArdaGraphBuffer FetchBuffer(FArdaGraphEdit& Edit,
+	    FArdaGraphStageValue Value,
+	    const FArdaStageBufferRequest& Request)
+	{
+		return Edit.FetchBuffer(Value, Request);
 	}
 
 	FArdaRHIStatus InitializeArdaBuiltinNodes(FArdaNodeRegistry& Registry)
@@ -196,34 +269,18 @@ namespace arda
 		std::call_once(Once,
 		    [&Registry]
 		    {
-			    if (Status)
+			    const auto Step = [&](FArdaRHIStatus Next)
 			    {
-				    Status = FArdaGraphUploadNode::Register(Registry);
-			    }
-			    if (Status)
-			    {
-				    Status = FArdaGraphCopyNode::Register(Registry);
-			    }
-			    if (Status)
-			    {
-				    Status = FArdaGraphClearNode::Register(Registry);
-			    }
-			    if (Status)
-			    {
-				    Status = FArdaGraphReadbackNode::Register(Registry);
-			    }
-			    if (Status)
-			    {
-				    Status = FArdaGraphSyncNode::Register(Registry);
-			    }
-			    if (Status)
-			    {
-				    Status = FArdaRasterizeNode::Register(Registry);
-			    }
-			    if (Status)
-			    {
-				    Status = InitializeArdaTextureTransferNodes(Registry);
-			    }
+				    if (Status)
+				    {
+					    Status = eastl::move(Next);
+				    }
+			    };
+			    Step(FArdaGraphSyncNode::Register(Registry));
+			    Step(FArdaRasterizeNode::Register(Registry));
+			    Step(FArdaGraphTextureToBufferNode::Register(Registry));
+			    Step(FArdaGraphBufferToTextureNode::Register(Registry));
+			    Step(InitializeArdaMemoryNodes(Registry));
 		    });
 		return Status;
 	}

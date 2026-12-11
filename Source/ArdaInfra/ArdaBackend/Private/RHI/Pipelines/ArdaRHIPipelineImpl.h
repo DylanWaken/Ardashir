@@ -52,36 +52,13 @@ namespace arda::detail
 			return mBackingMemorySize;
 		}
 
+		FArdaProviderObjectRef GetProviderObject() const override
+		{
+			return mNative;
+		}
+
 		FArdaRHIWorkGraphPipelineDesc mDesc;
 		FArdaProviderObjectRef mNative;
 		uint64_t mBackingMemorySize = 0;
 	};
-
-	template <typename Interface, typename Desc, EArdaRHIResourceType Type>
-	class TArdaLogicalState final : public FArdaResource, public Interface
-	{
-	public:
-		TArdaLogicalState(Desc Descriptor,
-		    const void* Owner,
-		    eastl::shared_ptr<FArdaLifetimeTracker> LifetimeTracker)
-		    : FArdaResource(Type, "CachedState", Owner, eastl::move(LifetimeTracker)),
-		      mDesc(eastl::move(Descriptor))
-		{
-		}
-
-		const Desc& GetDesc() const noexcept override
-		{
-			return mDesc;
-		}
-
-		Desc mDesc;
-	};
-
-	using FArdaRasterState =
-	    TArdaLogicalState<IArdaRHIRasterState, FArdaRHIRasterState, EArdaRHIResourceType::RasterState>;
-	using FArdaBlendState =
-	    TArdaLogicalState<IArdaRHIBlendState, FArdaRHIBlendState, EArdaRHIResourceType::BlendState>;
-	using FArdaDepthStencilState = TArdaLogicalState<IArdaRHIDepthStencilState,
-	    FArdaRHIDepthStencilState,
-	    EArdaRHIResourceType::DepthStencilState>;
 }

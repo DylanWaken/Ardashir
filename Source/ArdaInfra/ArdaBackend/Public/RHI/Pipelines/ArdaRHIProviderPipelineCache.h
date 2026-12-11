@@ -58,5 +58,6 @@ namespace arda
      */
 	[[nodiscard]] bool WriteArdaPipelineCacheBlob(const std::filesystem::path& Path,
 	    const eastl::string& BackendName,
-	    const uint8_t* Payload, size_t PayloadSize);
+	    const uint8_t* Payload,
+	    size_t PayloadSize);
 }

@@ -315,27 +315,21 @@ Set `ARDASHIR_ENABLE_TRACE=OFF` to compile trace instrumentation to no-ops.
 
 ## Trace captures
 
-Include `ArdaScopeTimer.h` and `ArdaTrace.h`, then bracket the work to capture:
+`ArdaTrace` emits Unreal Engine `.utrace` (Transport 4 / Protocol 7) streams compatible with **Unreal Insights**. Include `ArdaScopeTimer.h` and `ArdaTrace.h`, then bracket the work to capture:
 
 ```cpp
-arda::StartTraceCapture("frame.ardatrace");
+arda::StartTraceCapture("frame.utrace");
 {
+    ARDA_TRACE_FRAME_BEGIN(arda::EArdaTraceFrameType::Game);
     ARDA_NAMED_SCOPE_TIMER("Rendering");
     ARDA_TRACE_COUNTER("Visible Objects", VisibleObjectCount);
     RenderFrame();
+    ARDA_TRACE_FRAME_END(arda::EArdaTraceFrameType::Game);
 }
 arda::StopTraceCapture();
 ```
 
-Install Flask and launch the local offline viewer:
-
-```powershell
-python -m pip install -r Tools\ArdaTraceViewer\requirements.txt
-python Scripts\RunTraceViewer.py frame.ardatrace
-```
-
-The viewer binds to loopback by default. Open the displayed URL to inspect
-thread timelines, nested scopes, counters, markers, and aggregate statistics.
+Open `frame.utrace` directly in **Unreal Insights** (`UnrealInsights.exe`) to inspect CPU timing tracks, nested scopes, frames, counters, and bookmarks, or parse it programmatically with `arda::ReadTraceFile`.
 
 ## Native RHI triangle
 

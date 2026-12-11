@@ -15,11 +15,6 @@ namespace arda
 			return "FArdaDeduceResourceUsageRule";
 		}
 
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return true;
-		}
-
 		FArdaRHIStatus Preprocess(FArdaInductorGraph& Graph) const;
 	};
 }

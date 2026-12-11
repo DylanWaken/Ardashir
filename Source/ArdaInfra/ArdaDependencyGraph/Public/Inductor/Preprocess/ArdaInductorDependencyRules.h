@@ -12,11 +12,6 @@ namespace arda
 			return "FArdaValidateResourceAccessesRule";
 		}
 
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return true;
-		}
-
 		FArdaRHIStatus Preprocess(FArdaInductorGraph& Graph) const;
 	};
 
@@ -29,11 +24,6 @@ namespace arda
 			return "FArdaResolveDependenciesRule";
 		}
 
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return true;
-		}
-
 		FArdaRHIStatus Preprocess(FArdaInductorGraph& Graph) const;
 	};
 
@@ -44,11 +34,6 @@ namespace arda
 		static const char* GetRuleName() noexcept
 		{
 			return "FArdaValidateAcyclicRule";
-		}
-
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return true;
 		}
 
 		FArdaRHIStatus Preprocess(FArdaInductorGraph& Graph) const;

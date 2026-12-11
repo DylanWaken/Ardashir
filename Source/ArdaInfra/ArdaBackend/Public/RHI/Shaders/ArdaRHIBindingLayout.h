@@ -62,11 +62,6 @@ namespace arda
 		/** Stores the type. */
 		EArdaRHIBindingType mType = EArdaRHIBindingType::TextureSRV;
 
-		/**
-         * Compares two values for equality.
-         * @param O The o.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		bool operator==(const FArdaRHIBindingLayoutItem& O) const noexcept
 		{
 			return mSlot == O.mSlot && mArraySize == O.mArraySize && mType == O.mType;
@@ -87,11 +82,6 @@ namespace arda
 		/** Stores the debug name. */
 		eastl::string mDebugName;
 
-		/**
-         * Compares two values for equality.
-         * @param O The o.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		bool operator==(const FArdaRHIBindingLayoutDesc& O) const noexcept
 		{
 			return mVisibility == O.mVisibility && mRegisterSpace == O.mRegisterSpace &&
@@ -99,18 +89,8 @@ namespace arda
 		}
 	};
 
-	/**
-     * Tests for the requested h value.
-     * @param Value The value.
-     * @return The requested numeric value.
-     */
 	[[nodiscard]] size_t HashValue(const FArdaRHIBindingLayoutDesc& Value) noexcept;
 
-	/**
-     * Validates the descriptor.
-     * @param Value The value.
-     * @return A status describing whether the operation succeeded.
-     */
 	[[nodiscard]] FArdaRHIStatus Validate(const FArdaRHIBindingLayoutDesc& Value) noexcept;
 
 	// ================================
@@ -123,10 +103,6 @@ namespace arda
 	class IArdaRHIBindingLayout : public virtual IArdaRHIResource
 	{
 	public:
-		/**
-         * Returns the desc.
-         * @return A reference to the requested value.
-         */
 		[[nodiscard]] virtual const FArdaRHIBindingLayoutDesc& GetDesc() const noexcept = 0;
 
 		/** Returns immutable bindless semantics, or null for a fixed layout. */

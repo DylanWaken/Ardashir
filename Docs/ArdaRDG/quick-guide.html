@@ -117,7 +117,7 @@
 	{
 		return S;
 	}
-	if (auto S = Graph.CompileAndWait(); !S)
+	if (auto S = Graph.Compile(); !S)
 	{
 		return S;
 	}
@@ -125,7 +125,7 @@
 	// Replay the same compiled graph across frames.
 	for (unsigned Frame = 0; Frame &lt; 3; ++Frame)
 	{
-		const auto Run = Graph.ExecuteAndWait();
+		const auto Run = Graph.Execute();
 		if (!Run.mStatus)
 		{
 			return Run.mStatus;

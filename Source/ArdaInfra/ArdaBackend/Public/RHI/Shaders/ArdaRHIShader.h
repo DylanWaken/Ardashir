@@ -96,10 +96,6 @@ namespace arda
 	class IArdaRHIShader : public virtual IArdaRHIResource
 	{
 	public:
-		/**
-         * Returns the stage.
-         * @return The requested value.
-         */
 		[[nodiscard]] virtual EArdaRHIShaderStage GetStage() const noexcept = 0;
 
 		/** @return The declared parameter contract, or null for raw shaders without metadata. */
@@ -116,10 +112,5 @@ namespace arda
 		{
 			return 0;
 		}
-	};
-
-	/** Interface for shader library. */
-	class IArdaRHIShaderLibrary : public virtual IArdaRHIResource
-	{
 	};
 }

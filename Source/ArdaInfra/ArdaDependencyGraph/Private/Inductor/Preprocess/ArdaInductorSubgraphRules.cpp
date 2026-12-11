@@ -1,10 +1,8 @@
 #include "Inductor/Preprocess/ArdaInductorSubgraphRules.h"
 
-#include "Inductor/Preprocess/ArdaInductorSubgraphRulesInternal.h"
 #include "Inductor/Rules/ArdaInductorGraphInternal.h"
 
 #include "Graph/Node/ArdaDependencyGraphImpl.h"
-#include "Graph/Node/ArdaGraphEditOrdering.h"
 #include "Graph/Node/ArdaSubgraph.h"
 #include "Graph/Resources/ArdaGraphResourceValidation.h"
 
@@ -14,6 +12,12 @@
 
 namespace arda
 {
+	class FArdaSubgraphPreprocessor final
+	{
+	public:
+		static FArdaRHIStatus Expand(FArdaDependencyGraph& Graph);
+	};
+
 	namespace
 	{
 		FArdaRHIStatus MergeSubgraphUsage(FArdaDependencyResourceDesc& Storage,

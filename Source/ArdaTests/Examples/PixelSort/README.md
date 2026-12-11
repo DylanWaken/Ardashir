@@ -19,7 +19,7 @@ repository's root CMake project.
    under `Private/Nodes` implementing its hooks on `TArdaNodeDefinition`. Declarative
    node parameter schemas declare resource dependencies and shader bindings.
    The base owns registration, invocation and state lifetime; each node prepares its own operation. The
-   [noise node](Private/Nodes/ArdaPixelSortNoiseNode.cpp) owns its HLSL entry,
+   [noise node](Private/Nodes/ArdaPixelSortAuxiliaryNodes.cpp) owns its HLSL entry,
    layout and pipeline settings; the [sort node](Private/Nodes/ArdaPixelSortSortNode.cpp)
    invokes the registered operand through the generic native node hooks. It binds
    the declared graph textures and samples the current settings during preparation.

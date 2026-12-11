@@ -64,16 +64,8 @@ namespace arda
 	class IArdaRHIShaderTable : public virtual IArdaRHIResource
 	{
 	public:
-		/**
-         * Returns the desc.
-         * @return A reference to the requested value.
-         */
 		[[nodiscard]] virtual const FArdaRHIShaderTableDesc& GetDesc() const noexcept = 0;
 
-		/**
-         * Returns the entry count.
-         * @return The requested numeric value.
-         */
 		[[nodiscard]] virtual uint32_t GetEntryCount() const noexcept = 0;
 	};
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ArdaBackend.h"
+#include "ArdaExampleGlfwWindow.h"
 #include "ArdaMath.h"
 #include "RHI/Scheduling/ArdaSwapChain.h"
 #include "ArdaDependencyGraph.h"
@@ -115,9 +116,7 @@ namespace arda
 		eastl::vector<FArdaTensorSnapshot> mTensorSnapshots;
 
 		FArdaCornellBoxSettings mSettings;
-		FArdaVector3f mCameraPosition = {0.0f, -2.65f, 1.0f};
-		float mCameraYaw = 1.57079632679f;
-		float mCameraPitch = 0.0f;
+		FArdaExampleFreeCamera mCamera{{0.0f, -2.65f, 1.0f}, 1.57079632679f, 0.0f};
 		uint32_t mAccumulatedSamples = 0;
 		uint32_t mFrameIndex = 0;
 		bool mbSceneReady = false;

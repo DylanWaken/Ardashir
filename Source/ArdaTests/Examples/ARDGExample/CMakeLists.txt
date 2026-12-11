@@ -12,35 +12,15 @@ list(APPEND ARDG_EXAMPLE_SOURCES
     "${CMAKE_CURRENT_BINARY_DIR}/Generated/ArdaARDGExampleConfig.cpp")
 
 add_executable(ARDGExample ${ARDG_EXAMPLE_SOURCES})
-target_compile_features(ARDGExample PRIVATE cxx_std_17)
-target_compile_definitions(ARDGExample PRIVATE
-    GLFW_INCLUDE_NONE
-)
-if(ARDASHIR_BACKEND_VULKAN)
-    target_compile_definitions(ARDGExample PRIVATE ARDA_TEST_WITH_VULKAN)
-endif()
 target_include_directories(ARDGExample PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/Private"
     "${CMAKE_CURRENT_SOURCE_DIR}/Public"
 )
 target_precompile_headers(ARDGExample PRIVATE Private/ArdaARDGExamplePch.h)
 target_link_libraries(ARDGExample PRIVATE
-    ArdaExampleNodes
-    Ardashir::ArdaBackend
+    ArdaExampleSupport
     Ardashir::ArdaDependencyGraph
-    Ardashir::ArdaMath
-    glfw
 )
-
-if(WIN32)
-    target_compile_definitions(ARDGExample PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
-endif()
-
-if(TARGET Vulkan::Headers)
-    target_link_libraries(ARDGExample PRIVATE Vulkan::Headers)
-elseif(TARGET Vulkan-Headers)
-    target_link_libraries(ARDGExample PRIVATE Vulkan-Headers)
-endif()
 
 set_target_properties(ARDGExample PROPERTIES FOLDER "Ardashir/Tests/Examples/ARDGExample")
 

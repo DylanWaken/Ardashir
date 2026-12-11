@@ -45,8 +45,6 @@ namespace arda
 		static FArdaDependencyNodeRequirements GetRequirements(const FArdaParameters& Parameters);
 		/** Validates imported identities, distinct objects, matching kinds and build flags. */
 		static FArdaRHIStatus DeclareResources(FArdaDependencyResourceContext& Context, FArdaParameters& Parameters);
-		/** Encodes both full graph resource identities. */
-		static eastl::string GetCanonicalKey(const FArdaParameters& Parameters);
 		/** Validates build state/capacity and records the native clone. */
 		static FArdaRHIStatus Record(FArdaDependencyExecutionContext& Context,
 		    const FArdaParameters& Parameters,
@@ -69,8 +67,6 @@ namespace arda
 		static FArdaDependencyNodeRequirements GetRequirements(const FArdaParameters& Parameters);
 		/** Validates matching imported objects, completed source build and compaction descriptors. */
 		static FArdaRHIStatus DeclareResources(FArdaDependencyResourceContext& Context, FArdaParameters& Parameters);
-		/** Encodes both full graph resource identities. */
-		static eastl::string GetCanonicalKey(const FArdaParameters& Parameters);
 		/** Validates the completed compact-size query before recording native compaction. */
 		static FArdaRHIStatus Record(FArdaDependencyExecutionContext& Context,
 		    const FArdaParameters& Parameters,

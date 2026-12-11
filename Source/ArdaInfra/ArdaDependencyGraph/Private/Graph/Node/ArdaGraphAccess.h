@@ -5,7 +5,7 @@
 
 #include "Graph/Node/ArdaGraphEdit.h"
 #include "Graph/Node/ArdaDependencyGraphImpl.h"
-#include "Graph/Resources/ArdaGraphResourceIdentity.h"
+#include "Graph/Resources/ArdaGraphResourceValidation.h"
 
 namespace arda
 {

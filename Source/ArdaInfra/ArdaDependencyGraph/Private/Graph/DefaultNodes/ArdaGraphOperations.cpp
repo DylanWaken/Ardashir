@@ -1,17 +1,37 @@
 #include "Graph/DefaultNodes/ArdaGraphOperations.h"
-#include "Graph/Node/ArdaGraphAccess.h"
-#include "Graph/Resources/ArdaGraphResourceValidation.h"
-
 #include "Graph/DefaultNodes/ArdaDependencyGraphNodes.h"
 #include "Graph/DefaultNodes/ArdaMemoryNodes.h"
+#include "Graph/Node/ArdaGraphAccess.h"
+#include "Graph/Resources/ArdaGraphResourceValidation.h"
 #include "RHI/Scheduling/ArdaRHIResourceCopies.h"
-
 #include <EASTL/utility.h>
 
 namespace arda
 {
 	namespace
 	{
+		template <class ResultType, class CreateFn, class UseFn>
+		ResultType RecordResource(FArdaGraphEdit& Edit, CreateFn&& Create, UseFn&& Use)
+		{
+			if (!Edit.CanRecord())
+			{
+				return {};
+			}
+			auto Result = Create(FArdaGraphAccess::GetGraph(Edit));
+			Edit.ReportError(Result.mStatus);
+			return Result ? Use(Result.mValue) : ResultType{};
+		}
+
+		bool ValidateLifetime(FArdaGraphEdit& Edit, EArdaGraphResourceLifetime Lifetime)
+		{
+			if (Lifetime != EArdaGraphResourceLifetime::Transient && Lifetime != EArdaGraphResourceLifetime::Persistent)
+			{
+				Edit.ReportError(GraphInvalid("Invalid graph resource lifetime."));
+				return false;
+			}
+			return true;
+		}
+
 		template <class ResourceType, class ImportType, class UseType>
 		auto BindVersionedResource(FArdaGraphEdit& Edit,
 		    const TArdaRHIRef<ResourceType>& Resource,
@@ -28,8 +48,7 @@ namespace arda
 			}
 			if (!Resource || Name.empty())
 			{
-				Edit.ReportError(FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
-				    "Versioned imports require non-null storage and a nonempty name."));
+				Edit.ReportError(GraphInvalid("Versioned imports require non-null storage and a nonempty name."));
 				return FArdaResult{};
 			}
 			auto Handle = FArdaGraphAccess::FindPhysicalResource(FArdaGraphAccess::GetGraph(Edit),
@@ -38,8 +57,7 @@ namespace arda
 			const auto Named = Edit.GetGraph().FindResource(Name);
 			if (Named && Named != Handle)
 			{
-				Edit.ReportError(FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
-				    "A versioned import name already identifies different storage."));
+				Edit.ReportError(GraphInvalid("A versioned import name already identifies different storage."));
 				return FArdaResult{};
 			}
 			if (!Handle)
@@ -56,7 +74,6 @@ namespace arda
 			return Edit.GetStatus() ? Use(Handle) : FArdaResult{};
 		}
 
-		/** Texture has already been validated by the calling operation's UseTexture check. */
 		bool ResolveBufferLayout(FArdaGraphEdit& Edit,
 		    FArdaGraphTexture Texture,
 		    const FArdaRHITextureSlice& Slice,
@@ -84,23 +101,24 @@ namespace arda
 	    eastl::string Name,
 	    EArdaGraphResourceLifetime Lifetime)
 	{
-		if (!Edit.CanRecord())
-		{
-			return {};
-		}
-		if (Lifetime != EArdaGraphResourceLifetime::Transient && Lifetime != EArdaGraphResourceLifetime::Persistent)
-		{
-			Edit.ReportError(
-			    FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "Invalid graph resource lifetime."));
-			return {};
-		}
-		FArdaDependencyResourceDesc Desc;
-		Desc.mName = FArdaGraphAccess::ResolveResourceName(Edit, "buffer", eastl::move(Name));
-		Desc.mBuffer = Description;
-		Desc.mbPersistent = Lifetime == EArdaGraphResourceLifetime::Persistent;
-		auto Result = FArdaGraphAccess::CreateResource(FArdaGraphAccess::GetGraph(Edit), eastl::move(Desc));
-		Edit.ReportError(Result.mStatus);
-		return Result ? Edit.UseBuffer(Result.mValue) : FArdaGraphBuffer{};
+		return RecordResource<FArdaGraphBuffer>(
+		    Edit,
+		    [&](auto& Graph) -> TArdaRHIResult<FArdaDependencyResourceHandle>
+		    {
+			    if (!ValidateLifetime(Edit, Lifetime))
+			    {
+				    return {{}, Edit.GetStatus()};
+			    }
+			    FArdaDependencyResourceDesc Desc;
+			    Desc.mName = FArdaGraphAccess::ResolveResourceName(Edit, "buffer", eastl::move(Name));
+			    Desc.mBuffer = Description;
+			    Desc.mbPersistent = Lifetime == EArdaGraphResourceLifetime::Persistent;
+			    return FArdaGraphAccess::CreateResource(Graph, eastl::move(Desc));
+		    },
+		    [&](auto H)
+		    {
+			    return Edit.UseBuffer(H);
+		    });
 	}
 
 	FArdaGraphTexture AllocateTexture(FArdaGraphEdit& Edit,
@@ -108,24 +126,25 @@ namespace arda
 	    eastl::string Name,
 	    EArdaGraphResourceLifetime Lifetime)
 	{
-		if (!Edit.CanRecord())
-		{
-			return {};
-		}
-		if (Lifetime != EArdaGraphResourceLifetime::Transient && Lifetime != EArdaGraphResourceLifetime::Persistent)
-		{
-			Edit.ReportError(
-			    FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "Invalid graph resource lifetime."));
-			return {};
-		}
-		FArdaDependencyResourceDesc Desc;
-		Desc.mName = FArdaGraphAccess::ResolveResourceName(Edit, "texture", eastl::move(Name));
-		Desc.mbTexture = true;
-		Desc.mTexture = Description;
-		Desc.mbPersistent = Lifetime == EArdaGraphResourceLifetime::Persistent;
-		auto Result = FArdaGraphAccess::CreateResource(FArdaGraphAccess::GetGraph(Edit), eastl::move(Desc));
-		Edit.ReportError(Result.mStatus);
-		return Result ? Edit.UseTexture(Result.mValue) : FArdaGraphTexture{};
+		return RecordResource<FArdaGraphTexture>(
+		    Edit,
+		    [&](auto& Graph) -> TArdaRHIResult<FArdaDependencyResourceHandle>
+		    {
+			    if (!ValidateLifetime(Edit, Lifetime))
+			    {
+				    return {{}, Edit.GetStatus()};
+			    }
+			    FArdaDependencyResourceDesc Desc;
+			    Desc.mName = FArdaGraphAccess::ResolveResourceName(Edit, "texture", eastl::move(Name));
+			    Desc.mbTexture = true;
+			    Desc.mTexture = Description;
+			    Desc.mbPersistent = Lifetime == EArdaGraphResourceLifetime::Persistent;
+			    return FArdaGraphAccess::CreateResource(Graph, eastl::move(Desc));
+		    },
+		    [&](auto H)
+		    {
+			    return Edit.UseTexture(H);
+		    });
 	}
 
 	FArdaGraphBuffer AllocateInitializedBuffer(FArdaGraphEdit& Edit,
@@ -133,113 +152,130 @@ namespace arda
 	    eastl::vector<uint8_t> Bytes,
 	    eastl::string Name)
 	{
-		if (!Edit.CanRecord())
-		{
-			return {};
-		}
-		if (Bytes.empty())
-		{
-			Edit.ReportError(FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
-			    "Initialized buffers require a nonempty byte prefix."));
-			return {};
-		}
-		FArdaDependencyResourceDesc Desc;
-		Desc.mName = FArdaGraphAccess::ResolveResourceName(Edit, "buffer", eastl::move(Name));
-		Desc.mBuffer = Description;
-		Desc.mbPersistent = true;
-		Desc.mBufferInitializer = FArdaGraphBufferInitializer(eastl::move(Bytes));
-		auto Result = FArdaGraphAccess::CreateResource(FArdaGraphAccess::GetGraph(Edit), eastl::move(Desc));
-		Edit.ReportError(Result.mStatus);
-		return Result ? Edit.UseBuffer(Result.mValue) : FArdaGraphBuffer{};
+		return RecordResource<FArdaGraphBuffer>(
+		    Edit,
+		    [&](auto& Graph) -> TArdaRHIResult<FArdaDependencyResourceHandle>
+		    {
+			    if (Bytes.empty())
+			    {
+				    return {{}, GraphInvalid("Initialized buffers require a nonempty byte prefix.")};
+			    }
+			    FArdaDependencyResourceDesc Desc;
+			    Desc.mName = FArdaGraphAccess::ResolveResourceName(Edit, "buffer", eastl::move(Name));
+			    Desc.mBuffer = Description;
+			    Desc.mbPersistent = true;
+			    Desc.mBufferInitializer = FArdaGraphBufferInitializer(eastl::move(Bytes));
+			    return FArdaGraphAccess::CreateResource(Graph, eastl::move(Desc));
+		    },
+		    [&](auto H)
+		    {
+			    return Edit.UseBuffer(H);
+		    });
 	}
 
 	FArdaGraphBuffer BindBuffer(FArdaGraphEdit& Edit, FArdaRHIBufferRef Buffer, eastl::string Name)
 	{
-		if (!Edit.CanRecord())
-		{
-			return {};
-		}
-		auto Result =
-		    FArdaGraphAccess::ImportBuffer(FArdaGraphAccess::GetGraph(Edit), eastl::move(Name), eastl::move(Buffer));
-		Edit.ReportError(Result.mStatus);
-		return Result ? Edit.UseBuffer(Result.mValue) : FArdaGraphBuffer{};
+		return RecordResource<FArdaGraphBuffer>(
+		    Edit,
+		    [&](auto& Graph)
+		    {
+			    return FArdaGraphAccess::ImportBuffer(Graph, eastl::move(Name), eastl::move(Buffer));
+		    },
+		    [&](auto H)
+		    {
+			    return Edit.UseBuffer(H);
+		    });
 	}
 
 	FArdaGraphBuffer DeclareExternalBuffer(FArdaGraphEdit& Edit, const FArdaRHIBufferDesc& Expected, eastl::string Name)
 	{
-		if (!Edit.CanRecord())
-		{
-			return {};
-		}
-		FArdaDependencyResourceDesc Desc;
-		Desc.mName = eastl::move(Name);
-		Desc.mBuffer = Expected;
-		Desc.mExternalKind = EArdaGraphExternalResourceKind::Buffer;
-		auto Result = FArdaGraphAccess::CreateResource(FArdaGraphAccess::GetGraph(Edit), eastl::move(Desc));
-		Edit.ReportError(Result.mStatus);
-		return Result ? Edit.UseBuffer(Result.mValue) : FArdaGraphBuffer{};
+		return RecordResource<FArdaGraphBuffer>(
+		    Edit,
+		    [&](auto& Graph)
+		    {
+			    FArdaDependencyResourceDesc Desc;
+			    Desc.mName = eastl::move(Name);
+			    Desc.mBuffer = Expected;
+			    Desc.mExternalKind = EArdaGraphExternalResourceKind::Buffer;
+			    return FArdaGraphAccess::CreateResource(Graph, eastl::move(Desc));
+		    },
+		    [&](auto H)
+		    {
+			    return Edit.UseBuffer(H);
+		    });
 	}
 
 	FArdaGraphTexture DeclareExternalTexture(FArdaGraphEdit& Edit,
 	    const FArdaRHITextureDesc& Expected,
 	    eastl::string Name)
 	{
-		if (!Edit.CanRecord())
-		{
-			return {};
-		}
-		FArdaDependencyResourceDesc Desc;
-		Desc.mName = eastl::move(Name);
-		Desc.mTexture = Expected;
-		Desc.mbTexture = true;
-		Desc.mExternalKind = EArdaGraphExternalResourceKind::Texture;
-		auto Result = FArdaGraphAccess::CreateResource(FArdaGraphAccess::GetGraph(Edit), eastl::move(Desc));
-		Edit.ReportError(Result.mStatus);
-		return Result ? Edit.UseTexture(Result.mValue) : FArdaGraphTexture{};
+		return RecordResource<FArdaGraphTexture>(
+		    Edit,
+		    [&](auto& Graph)
+		    {
+			    FArdaDependencyResourceDesc Desc;
+			    Desc.mName = eastl::move(Name);
+			    Desc.mTexture = Expected;
+			    Desc.mbTexture = true;
+			    Desc.mExternalKind = EArdaGraphExternalResourceKind::Texture;
+			    return FArdaGraphAccess::CreateResource(Graph, eastl::move(Desc));
+		    },
+		    [&](auto H)
+		    {
+			    return Edit.UseTexture(H);
+		    });
 	}
 
 	FArdaGraphAccelerationStructure DeclareExternalAccelerationStructure(FArdaGraphEdit& Edit,
 	    const FArdaRHIAccelStructDesc& Expected,
 	    eastl::string Name)
 	{
-		if (!Edit.CanRecord())
-		{
-			return {};
-		}
-		FArdaDependencyResourceDesc Desc;
-		Desc.mName = eastl::move(Name);
-		Desc.mAccelerationStructure = ArdaGraphAccelerationStructureShape(Expected);
-		Desc.mExternalKind = EArdaGraphExternalResourceKind::AccelerationStructure;
-		auto Result = FArdaGraphAccess::CreateResource(FArdaGraphAccess::GetGraph(Edit), eastl::move(Desc));
-		Edit.ReportError(Result.mStatus);
-		return Result ? Edit.UseAccelerationStructure(Result.mValue) : FArdaGraphAccelerationStructure{};
+		return RecordResource<FArdaGraphAccelerationStructure>(
+		    Edit,
+		    [&](auto& Graph)
+		    {
+			    FArdaDependencyResourceDesc Desc;
+			    Desc.mName = eastl::move(Name);
+			    Desc.mAccelerationStructure = ArdaGraphAccelerationStructureShape(Expected);
+			    Desc.mExternalKind = EArdaGraphExternalResourceKind::AccelerationStructure;
+			    return FArdaGraphAccess::CreateResource(Graph, eastl::move(Desc));
+		    },
+		    [&](auto H)
+		    {
+			    return Edit.UseAccelerationStructure(H);
+		    });
 	}
 
 	FArdaGraphTexture BindTexture(FArdaGraphEdit& Edit, FArdaRHITextureRef Texture, eastl::string Name)
 	{
-		if (!Edit.CanRecord())
-		{
-			return {};
-		}
-		auto Result =
-		    FArdaGraphAccess::ImportTexture(FArdaGraphAccess::GetGraph(Edit), eastl::move(Name), eastl::move(Texture));
-		Edit.ReportError(Result.mStatus);
-		return Result ? Edit.UseTexture(Result.mValue) : FArdaGraphTexture{};
+		return RecordResource<FArdaGraphTexture>(
+		    Edit,
+		    [&](auto& Graph)
+		    {
+			    return FArdaGraphAccess::ImportTexture(Graph, eastl::move(Name), eastl::move(Texture));
+		    },
+		    [&](auto H)
+		    {
+			    return Edit.UseTexture(H);
+		    });
 	}
 
 	FArdaGraphAccelerationStructure BindAccelerationStructure(FArdaGraphEdit& Edit,
 	    FArdaRHIAccelStructRef AccelerationStructure,
 	    eastl::string Name)
 	{
-		if (!Edit.CanRecord())
-		{
-			return {};
-		}
-		auto Result = FArdaGraphAccess::ImportAccelerationStructure(FArdaGraphAccess::GetGraph(Edit),
-		    eastl::move(Name),
-		    eastl::move(AccelerationStructure));
-		Edit.ReportError(Result.mStatus);
-		return Result ? Edit.UseAccelerationStructure(Result.mValue) : FArdaGraphAccelerationStructure{};
+		return RecordResource<FArdaGraphAccelerationStructure>(
+		    Edit,
+		    [&](auto& Graph)
+		    {
+			    return FArdaGraphAccess::ImportAccelerationStructure(Graph,
+			        eastl::move(Name),
+			        eastl::move(AccelerationStructure));
+		    },
+		    [&](auto H)
+		    {
+			    return Edit.UseAccelerationStructure(H);
+		    });
 	}
 
 	FArdaGraphBuffer BindBuffer(FArdaGraphEdit& Edit, FArdaRHIBufferRef Buffer, eastl::string Name, uint64_t Revision)
@@ -313,11 +349,7 @@ namespace arda
 		{
 			return {};
 		}
-		FArdaMemoryUploadBufferParameters Parameters;
-		Parameters.mDestination = Destination.GetHandle();
-		Parameters.mBytes = eastl::move(Bytes);
-		Parameters.mDestinationOffset = DestinationOffset;
-		UploadBuffer(Edit, eastl::move(Parameters));
+		UploadBuffer(Edit, {Destination.GetHandle(), eastl::move(Bytes), DestinationOffset});
 		return Edit.GetStatus() ? Destination : FArdaGraphBuffer{};
 	}
 
@@ -330,11 +362,7 @@ namespace arda
 		{
 			return {};
 		}
-		FArdaMemoryUploadTextureParameters Parameters;
-		Parameters.mDestination = Destination.GetHandle();
-		Parameters.mBytes = eastl::move(Bytes);
-		Parameters.mSlice = Slice;
-		UploadTexture(Edit, eastl::move(Parameters));
+		UploadTexture(Edit, {Destination.GetHandle(), eastl::move(Bytes), Slice});
 		return Edit.GetStatus() ? Destination : FArdaGraphTexture{};
 	}
 
@@ -349,13 +377,7 @@ namespace arda
 		{
 			return {};
 		}
-		FArdaMemoryCopyBufferParameters Parameters;
-		Parameters.mSource = Source.GetHandle();
-		Parameters.mDestination = Destination.GetHandle();
-		Parameters.mByteSize = ByteSize;
-		Parameters.mSourceOffset = SourceOffset;
-		Parameters.mDestinationOffset = DestinationOffset;
-		CopyBuffer(Edit, eastl::move(Parameters));
+		CopyBuffer(Edit, {Source.GetHandle(), Destination.GetHandle(), ByteSize, SourceOffset, DestinationOffset});
 		return Edit.GetStatus() ? Destination : FArdaGraphBuffer{};
 	}
 
@@ -369,12 +391,7 @@ namespace arda
 		{
 			return {};
 		}
-		FArdaMemoryCopyTextureParameters Parameters;
-		Parameters.mSource = Source.GetHandle();
-		Parameters.mDestination = Destination.GetHandle();
-		Parameters.mSourceSlice = SourceSlice;
-		Parameters.mDestinationSlice = DestinationSlice;
-		CopyTexture(Edit, eastl::move(Parameters));
+		CopyTexture(Edit, {Source.GetHandle(), Destination.GetHandle(), SourceSlice, DestinationSlice});
 		return Edit.GetStatus() ? Destination : FArdaGraphTexture{};
 	}
 
@@ -384,20 +401,12 @@ namespace arda
 	    FArdaRHITextureSlice DestinationSlice,
 	    FArdaRHITextureBufferLayout SourceLayout)
 	{
-		if (!Edit.CanRecord() || !Edit.UseBuffer(Source.GetHandle()) || !Edit.UseTexture(Destination.GetHandle()))
+		if (!Edit.CanRecord() || !Edit.UseBuffer(Source.GetHandle()) || !Edit.UseTexture(Destination.GetHandle()) ||
+		    !ResolveBufferLayout(Edit, Destination, DestinationSlice, SourceLayout))
 		{
 			return {};
 		}
-		if (!ResolveBufferLayout(Edit, Destination, DestinationSlice, SourceLayout))
-		{
-			return {};
-		}
-		FArdaGraphBufferToTextureParameters Parameters;
-		Parameters.mBuffer = Source.GetHandle();
-		Parameters.mTexture = Destination.GetHandle();
-		Parameters.mLayout = SourceLayout;
-		Parameters.mSlice = DestinationSlice;
-		BufferToTexture(Edit, eastl::move(Parameters));
+		BufferToTexture(Edit, {Destination.GetHandle(), DestinationSlice, Source.GetHandle(), SourceLayout});
 		return Edit.GetStatus() ? Destination : FArdaGraphTexture{};
 	}
 
@@ -407,20 +416,12 @@ namespace arda
 	    FArdaRHITextureSlice SourceSlice,
 	    FArdaRHITextureBufferLayout DestinationLayout)
 	{
-		if (!Edit.CanRecord() || !Edit.UseTexture(Source.GetHandle()) || !Edit.UseBuffer(Destination.GetHandle()))
+		if (!Edit.CanRecord() || !Edit.UseTexture(Source.GetHandle()) || !Edit.UseBuffer(Destination.GetHandle()) ||
+		    !ResolveBufferLayout(Edit, Source, SourceSlice, DestinationLayout))
 		{
 			return {};
 		}
-		if (!ResolveBufferLayout(Edit, Source, SourceSlice, DestinationLayout))
-		{
-			return {};
-		}
-		FArdaGraphTextureToBufferParameters Parameters;
-		Parameters.mTexture = Source.GetHandle();
-		Parameters.mBuffer = Destination.GetHandle();
-		Parameters.mSlice = SourceSlice;
-		Parameters.mLayout = DestinationLayout;
-		TextureToBuffer(Edit, eastl::move(Parameters));
+		TextureToBuffer(Edit, {Source.GetHandle(), SourceSlice, Destination.GetHandle(), DestinationLayout});
 		return Edit.GetStatus() ? Destination : FArdaGraphBuffer{};
 	}
 
@@ -433,10 +434,7 @@ namespace arda
 		{
 			return {};
 		}
-		FArdaMemoryCopyAccelerationStructureParameters Parameters;
-		Parameters.mSource = Source;
-		Parameters.mDestination = Destination;
-		CopyAccelerationStructure(Edit, eastl::move(Parameters));
+		CopyAccelerationStructure(Edit, {Source, Destination});
 		return Edit.GetStatus() ? Destination : FArdaGraphAccelerationStructure{};
 	}
 
@@ -446,10 +444,7 @@ namespace arda
 		{
 			return {};
 		}
-		FArdaMemoryClearBufferParameters Parameters;
-		Parameters.mDestination = Destination;
-		Parameters.mValue = Value;
-		ClearBuffer(Edit, eastl::move(Parameters));
+		ClearBuffer(Edit, {Destination, Value});
 		return Edit.GetStatus() ? Destination : FArdaGraphBuffer{};
 	}
 
@@ -462,11 +457,7 @@ namespace arda
 		{
 			return {};
 		}
-		FArdaMemoryClearTextureParameters Parameters;
-		Parameters.mDestination = Destination.GetHandle();
-		Parameters.mColor = Color;
-		Parameters.mRange = Range;
-		ClearTexture(Edit, eastl::move(Parameters));
+		ClearTexture(Edit, {Destination.GetHandle(), Color, Range});
 		return Edit.GetStatus() ? Destination : FArdaGraphTexture{};
 	}
 
@@ -491,12 +482,7 @@ namespace arda
 			return {};
 		}
 		auto Bytes = eastl::make_shared<eastl::vector<uint8_t>>();
-		FArdaMemoryReadbackBufferParameters Parameters;
-		Parameters.mSource = Source.GetHandle();
-		Parameters.mDestination = Bytes;
-		Parameters.mSourceOffset = SourceOffset;
-		Parameters.mByteSize = ByteSize;
-		ReadbackBuffer(Edit, eastl::move(Parameters));
+		ReadbackBuffer(Edit, {Source.GetHandle(), Bytes, SourceOffset, ByteSize});
 		return Edit.GetStatus() ? Bytes : eastl::shared_ptr<eastl::vector<uint8_t>>{};
 	}
 
@@ -509,11 +495,7 @@ namespace arda
 			return {};
 		}
 		auto Bytes = eastl::make_shared<eastl::vector<uint8_t>>();
-		FArdaMemoryReadbackTextureParameters Parameters;
-		Parameters.mSource = Source.GetHandle();
-		Parameters.mDestination = Bytes;
-		Parameters.mSlice = Slice;
-		ReadbackTexture(Edit, eastl::move(Parameters));
+		ReadbackTexture(Edit, {Source.GetHandle(), Bytes, Slice});
 		return Edit.GetStatus() ? Bytes : eastl::shared_ptr<eastl::vector<uint8_t>>{};
 	}
 }

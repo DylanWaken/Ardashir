@@ -8,7 +8,6 @@
 #include "RHI/Scheduling/ArdaRHIQueueTypes.h"
 #include "RHI/Scheduling/ArdaRHIResourceStates.h"
 
-
 namespace arda
 {
 	// ================================

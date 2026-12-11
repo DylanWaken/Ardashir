@@ -19,18 +19,8 @@ namespace arda
 	{
 	public:
 		// ================================
-		// Native operations and CUDA dispatch
+		// CUDA dispatch
 		// ================================
-
-		/**
-		 * Record a supported backend-defined operation without submitting it. Check its ID,
-		 * payload type, resource states, and representation before recording. Keep a copy of
-		 * the packet for the recording and through each successful submission's retirement.
-		 */
-		virtual FArdaRHIStatus RecordNativeOperation(const eastl::shared_ptr<const FArdaProviderNativeOperation>&)
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Native operation recording is unavailable.");
-		}
 
 		/** Records a nonempty CUDA batch on one stream, with one graphics handoff/capture.
          * Bindings contain all views used by the ordered kernels and external calls. Each
@@ -78,7 +68,8 @@ namespace arda
 		    const FArdaRHITextureSlice& DestinationSlice,
 		    const FArdaProviderObjectRef& Source,
 		    const FArdaRHITextureDesc& SourceDesc,
-		    const FArdaRHITextureSlice& SourceSlice) = 0;
+		    const FArdaRHITextureSlice& SourceSlice,
+		    const FArdaRHITextureCopyExtent& Extent) = 0;
 
 		/** Optional pitched GPU buffer-to-texture copy; unsupported providers reject explicitly. */
 		virtual FArdaRHIStatus CopyBufferToTexture(const FArdaProviderObjectRef&,
@@ -86,7 +77,8 @@ namespace arda
 		    const FArdaRHITextureSlice&,
 		    const FArdaProviderObjectRef&,
 		    const FArdaRHIBufferDesc&,
-		    const FArdaRHITextureBufferLayout&)
+		    const FArdaRHITextureBufferLayout&,
+		    const FArdaRHITextureCopyExtent&)
 		{
 			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
 			    "This provider does not support buffer-to-texture copies.");
@@ -98,7 +90,8 @@ namespace arda
 		    const FArdaRHITextureBufferLayout&,
 		    const FArdaProviderObjectRef&,
 		    const FArdaRHITextureDesc&,
-		    const FArdaRHITextureSlice&)
+		    const FArdaRHITextureSlice&,
+		    const FArdaRHITextureCopyExtent&)
 		{
 			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
 			    "This provider does not support texture-to-buffer copies.");
@@ -109,19 +102,22 @@ namespace arda
 		    const FArdaRHITextureSlice& DestinationSlice,
 		    const FArdaProviderObjectRef& Source,
 		    const FArdaRHITextureDesc& SourceDesc,
-		    const FArdaRHITextureSlice& SourceSlice) = 0;
+		    const FArdaRHITextureSlice& SourceSlice,
+		    const FArdaRHITextureCopyExtent& Extent) = 0;
 		virtual FArdaRHIStatus CopyTextureToStaging(const FArdaProviderObjectRef& Destination,
 		    const FArdaRHIStagingTextureDesc& DestinationDesc,
 		    const FArdaRHITextureSlice& DestinationSlice,
 		    const FArdaProviderObjectRef& Source,
 		    const FArdaRHITextureDesc& SourceDesc,
-		    const FArdaRHITextureSlice& SourceSlice) = 0;
+		    const FArdaRHITextureSlice& SourceSlice,
+		    const FArdaRHITextureCopyExtent& Extent) = 0;
 		virtual FArdaRHIStatus CopyTextureFromStaging(const FArdaProviderObjectRef& Destination,
 		    const FArdaRHITextureDesc& DestinationDesc,
 		    const FArdaRHITextureSlice& DestinationSlice,
 		    const FArdaProviderObjectRef& Source,
 		    const FArdaRHIStagingTextureDesc& SourceDesc,
-		    const FArdaRHITextureSlice& SourceSlice) = 0;
+		    const FArdaRHITextureSlice& SourceSlice,
+		    const FArdaRHITextureCopyExtent& Extent) = 0;
 
 		// ================================
 		// Resource clears

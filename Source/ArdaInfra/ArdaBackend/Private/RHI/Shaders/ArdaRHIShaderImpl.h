@@ -5,7 +5,6 @@
 #include "RHI/Pipelines/ArdaRHIRayTracingPipeline.h"
 #include "RHI/Shaders/ArdaShaderIdentity.h"
 #include "RHI/Shaders/ArdaRHIShaderTable.h"
-#include "RHI/Shaders/ArdaRHIShaderBundle.h"
 #include "RHI/Shaders/ArdaRHIDescriptorTable.h"
 #include "RHI/Shaders/ArdaRHIInputLayout.h"
 #include <EASTL/algorithm.h>
@@ -70,26 +69,18 @@ namespace arda::detail
 			return mNative ? mNative->GetDescriptorBaseIndex() : 0u;
 		}
 
+		FArdaProviderObjectRef GetProviderObject() const override
+		{
+			std::lock_guard<std::mutex> Lock(mMutex);
+			return mNative;
+		}
+
 		FArdaRHIBindingSetDesc mDesc;
 		FArdaProviderObjectRef mNative;
 		uint32_t mCapacity = 0;
 		uint32_t mMaxCapacity = 0;
 		mutable std::mutex mMutex;
 	};
-
-	inline FArdaProviderObjectRef CaptureNativeBindings(const FArdaResource* Resource)
-	{
-		if (const auto* Set = dynamic_cast<const FArdaBindingSet*>(Resource))
-		{
-			return Set->mNative;
-		}
-		if (const auto* Table = dynamic_cast<const FArdaDescriptorTable*>(Resource))
-		{
-			std::lock_guard<std::mutex> Lock(Table->mMutex);
-			return Table->mNative;
-		}
-		return {};
-	}
 
 	class FArdaShaderTable final : public FArdaResource, public IArdaRHIShaderTable
 	{
@@ -135,38 +126,17 @@ namespace arda::detail
 			           EArdaRHIShaderTableRecordType::RayGeneration) != mRecordTypes.end();
 		}
 
+		FArdaProviderObjectRef GetProviderObject() const override
+		{
+			std::lock_guard<std::mutex> Lock(mMutex);
+			return mNative;
+		}
+
 		FArdaRHIShaderTableDesc mDesc;
 		FArdaRHIRayTracingPipelineRef mPipeline;
 		FArdaProviderObjectRef mNative;
 		mutable std::mutex mMutex;
 		eastl::vector<eastl::optional<EArdaRHIShaderTableRecordType>> mRecordTypes;
-	};
-
-	class FArdaShaderBundle final : public FArdaResource, public IArdaRHIShaderBundle
-	{
-	public:
-		FArdaShaderBundle(FArdaRHIShaderBundleDesc Desc,
-		    const void* Owner,
-		    eastl::shared_ptr<FArdaLifetimeTracker> LifetimeTracker)
-		    : FArdaResource(EArdaRHIResourceType::ShaderBundle, Desc.mDebugName, Owner, eastl::move(LifetimeTracker)),
-		      mDesc(eastl::move(Desc))
-		{
-		}
-
-		const FArdaRHIShaderBundleDesc& GetDesc() const noexcept override
-		{
-			return mDesc;
-		}
-
-		uint32_t GetRecordCount() const noexcept override
-		{
-			std::lock_guard<std::mutex> Lock(mMutex);
-			return static_cast<uint32_t>(mRecords.size());
-		}
-
-		FArdaRHIShaderBundleDesc mDesc;
-		eastl::vector<FArdaRHIShaderBundleRecord> mRecords;
-		mutable std::mutex mMutex;
 	};
 
 	class FArdaShader final : public FArdaResource, public IArdaRHIShader
@@ -200,27 +170,16 @@ namespace arda::detail
 			return mParameterMetadata;
 		}
 
+		FArdaProviderObjectRef GetProviderObject() const override
+		{
+			return mNative;
+		}
+
 		EArdaRHIShaderStage mStage = EArdaRHIShaderStage::None;
 		eastl::string mEntryPoint;
 		uint64_t mPersistentCacheHash = 0;
 		const FArdaShaderParameterMetadata* mParameterMetadata = nullptr;
 		FArdaProviderObjectRef mNative;
-	};
-
-	class FArdaShaderLibrary final : public FArdaResource, public IArdaRHIShaderLibrary
-	{
-	public:
-		FArdaShaderLibrary(const void* Bytecode,
-		    size_t Size,
-		    const char* Name,
-		    const void* Owner,
-		    eastl::shared_ptr<FArdaLifetimeTracker> LifetimeTracker)
-		    : FArdaResource(EArdaRHIResourceType::ShaderLibrary, Name ? Name : "", Owner, eastl::move(LifetimeTracker)),
-		      mBytecode(static_cast<const uint8_t*>(Bytecode), static_cast<const uint8_t*>(Bytecode) + Size)
-		{
-		}
-
-		eastl::vector<uint8_t> mBytecode;
 	};
 
 	class FArdaInputLayout final : public FArdaResource, public IArdaRHIInputLayout

@@ -169,7 +169,8 @@ namespace arda::detail
 		{
 			return Invalid("A texture subresource cannot be copied onto itself.");
 		}
-		return mNative->CopyTexture(Dst->mNative, Dst->mDesc, DestinationSlice, Src->mNative, Src->mDesc, SourceSlice);
+		return mNative
+		    ->CopyTexture(Dst->mNative, Dst->mDesc, DestinationSlice, Src->mNative, Src->mDesc, SourceSlice, Extent);
 	}
 
 	FArdaRHIStatus FArdaCommandList::CopyBufferToTexture(IArdaRHITexture& Destination,
@@ -199,8 +200,13 @@ namespace arda::detail
 		{
 			return Status;
 		}
-		return mNative
-		    ->CopyBufferToTexture(Dst->mNative, Dst->mDesc, DestinationSlice, Src->mNative, Src->mDesc, SourceLayout);
+		return mNative->CopyBufferToTexture(Dst->mNative,
+		    Dst->mDesc,
+		    DestinationSlice,
+		    Src->mNative,
+		    Src->mDesc,
+		    SourceLayout,
+		    Extent);
 	}
 
 	FArdaRHIStatus FArdaCommandList::CopyTextureToBuffer(IArdaRHIBuffer& Destination,
@@ -230,8 +236,13 @@ namespace arda::detail
 		{
 			return Status;
 		}
-		return mNative
-		    ->CopyTextureToBuffer(Dst->mNative, Dst->mDesc, DestinationLayout, Src->mNative, Src->mDesc, SourceSlice);
+		return mNative->CopyTextureToBuffer(Dst->mNative,
+		    Dst->mDesc,
+		    DestinationLayout,
+		    Src->mNative,
+		    Src->mDesc,
+		    SourceSlice,
+		    Extent);
 	}
 
 	FArdaRHIStatus FArdaCommandList::ResolveTexture(IArdaRHITexture& Destination,
@@ -252,7 +263,7 @@ namespace arda::detail
 			return Status;
 		}
 		return mNative
-		    ->ResolveTexture(Dst->mNative, Dst->mDesc, DestinationSlice, Src->mNative, Src->mDesc, SourceSlice);
+		    ->ResolveTexture(Dst->mNative, Dst->mDesc, DestinationSlice, Src->mNative, Src->mDesc, SourceSlice, Extent);
 	}
 
 	FArdaRHIStatus FArdaCommandList::CopyTextureToStaging(IArdaRHIStagingTexture& Destination,
@@ -277,8 +288,13 @@ namespace arda::detail
 		{
 			return Status;
 		}
-		return mNative
-		    ->CopyTextureToStaging(Dst->mNative, Dst->mDesc, DestinationSlice, Src->mNative, Src->mDesc, SourceSlice);
+		return mNative->CopyTextureToStaging(Dst->mNative,
+		    Dst->mDesc,
+		    DestinationSlice,
+		    Src->mNative,
+		    Src->mDesc,
+		    SourceSlice,
+		    Extent);
 	}
 
 	FArdaRHIStatus FArdaCommandList::CopyTextureFromStaging(IArdaRHITexture& Destination,
@@ -303,8 +319,13 @@ namespace arda::detail
 		{
 			return Status;
 		}
-		return mNative
-		    ->CopyTextureFromStaging(Dst->mNative, Dst->mDesc, DestinationSlice, Src->mNative, Src->mDesc, SourceSlice);
+		return mNative->CopyTextureFromStaging(Dst->mNative,
+		    Dst->mDesc,
+		    DestinationSlice,
+		    Src->mNative,
+		    Src->mDesc,
+		    SourceSlice,
+		    Extent);
 	}
 
 	FArdaRHIStatus FArdaCommandList::ClearTexture(IArdaRHITexture& Texture,
@@ -388,12 +409,7 @@ namespace arda::detail
 		{
 			return Unsupported("Sampler feedback is unsupported by this device.");
 		}
-		const FArdaRHIStatus Status = mNative->ClearSamplerFeedbackTexture(Feedback->mNative);
-		if (Status)
-		{
-			mFacadeSamplerFeedbackStates[Feedback] = EArdaRHIResourceState::UnorderedAccess;
-		}
-		return Status;
+		return mNative->ClearSamplerFeedbackTexture(Feedback->mNative);
 	}
 
 	FArdaRHIStatus FArdaCommandList::DecodeSamplerFeedbackTexture(IArdaRHITexture& DestinationResource,
@@ -422,14 +438,10 @@ namespace arda::detail
 		{
 			return Invalid("The decoded texture must contain every feedback region, mip and array slice.");
 		}
-		const FArdaRHIStatus Status =
-		    mNative->DecodeSamplerFeedbackTexture(Destination->mNative, Destination->mDesc, Feedback->mNative, Format);
-		if (Status)
-		{
-			mFacadeSamplerFeedbackStates[Feedback] = EArdaRHIResourceState::ResolveSource;
-			StoreTextureState(*Destination, {}, EArdaRHIResourceState::ResolveDest);
-		}
-		return Status;
+		return mNative->DecodeSamplerFeedbackTexture(Destination->mNative,
+		    Destination->mDesc,
+		    Feedback->mNative,
+		    Format);
 	}
 
 	FArdaRHIStatus FArdaCommandList::SetSamplerFeedbackTextureState(IArdaRHISamplerFeedbackTexture& Resource,
@@ -440,11 +452,6 @@ namespace arda::detail
 		{
 			return WrongDevice();
 		}
-		const FArdaRHIStatus Status = mNative->SetSamplerFeedbackTextureState(Feedback->mNative, State);
-		if (Status)
-		{
-			mFacadeSamplerFeedbackStates[Feedback] = State;
-		}
-		return Status;
+		return mNative->SetSamplerFeedbackTextureState(Feedback->mNative, State);
 	}
 }

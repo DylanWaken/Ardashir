@@ -8,7 +8,6 @@
 #include "RHI/Pipelines/ArdaRHIMeshletPipeline.h"
 #include "RHI/Pipelines/ArdaRHIRayTracingPipeline.h"
 #include "RHI/Scheduling/ArdaRHIQueueTypes.h"
-#include "RHI/Scheduling/ArdaRHINativeOperation.h"
 #include "RHI/Scheduling/ArdaRHIResourceCopies.h"
 #include "RHI/Scheduling/ArdaRHITransitions.h"
 #include <EASTL/functional.h>
@@ -57,18 +56,6 @@ namespace arda
 		}
 
 		/**
-		 * Append a backend-defined operation to an open graphics or compute list.
-		 * The caller declares every buffer/texture view and records any ordinary RHI state
-		 * transitions the backend's operation contract requires. The graphics backend
-		 * implements the operation's ABI, representation handoff and native synchronization.
-		 * The recording and any resulting submission retain the operation and its views.
-		 */
-		virtual FArdaRHIStatus RecordNativeOperation(const FArdaRHINativeOperationDesc&)
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Native operation recording is unavailable.");
-		}
-
-		/**
          * Records one precompiled CUDA kernel on an open list; ExecuteCommandList submits the work.
          * Bindings must belong to this device and already have qualified CUDA representations.
          * Providers insert memory dependencies and retain bindings/native entries until completion.
@@ -104,10 +91,6 @@ namespace arda
          */
 		[[nodiscard]] virtual IArdaRHIDevice* GetDevice() const noexcept = 0;
 
-		/**
-         * Returns the queue type.
-         * @return The requested value.
-         */
 		[[nodiscard]] virtual EArdaRHIQueueType GetQueueType() const noexcept = 0;
 
 		/**
@@ -144,14 +127,6 @@ namespace arda
 		// Resource transfers and color clears
 		// ================================
 
-		/**
-         * Performs the write buffer operation.
-         * @param Buffer The buffer.
-         * @param Data The data.
-         * @param Size The size.
-         * @param Offset The offset.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus WriteBuffer(IArdaRHIBuffer& Buffer,
 		    const void* Data,
 		    size_t Size,
@@ -195,15 +170,6 @@ namespace arda
 		    uint64_t SourceOffset = 0,
 		    uint64_t Size = ArdaRHIWholeBuffer) = 0;
 
-		/**
-         * Performs the copy buffer operation.
-         * @param Destination The destination.
-         * @param DestinationOffset The destination offset.
-         * @param Source The source.
-         * @param SourceOffset The source offset.
-         * @param Size The size.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus CopyBuffer(IArdaRHIBuffer& Destination,
 		    uint64_t DestinationOffset,
 		    IArdaRHIBuffer& Source,
@@ -242,39 +208,16 @@ namespace arda
 		    IArdaRHITexture& Source,
 		    const FArdaRHITextureSlice& SourceSlice) = 0;
 
-		/**
-         * Performs the copy texture to staging operation.
-         * @param Destination The destination.
-         * @param DestinationSlice The destination slice.
-         * @param Source The source.
-         * @param SourceSlice The source slice.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus CopyTextureToStaging(IArdaRHIStagingTexture& Destination,
 		    const FArdaRHITextureSlice& DestinationSlice,
 		    IArdaRHITexture& Source,
 		    const FArdaRHITextureSlice& SourceSlice) = 0;
 
-		/**
-         * Performs the copy texture from staging operation.
-         * @param Destination The destination.
-         * @param DestinationSlice The destination slice.
-         * @param Source The source.
-         * @param SourceSlice The source slice.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus CopyTextureFromStaging(IArdaRHITexture& Destination,
 		    const FArdaRHITextureSlice& DestinationSlice,
 		    IArdaRHIStagingTexture& Source,
 		    const FArdaRHITextureSlice& SourceSlice) = 0;
 
-		/**
-         * Performs the clear texture operation.
-         * @param Texture The texture.
-         * @param Range The range.
-         * @param Color The color.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus ClearTexture(IArdaRHITexture& Texture,
 		    const FArdaRHITextureSubresourceRange& Range,
 		    const FArdaRHIColor& Color) = 0;
@@ -283,23 +226,10 @@ namespace arda
 		// Resource transitions and state tracking
 		// ================================
 
-		/**
-         * Performs the set texture state operation.
-         * @param Texture The texture.
-         * @param Range The range.
-         * @param State The state.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus SetTextureState(IArdaRHITexture& Texture,
 		    const FArdaRHITextureSubresourceRange& Range,
 		    EArdaRHIResourceState State) = 0;
 
-		/**
-         * Performs the set buffer state operation.
-         * @param Buffer The buffer.
-         * @param State The state.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus SetBufferState(IArdaRHIBuffer& Buffer, EArdaRHIResourceState State) = 0;
 
 		/** Records an explicit before/after texture transition. */
@@ -310,41 +240,18 @@ namespace arda
 		virtual FArdaRHIStatus TransitionBuffer(IArdaRHIBuffer& Buffer,
 		    const FArdaRHIBufferTransitionDesc& Transition) = 0;
 
-		/**
-         * Performs the set accel struct state operation.
-         * @param AccelStruct The accel struct.
-         * @param State The state.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus SetAccelStructState(IArdaRHIAccelStruct& AccelStruct, EArdaRHIResourceState State) = 0;
 
 		/** Observes facade/backend/native acceleration-structure state. */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIResourceStateSnapshot> QueryAccelStructState(
 		    IArdaRHIAccelStruct& AccelStruct) const = 0;
 
-		/**
-         * Performs the set automatic barriers operation.
-         * @param bEnabled The b enabled.
-         */
 		virtual void SetAutomaticBarriers(bool bEnabled) = 0;
 
-		/**
-         * Performs the begin tracking texture state operation.
-         * @param Texture The texture.
-         * @param Range The range.
-         * @param State The state.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus BeginTrackingTextureState(IArdaRHITexture& Texture,
 		    const FArdaRHITextureSubresourceRange& Range,
 		    EArdaRHIResourceState State) = 0;
 
-		/**
-         * Performs the begin tracking buffer state operation.
-         * @param Buffer The buffer.
-         * @param State The state.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus BeginTrackingBufferState(IArdaRHIBuffer& Buffer, EArdaRHIResourceState State) = 0;
 
 		// ================================
@@ -420,20 +327,8 @@ namespace arda
 			return {};
 		}
 
-		/**
-         * Performs the set UAVbarriers for texture operation.
-         * @param Texture The texture.
-         * @param bEnabled The b enabled.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus SetUAVBarriersForTexture(IArdaRHITexture& Texture, bool bEnabled) = 0;
 
-		/**
-         * Performs the set UAVbarriers for buffer operation.
-         * @param Buffer The buffer.
-         * @param bEnabled The b enabled.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus SetUAVBarriersForBuffer(IArdaRHIBuffer& Buffer, bool bEnabled) = 0;
 
 		/** Performs the commit barriers operation. */
@@ -446,27 +341,10 @@ namespace arda
 		// Integer and depth-stencil clears
 		// ================================
 
-		/**
-         * Performs the clear texture uint operation.
-         * @param Texture The texture.
-         * @param Range The range.
-         * @param Value The value.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus ClearTextureUInt(IArdaRHITexture& Texture,
 		    const FArdaRHITextureSubresourceRange& Range,
 		    uint32_t Value) = 0;
 
-		/**
-         * Performs the clear depth stencil texture operation.
-         * @param Texture The texture.
-         * @param Range The range.
-         * @param bClearDepth The b clear depth.
-         * @param Depth The depth.
-         * @param bClearStencil The b clear stencil.
-         * @param Stencil The stencil.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus ClearDepthStencilTexture(IArdaRHITexture& Texture,
 		    const FArdaRHITextureSubresourceRange& Range,
 		    bool bClearDepth,
@@ -474,12 +352,6 @@ namespace arda
 		    bool bClearStencil,
 		    uint8_t Stencil) = 0;
 
-		/**
-         * Performs the clear buffer uint operation.
-         * @param Buffer The buffer.
-         * @param Value The value.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus ClearBufferUInt(IArdaRHIBuffer& Buffer, uint32_t Value) = 0;
 
 		// ================================
@@ -601,22 +473,8 @@ namespace arda
 		/** Executes compute dispatch dimensions from a GPU buffer. */
 		virtual FArdaRHIStatus DispatchIndirect(IArdaRHIBuffer& Arguments, uint64_t Offset = 0) = 0;
 
-		/**
-         * Performs the dispatch mesh operation.
-         * @param GroupsX The groups x.
-         * @param GroupsY The groups y.
-         * @param GroupsZ The groups z.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus DispatchMesh(uint32_t GroupsX, uint32_t GroupsY = 1, uint32_t GroupsZ = 1) = 0;
 
-		/**
-         * Performs the dispatch rays operation.
-         * @param Width The width.
-         * @param Height The height.
-         * @param Depth The depth.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus DispatchRays(uint32_t Width, uint32_t Height = 1, uint32_t Depth = 1) = 0;
 
 		/** Executes ray-dispatch dimensions from a GPU argument buffer. */
@@ -626,24 +484,10 @@ namespace arda
 		// Acceleration structure builds and copies
 		// ================================
 
-		/**
-         * Performs the build bottom level accel struct operation.
-         * @param AccelStruct The accel struct.
-         * @param Geometries The geometries.
-         * @param Flags The flags.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus BuildBottomLevelAccelStruct(IArdaRHIAccelStruct& AccelStruct,
 		    const eastl::vector<FArdaRHIRayTracingGeometryDesc>& Geometries,
 		    EArdaRHIAccelStructBuildFlags Flags) = 0;
 
-		/**
-         * Performs the build top level accel struct operation.
-         * @param AccelStruct The accel struct.
-         * @param Instances The instances.
-         * @param Flags The flags.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus BuildTopLevelAccelStruct(IArdaRHIAccelStruct& AccelStruct,
 		    const eastl::vector<FArdaRHIRayTracingInstanceDesc>& Instances,
 		    EArdaRHIAccelStructBuildFlags Flags) = 0;
@@ -693,25 +537,10 @@ namespace arda
 			    "Work graphs are unsupported by this command-list implementation.");
 		}
 
-		/**
-         * Dispatches every enabled record in a shader bundle. Mesh records
-         * inherit the framebuffer, viewports and scissors from SetMeshletState.
-         */
-		virtual FArdaRHIStatus DispatchShaderBundle(IArdaRHIShaderBundle&)
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
-			    "Shader bundles are unsupported by this command-list implementation.");
-		}
-
 		// ================================
 		// Opacity micromaps and sampler feedback
 		// ================================
 
-		/**
-         * Performs the build opacity micromap operation.
-         * @param Micromap The micromap.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus BuildOpacityMicromap(IArdaRHIOpacityMicromap& Micromap) = 0;
 
 		/** Copies a built opacity micromap into a compact-size destination. */
@@ -730,30 +559,12 @@ namespace arda
 			        "Opacity-micromap state queries are unsupported by this command-list implementation.")};
 		}
 
-		/**
-         * Performs the clear sampler feedback texture operation.
-         * @param Texture The texture.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus ClearSamplerFeedbackTexture(IArdaRHISamplerFeedbackTexture& Texture) = 0;
 
-		/**
-         * Performs the decode sampler feedback texture operation.
-         * @param Destination The destination.
-         * @param Texture The texture.
-         * @param Format The format.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus DecodeSamplerFeedbackTexture(IArdaRHITexture& Destination,
 		    IArdaRHISamplerFeedbackTexture& Texture,
 		    EArdaRHIFormat Format) = 0;
 
-		/**
-         * Performs the set sampler feedback texture state operation.
-         * @param Texture The texture.
-         * @param State The state.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus SetSamplerFeedbackTextureState(IArdaRHISamplerFeedbackTexture& Texture,
 		    EArdaRHIResourceState State) = 0;
 
@@ -761,24 +572,10 @@ namespace arda
 		// Timing queries and debug markers
 		// ================================
 
-		/**
-         * Performs the begin timer query operation.
-         * @param Query The query.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus BeginTimerQuery(IArdaRHITimerQuery& Query) = 0;
 
-		/**
-         * Performs the end timer query operation.
-         * @param Query The query.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus EndTimerQuery(IArdaRHITimerQuery& Query) = 0;
 
-		/**
-         * Performs the begin marker operation.
-         * @param Name The name.
-         */
 		virtual void BeginMarker(const char* Name) = 0;
 
 		/** Performs the end marker operation. */

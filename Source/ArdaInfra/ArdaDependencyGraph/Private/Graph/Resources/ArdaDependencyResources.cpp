@@ -1,8 +1,9 @@
 #include "Graph/Resources/ArdaDependencyResourceContext.h"
+#include "Graph/Resources/ArdaGraphTensor.h"
 #include "Graph/Node/ArdaDependencyGraphImpl.h"
-#include "Graph/Node/ArdaDependencyGraphStatus.h"
+#include "Graph/Node/ArdaGraphArchive.h"
 #include "Graph/Resources/ArdaGraphResourceValidation.h"
-#include "Graph/Resources/ArdaGraphResourceIdentity.h"
+#include "Inductor/Runtime/ArdaDependencyExecutionContext.h"
 #include <EASTL/algorithm.h>
 
 namespace arda
@@ -30,7 +31,9 @@ namespace arda
 		{
 			D.mExternalKind = BoundKind;
 		}
-		if (D.mExternalKind > EArdaGraphExternalResourceKind::AccelerationStructure ||
+		if ((int(bool(D.mExternalBuffer)) + int(bool(D.mExternalTexture)) +
+		        int(bool(D.mExternalAccelerationStructure))) > 1 ||
+		    D.mExternalKind > EArdaGraphExternalResourceKind::AccelerationStructure ||
 		    (BoundKind != EArdaGraphExternalResourceKind::None && BoundKind != D.mExternalKind) ||
 		    (D.IsExternal() && D.mbTexture != (D.mExternalKind == EArdaGraphExternalResourceKind::Texture)))
 		{
@@ -39,15 +42,6 @@ namespace arda
 		if (D.mExternalAccelerationStructure)
 		{
 			D.mAccelerationStructure = ArdaGraphAccelerationStructureShape(D.mExternalAccelerationStructure->GetDesc());
-		}
-		if ((D.mExternalBuffer && (D.mbTexture || D.mExternalTexture || D.mExternalAccelerationStructure)) ||
-		    (D.mExternalAccelerationStructure && (D.mbTexture || D.mExternalTexture)))
-		{
-			return {{}, GraphInvalid("External resource kind mismatch.")};
-		}
-		if (D.mExternalTexture && !D.mbTexture)
-		{
-			return {{}, GraphInvalid("External texture kind mismatch.")};
 		}
 		// Only the resource's active descriptor participates in usage deduction.
 		if (D.mbTexture || D.mExternalKind == EArdaGraphExternalResourceKind::AccelerationStructure)
@@ -354,5 +348,211 @@ namespace arda
 		}
 		mOutputs.push_back({eastl::move(Name), Output, BufferUsage, TextureUsage});
 		return {};
+	}
+
+	namespace
+	{
+		FArdaRHIStatus ExternalBindingError(const eastl::string& Name, const char* Reason)
+		{
+			return GraphInvalid(("External resource '" + Name + "': " + Reason).c_str());
+		}
+
+		template <class ResourceRef, class AssignFn>
+		FArdaRHIStatus BindExternalSlotImpl(const FArdaDependencyGraph::FArdaImpl& Graph,
+		    const eastl::string& Name,
+		    ResourceRef&& Resource,
+		    EArdaGraphExternalResourceKind ExpectedKind,
+		    const char* MissingMessage,
+		    const char* MismatchMessage,
+		    AssignFn&& ValidateAndAssign,
+		    FArdaDependencyResourceDesc& OutSlot)
+		{
+			const auto Found = Graph.mResourceNames.find(Name);
+			if (Name.empty() || Found == Graph.mResourceNames.end() || !Resource)
+			{
+				return ExternalBindingError(Name, MissingMessage);
+			}
+			OutSlot = Graph.mResources[Found->second];
+			if (OutSlot.mExternalKind != ExpectedKind ||
+			    !ValidateAndAssign(OutSlot, eastl::forward<ResourceRef>(Resource)))
+			{
+				return ExternalBindingError(Name, MismatchMessage);
+			}
+			return {};
+		}
+	}
+
+	eastl::vector<FArdaDependencyResourceDesc> FArdaDependencyGraph::GetExternalResourceSlots(bool bOnlyUnbound) const
+	{
+		eastl::vector<FArdaDependencyResourceDesc> Slots;
+		for (const auto& Resource : GetReadImpl().mResources)
+		{
+			if (Resource.IsExternal() && (!bOnlyUnbound || !Resource.HasExternalBinding()))
+			{
+				Slots.push_back(Resource);
+			}
+		}
+		return Slots;
+	}
+
+	FArdaRHIStatus FArdaDependencyGraph::BindExternalResource(const eastl::string& Name, FArdaRHIBufferRef Buffer)
+	{
+		FArdaDependencyResourceDesc Slot;
+		if (auto S = BindExternalSlotImpl(
+		        GetReadImpl(),
+		        Name,
+		        eastl::move(Buffer),
+		        EArdaGraphExternalResourceKind::Buffer,
+		        "a declared slot and non-null buffer are required.",
+		        "buffer kind or descriptor does not match the declared slot.",
+		        [](FArdaDependencyResourceDesc& Target, FArdaRHIBufferRef Value)
+		        {
+			        auto Shape = Value->GetDesc();
+			        Shape.mDebugName = Target.mBuffer.mDebugName;
+			        if (!(Shape == Target.mBuffer))
+			        {
+				        return false;
+			        }
+			        Target.mExternalBuffer = eastl::move(Value);
+			        return true;
+		        },
+		        Slot);
+		    !S)
+		{
+			return S;
+		}
+		return ApplyExternalResourceBinding(eastl::move(Slot));
+	}
+
+	FArdaRHIStatus FArdaDependencyGraph::BindExternalResource(const eastl::string& Name, FArdaRHITextureRef Texture)
+	{
+		FArdaDependencyResourceDesc Slot;
+		if (auto S = BindExternalSlotImpl(
+		        GetReadImpl(),
+		        Name,
+		        eastl::move(Texture),
+		        EArdaGraphExternalResourceKind::Texture,
+		        "a declared slot and non-null texture are required.",
+		        "texture kind or descriptor does not match the declared slot.",
+		        [](FArdaDependencyResourceDesc& Target, FArdaRHITextureRef Value)
+		        {
+			        auto Shape = Value->GetDesc();
+			        Shape.mDebugName = Target.mTexture.mDebugName;
+			        if (!(Shape == Target.mTexture))
+			        {
+				        return false;
+			        }
+			        Target.mExternalTexture = eastl::move(Value);
+			        return true;
+		        },
+		        Slot);
+		    !S)
+		{
+			return S;
+		}
+		return ApplyExternalResourceBinding(eastl::move(Slot));
+	}
+
+	FArdaRHIStatus FArdaDependencyGraph::BindExternalResource(const eastl::string& Name,
+	    FArdaRHIAccelStructRef Structure)
+	{
+		FArdaDependencyResourceDesc Slot;
+		if (auto S = BindExternalSlotImpl(
+		        GetReadImpl(),
+		        Name,
+		        eastl::move(Structure),
+		        EArdaGraphExternalResourceKind::AccelerationStructure,
+		        "a declared slot and non-null acceleration structure are required.",
+		        "acceleration-structure kind or shape does not match the declared slot.",
+		        [](FArdaDependencyResourceDesc& Target, FArdaRHIAccelStructRef Value)
+		        {
+			        auto Shape = ArdaGraphAccelerationStructureShape(Value->GetDesc());
+			        Shape.mDebugName = Target.mAccelerationStructure.mDebugName;
+			        FArdaGraphArchiveWriter Expected;
+			        FArdaGraphArchiveWriter Actual;
+			        Expected.Write(Target.mAccelerationStructure);
+			        Actual.Write(Shape);
+			        if (!Expected.GetStatus() || !Actual.GetStatus() || Expected.GetData() != Actual.GetData())
+			        {
+				        return false;
+			        }
+			        Target.mExternalAccelerationStructure = eastl::move(Value);
+			        return true;
+		        },
+		        Slot);
+		    !S)
+		{
+			return S;
+		}
+		return ApplyExternalResourceBinding(eastl::move(Slot));
+	}
+
+	TArdaRHIResult<FArdaRHITensorView> ResolveArdaGraphTensor(const FArdaDependencyExecutionContext& Context,
+	    const FArdaGraphTensor& Tensor,
+	    bool bRequireNonOverlapping)
+	{
+		FArdaRHITensorView View{Context.GetBuffer(Tensor.mBuffer), Tensor.mDesc};
+		if (auto Status = ValidateArdaRHITensorView(View, bRequireNonOverlapping); !Status)
+		{
+			return {{}, Status};
+		}
+		return {eastl::move(View), {}};
+	}
+
+	void TArdaGraphCodec<FArdaRHITensorDesc>::Write(FArdaGraphArchiveWriter& Archive, const FArdaRHITensorDesc& Value)
+	{
+		if (auto Range = GetArdaRHITensorByteRange(Value); !Range)
+		{
+			Archive.Fail(Range.mStatus.mMessage.c_str());
+			return;
+		}
+		Archive.Write(Value.mDataType);
+		Archive.WriteInteger(Value.mDimensions.size(), 8);
+		for (size_t Axis = 0; Axis < Value.mDimensions.size(); ++Axis)
+		{
+			Archive.Fields(Value.mDimensions[Axis], Value.mStrides[Axis]);
+		}
+		Archive.Write(Value.mByteOffset);
+	}
+
+	void TArdaGraphCodec<FArdaRHITensorDesc>::Read(FArdaGraphArchiveReader& Archive, FArdaRHITensorDesc& Value)
+	{
+		FArdaRHITensorDesc Decoded;
+		Archive.Read(Decoded.mDataType);
+		const auto Rank = Archive.ReadCount();
+		for (size_t Axis = 0; Axis < Rank && Archive.GetStatus(); ++Axis)
+		{
+			uint64_t Dimension = 0;
+			int64_t Stride = 0;
+			Archive.Fields(Dimension, Stride);
+			Decoded.mDimensions.push_back(Dimension);
+			Decoded.mStrides.push_back(Stride);
+		}
+		Archive.Read(Decoded.mByteOffset);
+		if (!Archive.GetStatus())
+		{
+			return;
+		}
+		if (auto Range = GetArdaRHITensorByteRange(Decoded); !Range)
+		{
+			Archive.Fail(Range.mStatus.mMessage.c_str());
+			return;
+		}
+		Value = eastl::move(Decoded);
+	}
+
+	void TArdaGraphCodec<FArdaGraphTensor>::Write(FArdaGraphArchiveWriter& Archive, const FArdaGraphTensor& Value)
+	{
+		Archive.Fields(Value.mBuffer, Value.mDesc);
+	}
+
+	void TArdaGraphCodec<FArdaGraphTensor>::Read(FArdaGraphArchiveReader& Archive, FArdaGraphTensor& Value)
+	{
+		FArdaGraphTensor Decoded;
+		Archive.Fields(Decoded.mBuffer, Decoded.mDesc);
+		if (Archive.GetStatus())
+		{
+			Value = eastl::move(Decoded);
+		}
 	}
 }

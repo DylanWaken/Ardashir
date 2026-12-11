@@ -51,6 +51,55 @@ namespace arda
 			}
 			return Flags;
 		}
+
+		template <typename TFn>
+		bool BuildAndCompileGraph(FArdaDependencyGraph& Graph, eastl::string& Error, TFn&& BuildFn)
+		{
+			FArdaGraphEdit Edit(Graph);
+			if (auto S = Edit.GetStatus(); !S)
+			{
+				Error = S.mMessage;
+				return false;
+			}
+			if (!BuildFn(Edit))
+			{
+				if (Error.empty())
+				{
+					Error = Edit.GetStatus().mMessage;
+				}
+				return false;
+			}
+			if (auto S = Edit.Commit(); !S)
+			{
+				Error = S.mMessage;
+				return false;
+			}
+			if (auto S = Graph.Compile(); !S)
+			{
+				Error = S.mMessage;
+				return false;
+			}
+			return true;
+		}
+
+		bool CreateStructuredBuffer(IArdaRHIDevice& Device,
+		    const char* Name,
+		    uint64_t Count,
+		    uint32_t Stride,
+		    EArdaRHIBufferUsage Usage,
+		    FArdaRHIBufferRef& Output,
+		    eastl::string& Error,
+		    EArdaRHIFormat Format = EArdaRHIFormat::Unknown)
+		{
+			FArdaRHIBufferDesc Desc;
+			Desc.mDebugName = Name;
+			Desc.mByteSize = Count * Stride;
+			Desc.mStructureStride = Stride;
+			Desc.mFormat = Format;
+			Desc.mUsage = Usage;
+			auto Created = Device.CreateBuffer(Desc);
+			return TakeResult(Created, Output, Error);
+		}
 	}
 
 	bool FArdaCornellBoxRenderer::Initialize(arda::FArdaRHIDeviceRef Device,
@@ -171,9 +220,12 @@ namespace arda
 			}
 		}
 
-		const auto RaySupport = mDevice->RequireFeatures({{"ray-tracing.hardware"}, {"ray-tracing.pipeline"},
-		    {"ray-tracing.acceleration-structure"}, {"ray-tracing.bottom-level-acceleration-structure"},
-		    {"ray-tracing.top-level-acceleration-structure"}, {"ray-tracing.recursion-depth", 1}});
+		const auto RaySupport = mDevice->RequireFeatures({{"ray-tracing.hardware"},
+		    {"ray-tracing.pipeline"},
+		    {"ray-tracing.acceleration-structure"},
+		    {"ray-tracing.bottom-level-acceleration-structure"},
+		    {"ray-tracing.top-level-acceleration-structure"},
+		    {"ray-tracing.recursion-depth", 1}});
 		if (!RaySupport)
 		{
 			mError = RaySupport.mMessage;
@@ -193,51 +245,36 @@ namespace arda
 
 	bool FArdaCornellBoxRenderer::CreateSceneGeometryResources()
 	{
-		arda::FArdaRHIBufferDesc VertexDesc;
-		VertexDesc.mDebugName = "Cornell GPU-generated vertices";
-		VertexDesc.mByteSize = uint64_t(ArdaCornellVertexCount) * sizeof(FArdaCornellVertex);
-		VertexDesc.mStructureStride = sizeof(FArdaCornellVertex);
-		VertexDesc.mUsage = arda::EArdaRHIBufferUsage::Structured | arda::EArdaRHIBufferUsage::ShaderResource |
-		    arda::EArdaRHIBufferUsage::UnorderedAccess | arda::EArdaRHIBufferUsage::Vertex |
-		    arda::EArdaRHIBufferUsage::AccelStructBuildInput;
-		auto Vertices = mDevice->CreateBuffer(VertexDesc);
-		if (!TakeResult(Vertices, mVertexBuffer, mError))
-		{
-			return false;
-		}
-
-		arda::FArdaRHIBufferDesc IndexDesc;
-		IndexDesc.mDebugName = "Cornell GPU-generated indices";
-		IndexDesc.mByteSize = uint64_t(ArdaCornellIndexCount) * sizeof(uint32_t);
-		IndexDesc.mStructureStride = sizeof(uint32_t);
-		IndexDesc.mFormat = arda::EArdaRHIFormat::R32UInt;
-		IndexDesc.mUsage = arda::EArdaRHIBufferUsage::Structured | arda::EArdaRHIBufferUsage::ShaderResource |
-		    arda::EArdaRHIBufferUsage::UnorderedAccess | arda::EArdaRHIBufferUsage::Index |
-		    arda::EArdaRHIBufferUsage::AccelStructBuildInput;
-		auto Indices = mDevice->CreateBuffer(IndexDesc);
-		if (!TakeResult(Indices, mIndexBuffer, mError))
-		{
-			return false;
-		}
-
-		arda::FArdaRHIBufferDesc MaterialDesc;
-		MaterialDesc.mDebugName = "Cornell GPU-generated materials";
-		MaterialDesc.mByteSize = uint64_t(ArdaCornellMaterialCount) * sizeof(FArdaCornellMaterial);
-		MaterialDesc.mStructureStride = sizeof(FArdaCornellMaterial);
-		MaterialDesc.mUsage = arda::EArdaRHIBufferUsage::Structured | arda::EArdaRHIBufferUsage::ShaderResource |
-		    arda::EArdaRHIBufferUsage::UnorderedAccess;
-		auto Materials = mDevice->CreateBuffer(MaterialDesc);
-		if (!TakeResult(Materials, mMaterialBuffer, mError))
-		{
-			return false;
-		}
-
-		return true;
+		constexpr auto CommonUsage = EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::ShaderResource |
+		    EArdaRHIBufferUsage::UnorderedAccess;
+		return CreateStructuredBuffer(*mDevice,
+		           "Cornell GPU-generated vertices",
+		           ArdaCornellVertexCount,
+		           sizeof(FArdaCornellVertex),
+		           CommonUsage | EArdaRHIBufferUsage::Vertex | EArdaRHIBufferUsage::AccelStructBuildInput,
+		           mVertexBuffer,
+		           mError) &&
+		    CreateStructuredBuffer(*mDevice,
+		        "Cornell GPU-generated indices",
+		        ArdaCornellIndexCount,
+		        sizeof(uint32_t),
+		        CommonUsage | EArdaRHIBufferUsage::Index | EArdaRHIBufferUsage::AccelStructBuildInput,
+		        mIndexBuffer,
+		        mError,
+		        EArdaRHIFormat::R32UInt) &&
+		    CreateStructuredBuffer(*mDevice,
+		        "Cornell GPU-generated materials",
+		        ArdaCornellMaterialCount,
+		        sizeof(FArdaCornellMaterial),
+		        CommonUsage,
+		        mMaterialBuffer,
+		        mError);
 	}
 
 	bool FArdaCornellBoxRenderer::BuildSceneAccelerationStructures()
 	{
-		const bool bCanCompact = mSettings.mbCompactStaticBlas && mDevice->GetFeatures()->Supports("ray-tracing.acceleration-structure-compaction");
+		const bool bCanCompact = mSettings.mbCompactStaticBlas &&
+		    mDevice->GetFeatures()->Supports("ray-tracing.acceleration-structure-compaction");
 		if (!BuildUncompactedSceneAccelerationStructures())
 		{
 			return false;
@@ -259,7 +296,8 @@ namespace arda
 
 	bool FArdaCornellBoxRenderer::BuildUncompactedSceneAccelerationStructures()
 	{
-		const bool Compact = mSettings.mbCompactStaticBlas && mDevice->GetFeatures()->Supports("ray-tracing.acceleration-structure-compaction");
+		const bool Compact = mSettings.mbCompactStaticBlas &&
+		    mDevice->GetFeatures()->Supports("ray-tracing.acceleration-structure-compaction");
 		FArdaRHIAccelStructDesc Desc;
 		Desc.mBottomLevelGeometries = {MakeGeometryDesc(mVertexBuffer, mIndexBuffer)};
 		Desc.mBuildFlags = GetStaticBuildFlags(Compact);
@@ -276,55 +314,36 @@ namespace arda
 			return false;
 		}
 		FArdaDependencyGraph Graph(mDevice);
-		FArdaGraphEdit Edit(Graph);
-		if (auto S = Edit.GetStatus(); !S)
+		if (!BuildAndCompileGraph(Graph,
+		        mError,
+		        [&](FArdaGraphEdit& Edit)
+		        {
+			        auto V = BindBuffer(Edit, mVertexBuffer, "vertices");
+			        auto I = BindBuffer(Edit, mIndexBuffer, "indices");
+			        auto B = BindAccelerationStructure(Edit, mBlas, "BLAS");
+			        auto M = BindBuffer(Edit, mMaterialBuffer, "materials");
+			        if (!V || !I || !B || !M)
+			        {
+				        mError = "Failed to import Cornell BLAS resources.";
+				        return false;
+			        }
+			        FArdaCornellBuildBlasParameters P{V,
+			            I,
+			            B,
+			            ArdaCornellVertexCount,
+			            ArdaCornellIndexCount,
+			            sizeof(FArdaCornellVertex),
+			            Desc.mBuildFlags,
+			            Requirements.mValue.mBuildScratchSize};
+			        if (!CornellBuildBlas(Edit, P, "BuildCornellBLAS"))
+			        {
+				        return false;
+			        }
+			        // Add the producer after its consumers; the compiler derives geometry -> BLAS.
+			        FArdaCornellGeometryParameters Geometry{V, I, M, (ArdaCornellTriangleCount + 63) / 64};
+			        return bool(CornellGeometry(Edit, Geometry, "GenerateCornellGeometry"));
+		        }))
 		{
-			mError = S.mMessage;
-			return false;
-		}
-		auto V = BindBuffer(Edit, mVertexBuffer, "vertices"), I = BindBuffer(Edit, mIndexBuffer, "indices");
-		auto B = BindAccelerationStructure(Edit, mBlas, "BLAS");
-		auto M = BindBuffer(Edit, mMaterialBuffer, "materials");
-		if (!V || !I || !B || !M)
-		{
-			mError = "Failed to import Cornell BLAS resources.";
-			return false;
-		}
-		FArdaCornellBuildBlasParameters P;
-		P.mVertices = V;
-		P.mIndices = I;
-		P.mBlas = B;
-		P.mBuildFlags = Desc.mBuildFlags;
-		P.mVertexCount = ArdaCornellVertexCount;
-		P.mIndexCount = ArdaCornellIndexCount;
-		P.mVertexStride = sizeof(FArdaCornellVertex);
-		P.mWorkspaceBytes = Requirements.mValue.mBuildScratchSize;
-		auto Build = CornellBuildBlas(Edit, P, "BuildCornellBLAS");
-		if (!Build)
-		{
-			mError = Edit.GetStatus().mMessage;
-			return false;
-		}
-		// Add the producer after its consumers; the compiler derives geometry -> BLAS.
-		FArdaCornellGeometryParameters Geometry;
-		Geometry.mVertices = V;
-		Geometry.mIndices = I;
-		Geometry.mMaterials = M;
-		Geometry.mGroupCountX = (ArdaCornellTriangleCount + 63) / 64;
-		auto Generate = CornellGeometry(Edit, Geometry, "GenerateCornellGeometry");
-		if (!Generate)
-		{
-			mError = Edit.GetStatus().mMessage;
-			return false;
-		}
-		if (auto Status = Edit.Commit(); !Status)
-		{
-			mError = Status.mMessage;
-			return false;
-		}
-		if (auto Status = Graph.CompileAndWait(); !Status)
-		{
-			mError = Status.mMessage;
 			return false;
 		}
 		return ExecuteGraph(Graph, "Cornell geometry and acceleration-structure build");
@@ -344,36 +363,20 @@ namespace arda
 			return false;
 		}
 		FArdaDependencyGraph Graph(mDevice);
-		FArdaGraphEdit Edit(Graph);
-		if (auto S = Edit.GetStatus(); !S)
+		if (!BuildAndCompileGraph(Graph,
+		        mError,
+		        [&](FArdaGraphEdit& Edit)
+		        {
+			        auto Source = BindAccelerationStructure(Edit, mBlas, "source BLAS");
+			        auto Destination = BindAccelerationStructure(Edit, Compact.mValue, "compacted BLAS");
+			        if (!Source || !Destination)
+			        {
+				        mError = "Failed to import Cornell compaction resources.";
+				        return false;
+			        }
+			        return bool(CornellCompactBlas(Edit, {Source, Destination}, "CompactCornellBLAS"));
+		        }))
 		{
-			mError = S.mMessage;
-			return false;
-		}
-		auto Source = BindAccelerationStructure(Edit, mBlas, "source BLAS");
-		auto Destination = BindAccelerationStructure(Edit, Compact.mValue, "compacted BLAS");
-		if (!Source || !Destination)
-		{
-			mError = "Failed to import Cornell compaction resources.";
-			return false;
-		}
-		FArdaCornellCompactBlasParameters P;
-		P.mSource = Source;
-		P.mDestination = Destination;
-		auto Copy = CornellCompactBlas(Edit, P, "CompactCornellBLAS");
-		if (!Copy)
-		{
-			mError = Edit.GetStatus().mMessage;
-			return false;
-		}
-		if (auto Status = Edit.Commit(); !Status)
-		{
-			mError = Status.mMessage;
-			return false;
-		}
-		if (auto Status = Graph.CompileAndWait(); !Status)
-		{
-			mError = Status.mMessage;
 			return false;
 		}
 		if (!ExecuteGraph(Graph, "Cornell BLAS compaction"))
@@ -408,7 +411,7 @@ namespace arda
 
 	bool FArdaCornellBoxRenderer::ExecuteGraph(FArdaDependencyGraph& Graph, const char* Description)
 	{
-		const auto Result = Graph.ExecuteAndWait();
+		const auto Result = Graph.Execute();
 		if (!Result.mStatus)
 		{
 			mError = eastl::string(Description) + " failed: " + Result.mStatus.mMessage;
@@ -424,34 +427,10 @@ namespace arda
 
 	void FArdaCornellBoxRenderer::UpdateCamera(float Forward, float Right, float LookX, float LookY, float DeltaSeconds)
 	{
-		const bool bMoved =
-		    std::abs(Forward) > 0.0f || std::abs(Right) > 0.0f || std::abs(LookX) > 0.0f || std::abs(LookY) > 0.0f;
-		if (!bMoved)
+		if (mCamera.Update(Forward, Right, LookX, LookY, DeltaSeconds))
 		{
-			return;
+			ResetAccumulation();
 		}
-
-		constexpr float LookSensitivity = 0.0025f;
-		constexpr float MoveSpeed = 1.1f;
-		constexpr float PitchLimit = 1.50f;
-		mCameraYaw += LookX * LookSensitivity;
-		mCameraPitch = eastl::clamp(mCameraPitch - LookY * LookSensitivity, -PitchLimit, PitchLimit);
-
-		// Derive the current camera basis before updating retained frame constants.
-		const float CosPitch = std::cos(mCameraPitch);
-		const FArdaVector3f ForwardVector = {std::cos(mCameraYaw) * CosPitch,
-		    std::sin(mCameraYaw) * CosPitch,
-		    std::sin(mCameraPitch)};
-		const FArdaVector3f RightVector = {-std::sin(mCameraYaw), std::cos(mCameraYaw), 0.0f};
-		const float InputLength = FArdaVector2f(Forward, Right).norm();
-		if (InputLength > 1.0f)
-		{
-			Forward /= InputLength;
-			Right /= InputLength;
-		}
-		const float Distance = MoveSpeed * eastl::min(DeltaSeconds, 0.1f);
-		mCameraPosition += (ForwardVector * Forward + RightVector * Right) * Distance;
-		ResetAccumulation();
 	}
 
 	void FArdaCornellBoxRenderer::NotifyResize()
@@ -528,9 +507,11 @@ namespace arda
 		}
 		if (mNoisySnapshot)
 		{
-			if (!ReadbackNode(Edit, FArdaGraphReadbackParameters{Input, mNoisySnapshot}, "ReadNoisyHdrForValidation") ||
-			    !ReadbackNode(Edit,
-			        FArdaGraphReadbackParameters{Output, mDenoisedSnapshot},
+			if (!ReadbackBuffer(Edit,
+			        FArdaMemoryReadbackBufferParameters{Input, mNoisySnapshot},
+			        "ReadNoisyHdrForValidation") ||
+			    !ReadbackBuffer(Edit,
+			        FArdaMemoryReadbackBufferParameters{Output, mDenoisedSnapshot},
 			        "ReadDenoisedHdrForValidation"))
 			{
 				mError = Edit.GetStatus().mMessage;
@@ -672,9 +653,11 @@ namespace arda
 		}
 		if (mNoisySnapshot)
 		{
-			if (!ReadbackNode(Edit, FArdaGraphReadbackParameters{Mean, mNoisySnapshot}, "ReadNoisyHdrForValidation") ||
-			    !ReadbackNode(Edit,
-			        FArdaGraphReadbackParameters{Unpack.mTensor, mDenoisedSnapshot},
+			if (!ReadbackBuffer(Edit,
+			        FArdaMemoryReadbackBufferParameters{Mean, mNoisySnapshot},
+			        "ReadNoisyHdrForValidation") ||
+			    !ReadbackBuffer(Edit,
+			        FArdaMemoryReadbackBufferParameters{Unpack.mTensor, mDenoisedSnapshot},
 			        "ReadDenoisedHdrForValidation"))
 			{
 				mError = Edit.GetStatus().mMessage;
@@ -682,8 +665,8 @@ namespace arda
 			}
 			for (const auto& Snapshot : mTensorSnapshots)
 			{
-				if (!ReadbackNode(Edit,
-				        FArdaGraphReadbackParameters{FindBuffer(Snapshot.mName.c_str()), Snapshot.mBytes},
+				if (!ReadbackBuffer(Edit,
+				        FArdaMemoryReadbackBufferParameters{FindBuffer(Snapshot.mName.c_str()), Snapshot.mBytes},
 				        "ReadModelTensor_" + Snapshot.mName))
 				{
 					mError = Edit.GetStatus().mMessage;
@@ -842,7 +825,8 @@ namespace arda
 		// Bound the dispatch by device limits, scratch storage, addressing, and the per-frame path-work budget.
 		const uint32_t RemainingSamples =
 		    mAccumulatedSamples < mSettings.mMaxSamples ? mSettings.mMaxSamples - mAccumulatedSamples : 0;
-		const uint64_t DeviceInvocationLimit = mDevice->GetFeatures()->GetValueOr("ray-tracing.max-dispatch-invocations", 0);
+		const uint64_t DeviceInvocationLimit =
+		    mDevice->GetFeatures()->GetValueOr("ray-tracing.max-dispatch-invocations", 0);
 		const uint64_t MaxSamplesByDevice =
 		    DeviceInvocationLimit == 0 ? uint64_t(UINT32_MAX) : DeviceInvocationLimit / PixelCount;
 		const uint64_t BytesPerSample = PixelCount * sizeof(float) * (mbTemporalDenoising ? 12ull : 4ull);
@@ -1052,7 +1036,7 @@ namespace arda
 				mError = S.mMessage;
 				return false;
 			}
-			if (auto S = Graph.CompileAndWait(); !S)
+			if (auto S = Graph.Compile(); !S)
 			{
 				mError = S.mMessage;
 				return false;
@@ -1064,11 +1048,8 @@ namespace arda
 		}
 
 		// Derive the current camera basis before updating retained frame constants.
-		const float CosPitch = std::cos(mCameraPitch);
-		const FArdaVector3f Forward = {std::cos(mCameraYaw) * CosPitch,
-		    std::sin(mCameraYaw) * CosPitch,
-		    std::sin(mCameraPitch)};
-		const FArdaViewMatrix WorldToView = MakeArdaViewMatrix(mCameraPosition, Forward, FArdaVector3f::UnitZ());
+		const FArdaVector3f Forward = mCamera.GetForwardVector();
+		const FArdaViewMatrix WorldToView = MakeArdaViewMatrix(mCamera.mPosition, Forward, FArdaVector3f::UnitZ());
 		const FArdaVector3f Right = WorldToView.block<1, 3>(0, 0).transpose();
 		const FArdaVector3f Up = WorldToView.block<1, 3>(1, 0).transpose();
 		constexpr float HorizontalHalfFov = 0.6981317008f;
@@ -1077,9 +1058,9 @@ namespace arda
 
 		// Capture camera, sampling, and material-independent controls for this frame's upload node.
 		FArdaCornellFrameConstants Constants;
-		Constants.mCameraPositionAndTanHalfFovX = {mCameraPosition.x(),
-		    mCameraPosition.y(),
-		    mCameraPosition.z(),
+		Constants.mCameraPositionAndTanHalfFovX = {mCamera.mPosition.x(),
+		    mCamera.mPosition.y(),
+		    mCamera.mPosition.z(),
 		    TanHalfFovX};
 		Constants.mCameraForwardAndTanHalfFovY = {Forward.x(), Forward.y(), Forward.z(), TanHalfFovY};
 		Constants.mCameraRightAndExposure = {Right.x(), Right.y(), Right.z(), mSettings.mExposure};

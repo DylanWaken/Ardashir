@@ -2,7 +2,6 @@
 #include "Graph/Node/ArdaDependencyGraph.h"
 #include "Graph/Node/ArdaGraphEdit.h"
 #include "Inductor/Runtime/ArdaDependencyExecutionContext.h"
-#include "RHI/Scheduling/ArdaCudaSequence.h"
 #include "Graph/Node/ArdaDependencyKey.h"
 #include "Graph/Node/ArdaNodeParameters.h"
 #include "Graph/Node/ArdaSubgraph.h"
@@ -65,25 +64,6 @@ namespace arda
 		friend struct TArdaDependencyNodeContract;
 
 		template <class Node, class = void>
-		struct TArdaNodeComputeAlternativeHook : eastl::false_type
-		{
-		};
-
-		template <class Node>
-		struct TArdaNodeComputeAlternativeHook<Node,
-		    eastl::void_t<decltype(Node::RecordComputeAlternative(eastl::declval<FArdaDependencyExecutionContext&>(),
-		        eastl::declval<const typename Node::FArdaParameters&>(),
-		        eastl::declval<const typename Node::FArdaState&>(),
-		        eastl::declval<typename Node::FArdaInstanceState&>()))>>
-		    : eastl::is_same<FArdaRHIStatus,
-		          decltype(Node::RecordComputeAlternative(eastl::declval<FArdaDependencyExecutionContext&>(),
-		              eastl::declval<const typename Node::FArdaParameters&>(),
-		              eastl::declval<const typename Node::FArdaState&>(),
-		              eastl::declval<typename Node::FArdaInstanceState&>()))>
-		{
-		};
-
-		template <class Node, class = void>
 		struct TArdaNodeRecordHook : eastl::false_type
 		{
 		};
@@ -99,27 +79,6 @@ namespace arda
 		              eastl::declval<const typename Node::FArdaParameters&>(),
 		              eastl::declval<const typename Node::FArdaState&>(),
 		              eastl::declval<typename Node::FArdaInstanceState&>()))>
-		{
-		};
-
-		template <class Node, class = void>
-		struct TArdaNodeCudaHook : eastl::false_type
-		{
-		};
-
-		template <class Node>
-		struct TArdaNodeCudaHook<Node,
-		    eastl::void_t<decltype(Node::PrepareCuda(eastl::declval<FArdaDependencyExecutionContext&>(),
-		        eastl::declval<const typename Node::FArdaParameters&>(),
-		        eastl::declval<const typename Node::FArdaState&>(),
-		        eastl::declval<typename Node::FArdaInstanceState&>(),
-		        eastl::declval<FArdaCudaSequence&>()))>>
-		    : eastl::is_same<FArdaRHIStatus,
-		          decltype(Node::PrepareCuda(eastl::declval<FArdaDependencyExecutionContext&>(),
-		              eastl::declval<const typename Node::FArdaParameters&>(),
-		              eastl::declval<const typename Node::FArdaState&>(),
-		              eastl::declval<typename Node::FArdaInstanceState&>(),
-		              eastl::declval<FArdaCudaSequence&>()))>
 		{
 		};
 
@@ -151,7 +110,7 @@ namespace arda
 
 	/** Compile-time check for metadata, identity, description, preparation and the selected execution hook.
 	 * GetRequirements, Prepare, Validate and CreateInstance have stateless defaults in the base.
-	 * Native operands provide SelectNativeExecutionMode and PrepareNative. Legacy CUDA nodes use PrepareCuda.
+	 * Native operands provide SelectNativeExecutionMode and PrepareNative.
 	 */
 	template <class Node, class = void>
 	struct TArdaDependencyNodeContract : eastl::false_type
@@ -195,13 +154,9 @@ namespace arda
 	                               eastl::declval<const typename Node::FArdaParameters&>(),
 	                               eastl::declval<const typename Node::FArdaState&>())),
 	              TArdaRHIResult<eastl::shared_ptr<typename Node::FArdaInstanceState>>> &&
-	          (FArdaDependencyNodeBase::TArdaNodeCudaHook<Node>::value ==
-	              (Node::mKind == EArdaDependencyNodeKind::Cuda)) &&
 	          (FArdaDependencyNodeBase::TArdaNodeNativeHook<Node>::value ==
 	              (Node::mKind == EArdaDependencyNodeKind::Native)) &&
-	          (!FArdaDependencyNodeBase::TArdaNodeComputeAlternativeHook<Node>::value ||
-	              Node::mKind == EArdaDependencyNodeKind::Cuda) &&
-	          (Node::mKind == EArdaDependencyNodeKind::Cuda || Node::mKind == EArdaDependencyNodeKind::Native
+	          (Node::mKind == EArdaDependencyNodeKind::Native
 	                  ? !FArdaDependencyNodeBase::TArdaNodeRecordHook<Node>::value
 	                  : FArdaDependencyNodeBase::TArdaNodeRecordHook<Node>::value ||
 	                      Node::mKind == EArdaDependencyNodeKind::Synchronization)>
@@ -218,7 +173,6 @@ namespace arda
 	 * Describe may add pipeline contributions or parameter-dependent effects to those declarations.
 	 * RHI nodes implement Record(Context&, const FArdaParameters&, const FArdaState&, FArdaInstanceState&).
 	 * Native operands implement PrepareNative with the same arguments, returning a prepared facade plan.
-	 * Legacy CUDA nodes use PrepareCuda with an additional FArdaCudaSequence& argument.
 	 * GetMetadata must be stable; canonical keys cover every behavior-affecting parameter and full resource
 	 * identity without structure padding. Describe must declare all resource accesses and pipeline needs.
 	 * Override FArdaState/Prepare for immutable device setup and FArdaInstanceState/CreateInstance for private
@@ -273,28 +227,6 @@ namespace arda
 				return {};
 			}
 
-			/** Requirements for the optional compute alternative, independent of the CUDA route's list.
-			 * Declare shared requirements in both lists. The framework never silently drops an authored requirement.
-			 */
-			static FArdaDependencyNodeRequirements GetComputeAlternativeRequirements(const FArdaParameters&)
-			{
-				return {};
-			}
-
-			static constexpr bool HasComputeAlternative()
-			{
-				return Kind == EArdaDependencyNodeKind::Cuda &&
-				    FArdaDependencyNodeBase::TArdaNodeComputeAlternativeHook<Derived>::value;
-			}
-
-			/** Route selection is fixed before DeclareResources/Prepare. Derived nodes can qualify
-			 * their CUDA variants here. Null-device analysis keeps the authored domain.
-			 */
-			static bool UsesComputeAlternative(const IArdaRHIDevice* Device)
-			{
-				return HasComputeAlternative() && Device && !Device->GetCudaCapabilities();
-			}
-
 			static void AddIntrinsicRequirements(FArdaDependencyNodeRequirements& Requirements)
 			{
 				AddArdaNodeIntrinsicRequirements(Requirements, Kind, Derived::mGraphicsStage, Derived::mRayStage);
@@ -311,20 +243,8 @@ namespace arda
 				FArdaRHIStatus Status;
 				try
 				{
-					const bool bAlternative = HasComputeAlternative() && Derived::UsesComputeAlternative(Device);
-					auto Requirements = bAlternative ? Derived::GetComputeAlternativeRequirements(Value)
-					                                 : Derived::GetRequirements(Value);
-					if (bAlternative)
-					{
-						AddArdaNodeIntrinsicRequirements(Requirements,
-						    EArdaDependencyNodeKind::Compute,
-						    EArdaGraphicsStage::None,
-						    EArdaRHIShaderStage::None);
-					}
-					else
-					{
-						Derived::AddIntrinsicRequirements(Requirements);
-					}
+					auto Requirements = Derived::GetRequirements(Value);
+					Derived::AddIntrinsicRequirements(Requirements);
 					Status = Requirements.Check(Device);
 				}
 				catch (const std::exception& Error)
@@ -423,21 +343,6 @@ namespace arda
 					if (auto Status = ParametersMetadata.GetStatus(); !Status)
 					{
 						return Status;
-					}
-					for (const auto& Member : ParametersMetadata.GetMembers())
-					{
-						if (Member.mKind == EArdaNodeParameterKind::CudaResource &&
-						    Kind != EArdaDependencyNodeKind::Cuda && Kind != EArdaDependencyNodeKind::Native)
-						{
-							return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
-							    "Operand parameter mappings require a native compute execution contract.");
-						}
-						if (Member.mKind == EArdaNodeParameterKind::ShaderResource &&
-						    Kind == EArdaDependencyNodeKind::Cuda)
-						{
-							return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
-							    "CUDA nodes must map operand parameters instead of shader bindings.");
-						}
 					}
 					if constexpr (Derived::mGraphicsStage == EArdaGraphicsStage::None &&
 					    Derived::mRayStage == EArdaRHIShaderStage::None)
@@ -663,57 +568,12 @@ namespace arda
 						return Derived::PrepareNative(Context, *P.mParameters, *P.mPrepared->mState, *P.mInstance);
 					};
 				}
-				else if constexpr (Kind == EArdaDependencyNodeKind::Cuda)
-				{
-					Definition.mPrepareCuda =
-					    [](FArdaDependencyExecutionContext& Context, const void* Value, FArdaCudaSequence& Sequence)
-					{
-						const auto& P = *static_cast<const FArdaBound*>(Value);
-						return Derived::PrepareCuda(Context,
-						    *P.mParameters,
-						    *P.mPrepared->mState,
-						    *P.mInstance,
-						    Sequence);
-					};
-				}
 				else if constexpr (FArdaDependencyNodeBase::TArdaNodeRecordHook<Derived>::value)
 				{
 					Definition.mRecord = [](FArdaDependencyExecutionContext& Context, const void* Value)
 					{
 						const auto& P = *static_cast<const FArdaBound*>(Value);
 						return Derived::Record(Context, *P.mParameters, *P.mPrepared->mState, *P.mInstance);
-					};
-				}
-
-				if constexpr (HasComputeAlternative())
-				{
-					auto Alternative =
-					    eastl::shared_ptr<FArdaDependencyNodeExecutable>(new FArdaDependencyNodeExecutable(Definition));
-					Alternative->mKind = EArdaDependencyNodeKind::Compute;
-					Alternative->mPrepareCuda = {};
-					Alternative->mGetRequirements = [](const void* Value)
-					{
-						return Derived::GetComputeAlternativeRequirements(*static_cast<const Parameters*>(Value));
-					};
-					Alternative->mAddIntrinsicRequirements = [](FArdaDependencyNodeRequirements& Requirements)
-					{
-						AddArdaNodeIntrinsicRequirements(Requirements,
-						    EArdaDependencyNodeKind::Compute,
-						    EArdaGraphicsStage::None,
-						    EArdaRHIShaderStage::None);
-					};
-					Alternative->mRecord = [](FArdaDependencyExecutionContext& Context, const void* Value)
-					{
-						const auto& P = *static_cast<const FArdaBound*>(Value);
-						return Derived::RecordComputeAlternative(Context,
-						    *P.mParameters,
-						    *P.mPrepared->mState,
-						    *P.mInstance);
-					};
-					Definition.mComputeAlternative = eastl::move(Alternative);
-					Definition.mSelectComputeAlternative = [](const IArdaRHIDevice* Device)
-					{
-						return Derived::UsesComputeAlternative(Device);
 					};
 				}
 				return Registry.RegisterExecutable(eastl::move(Definition));
@@ -811,7 +671,6 @@ namespace arda
 			{
 				FArdaRHIDeviceRef mDevice;
 				eastl::shared_ptr<const typename Node::FArdaState> mState;
-				bool mbComputeAlternative = false;
 			};
 
 			template <class Node>
@@ -829,12 +688,11 @@ namespace arda
 				static std::mutex Mutex;
 				static eastl::vector<eastl::weak_ptr<const TArdaPreparedState<Node>>> States;
 				std::lock_guard<std::mutex> Lock(Mutex);
-				const bool bComputeAlternative = Node::UsesComputeAlternative(Device.Get());
 				for (auto It = States.begin(); It != States.end();)
 				{
 					if (auto Existing = It->lock())
 					{
-						if (Existing->mDevice == Device && Existing->mbComputeAlternative == bComputeAlternative)
+						if (Existing->mDevice == Device)
 						{
 							return {eastl::move(Existing), {}};
 						}
@@ -858,7 +716,6 @@ namespace arda
 				auto Owner = eastl::make_shared<TArdaPreparedState<Node>>();
 				Owner->mDevice = eastl::move(Device);
 				Owner->mState = eastl::move(State.mValue);
-				Owner->mbComputeAlternative = bComputeAlternative;
 				eastl::shared_ptr<const TArdaPreparedState<Node>> Prepared = eastl::move(Owner);
 				States.push_back(Prepared);
 				return {eastl::move(Prepared), {}};

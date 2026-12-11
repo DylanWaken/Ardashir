@@ -67,32 +67,33 @@ namespace arda
 		return Requirements;
 	}
 
-	FArdaRHIStatus FArdaUnrealCudaNode::PrepareCuda(FArdaDependencyExecutionContext& Context,
+	FArdaRHIStatus FArdaUnrealCudaNode::Record(FArdaDependencyExecutionContext& Context,
 	    const FArdaParameters& Parameters,
 	    const FArdaState&,
-	    FArdaInstanceState&,
-	    FArdaCudaSequence& Sequence)
+	    FArdaInstanceState&)
 	{
-		FArdaUnrealCudaParameters Host;
-		if (auto Status = ResolveNodeCudaParameters(Context, Parameters, Host); !Status)
+		auto Texture = Context.GetTexture(Parameters.mSurface);
+		if (!Texture)
 		{
-			return Status;
+			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState, "Unreal CUDA surface texture is missing.");
 		}
-		Host.mWidth = Parameters.mWidth;
-		Host.mHeight = Parameters.mHeight;
-		auto Plan = eastl::make_shared<FArdaCudaDispatchPlan>();
-		Plan->mDevice = Context.GetDevice();
-		Plan->mQueue = EArdaRHIQueueType::Graphics;
-		if (auto Status = FArdaUnrealCudaParameters::GetCudaMetadata().Prepare(&Host, Plan->mDispatch); !Status)
-		{
-			return Status;
-		}
-		FArdaCudaKernel& Kernel = Plan->mDispatch.mKernels.front();
+		FArdaCudaDispatch Dispatch;
+		FArdaCudaBinding Binding;
+		Binding.mResource = eastl::move(Texture);
+		Binding.mAccess = EArdaComputeAccess::ReadWrite;
+		Binding.mMipLevel = 0;
+		Dispatch.mBindings.push_back(eastl::move(Binding));
+		FArdaCudaKernel Kernel;
 		Kernel.mEntry = Parameters.mEntry;
 		Kernel.mGridSize[0] = (Parameters.mWidth + 7) / 8;
 		Kernel.mGridSize[1] = (Parameters.mHeight + 7) / 8;
 		Kernel.mBlockSize[0] = 8;
 		Kernel.mBlockSize[1] = 8;
-		return Sequence.AddPlan(Plan);
+		const FArdaUnrealCudaArgs Args{0, Parameters.mWidth, Parameters.mHeight};
+		Kernel.mParameters.resize(sizeof(Args));
+		FMemory::Memcpy(Kernel.mParameters.data(), &Args, sizeof(Args));
+		Kernel.mPatches.push_back({0, offsetof(FArdaUnrealCudaArgs, mSurface)});
+		Dispatch.mKernels.push_back(eastl::move(Kernel));
+		return Context.GetCommands().DispatchCuda(Dispatch);
 	}
 }

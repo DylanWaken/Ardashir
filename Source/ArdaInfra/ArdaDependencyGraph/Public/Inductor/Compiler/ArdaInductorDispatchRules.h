@@ -12,43 +12,16 @@ namespace arda
 			return "FArdaFlattenGraphRule";
 		}
 
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return true;
-		}
-
 		FArdaRHIStatus Compile(const FArdaInductorGraph& Graph, FArdaInductorCompileResult& Result) const;
 	};
 
-	/** Group contiguous executable CUDA nodes without changing node or queue order. */
-	class FArdaBatchCudaRule final : public TArdaGraphCompileRule<FArdaBatchCudaRule>
-	{
-	public:
-		static const char* GetRuleName() noexcept
-		{
-			return "FArdaBatchCudaRule";
-		}
-
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return true;
-		}
-
-		FArdaRHIStatus Compile(const FArdaInductorGraph& Graph, FArdaInductorCompileResult& Result) const;
-	};
-
-	/** Flatten native queue work and CUDA batches into dispatches and stream lists. */
+	/** Flatten native queue work into dispatches. */
 	class FArdaFlattenDispatchesRule final : public TArdaGraphCompileRule<FArdaFlattenDispatchesRule>
 	{
 	public:
 		static const char* GetRuleName() noexcept
 		{
 			return "FArdaFlattenDispatchesRule";
-		}
-
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return true;
 		}
 
 		FArdaRHIStatus Compile(const FArdaInductorGraph& Graph, FArdaInductorCompileResult& Result) const;
@@ -61,11 +34,6 @@ namespace arda
 		static const char* GetRuleName() noexcept
 		{
 			return "FArdaResolveFencesRule";
-		}
-
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return true;
 		}
 
 		FArdaRHIStatus Compile(const FArdaInductorGraph& Graph, FArdaInductorCompileResult& Result) const;

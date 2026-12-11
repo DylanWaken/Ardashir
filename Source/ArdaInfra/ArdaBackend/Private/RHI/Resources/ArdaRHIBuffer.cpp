@@ -1,5 +1,5 @@
 #include "RHI/Config/ArdaRHICapabilities.h"
-#include "RHI/Config/ArdaRHIStatus.h"
+#include "RHI/Config/ArdaRHIValidation.h"
 #include "RHI/Memory/ArdaRHIMemoryTypes.h"
 #include "RHI/Resources/ArdaRHIBuffer.h"
 #include "RHI/Resources/ArdaRHIFormat.h"
@@ -15,10 +15,7 @@ namespace arda
 {
 	namespace
 	{
-		FArdaRHIStatus Invalid(const char* Message)
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, Message);
-		}
+		using detail::Invalid;
 
 		template <typename Descriptor, typename Usage>
 		bool AllowsInitialState(const Descriptor& Desc, EArdaRHIResourceState State, Usage RequiredUsage)

@@ -1,13 +1,129 @@
-/** Descriptor validation and resolution before provider calls. */
-
-#include "RHI/Shaders/ArdaRHIBindingValidation.h"
-#include "RHI/Resources/ArdaRHIResourceAccess.h"
-#include "RHI/Resources/ArdaRHISamplerImpl.h"
 #include "RHI/Config/ArdaRHIValidation.h"
-#include "RHI/Resources/ArdaRHITextureBufferImpl.h"
-#include "RHI/Resources/ArdaRHIAccelerationImpl.h"
-#include "RHI/Shaders/ArdaRHIShaderImpl.h"
 #include "RHI/Pipelines/ArdaRHIPipelineImpl.h"
+#include "RHI/Resources/ArdaHash.h"
+#include "RHI/Resources/ArdaRHIAccelerationImpl.h"
+#include "RHI/Resources/ArdaRHIFormat.h"
+#include "RHI/Resources/ArdaRHITextureBufferImpl.h"
+#include "RHI/Shaders/ArdaRHIBindingLayout.h"
+#include "RHI/Shaders/ArdaRHIBindingValidation.h"
+#include "RHI/Shaders/ArdaRHIInputLayout.h"
+#include "RHI/Shaders/ArdaRHIShader.h"
+#include "RHI/Shaders/ArdaRHIShaderImpl.h"
+
+namespace arda
+{
+	size_t HashValue(const FArdaRHIBindingLayoutDesc& V) noexcept
+	{
+		size_t H = 0;
+		ArdaHashCombine(H, static_cast<uint16_t>(V.mVisibility));
+		ArdaHashCombine(H, V.mRegisterSpace);
+		ArdaHashCombine(H, V.mbRegisterSpaceIsDescriptorSet);
+		ArdaHashCombine(H, V.mItems.size());
+		for (const auto& I : V.mItems)
+		{
+			ArdaHashCombine(H, I.mSlot);
+			ArdaHashCombine(H, I.mArraySize);
+			ArdaHashCombine(H, static_cast<uint8_t>(I.mType));
+		}
+		return H;
+	}
+
+	FArdaRHIStatus Validate(const FArdaRHIBindingLayoutDesc& V) noexcept
+	{
+		if (V.mVisibility == EArdaRHIShaderStage::None || V.mItems.empty())
+		{
+			return detail::Invalid("Binding layout visibility and items are required.");
+		}
+		for (size_t I = 0; I < V.mItems.size(); ++I)
+		{
+			if (V.mItems[I].mArraySize == 0 || V.mItems[I].mArraySize > 65535)
+			{
+				return detail::Invalid("Binding array size must be between 1 and 65535.");
+			}
+			for (size_t J = I + 1; J < V.mItems.size(); ++J)
+			{
+				if (V.mItems[I].mSlot == V.mItems[J].mSlot && V.mItems[I].mType == V.mItems[J].mType)
+				{
+					return detail::Invalid("Binding layout contains a duplicate slot and type.");
+				}
+			}
+		}
+		return {};
+	}
+
+	size_t HashValue(const FArdaRHIVertexAttributeDesc& V) noexcept
+	{
+		size_t H = 0;
+		ArdaHashString(H, V.mSemanticName);
+		ArdaHashCombine(H, static_cast<uint8_t>(V.mFormat));
+		ArdaHashCombine(H, V.mArraySize);
+		ArdaHashCombine(H, V.mBufferIndex);
+		ArdaHashCombine(H, V.mOffset);
+		ArdaHashCombine(H, V.mElementStride);
+		ArdaHashCombine(H, V.mbInstanced);
+		return H;
+	}
+
+	size_t HashValue(const FArdaRHIInputLayoutDesc& V) noexcept
+	{
+		size_t H = 0;
+		ArdaHashCombine(H, V.mAttributes.size());
+		for (const auto& A : V.mAttributes)
+		{
+			ArdaHashCombine(H, HashValue(A));
+		}
+		return H;
+	}
+
+	FArdaRHIStatus Validate(const FArdaRHIVertexAttributeDesc& V) noexcept
+	{
+		if (V.mSemanticName.empty() || !IsArdaRHIFormatKnown(V.mFormat) || V.mArraySize == 0 || V.mElementStride == 0)
+		{
+			return detail::Invalid("Vertex attributes require a semantic, format, array size, and stride.");
+		}
+		const uint32_t ElementSize = GetArdaRHIFormatElementSize(V.mFormat);
+		const uint32_t Alignment = GetArdaRHIVertexFormatAlignment(V.mFormat);
+		if (!Alignment)
+		{
+			return detail::Invalid("Vertex attributes require an uncompressed color format.");
+		}
+		if (V.mOffset % Alignment || V.mElementStride % Alignment)
+		{
+			return detail::Invalid("Vertex attribute offset and stride must align to the format component size.");
+		}
+		const uint64_t ByteSize = uint64_t(ElementSize) * V.mArraySize;
+		if (V.mOffset > V.mElementStride || ByteSize > V.mElementStride - V.mOffset)
+		{
+			return detail::Invalid("Vertex attribute elements must fit within their declared stride.");
+		}
+		return {};
+	}
+
+	FArdaRHIStatus Validate(const FArdaRHIInputLayoutDesc& V)
+	{
+		if (V.mAttributes.empty())
+		{
+			return detail::Invalid("Input layout requires attributes.");
+		}
+		for (const auto& A : V.mAttributes)
+		{
+			if (auto S = Validate(A); !S)
+			{
+				return S;
+			}
+			for (const auto& B : V.mAttributes)
+			{
+				if (A.mBufferIndex == B.mBufferIndex &&
+				    (A.mElementStride != B.mElementStride || A.mbInstanced != B.mbInstanced))
+				{
+					return detail::Invalid(
+					    "Attributes sharing a vertex binding must agree on stride and instance rate.");
+				}
+			}
+		}
+		return {};
+	}
+}
 
 namespace arda::detail
 {
@@ -165,101 +281,5 @@ namespace arda::detail
 			}
 		}
 		return Capacity == SIZE_MAX ? 0 : Capacity;
-	}
-
-	TArdaRHIResult<FArdaRHIBindingItem> MakeCollectionBinding(const FArdaRHIResourceCollectionItem& Item,
-	    uint32_t ArrayElement)
-	{
-		FArdaRHIBindingItem Binding;
-		Binding.mSlot = 0;
-		Binding.mArrayElement = ArrayElement;
-		const auto BufferBindingType = [](const IArdaRHIBuffer& Buffer, bool bUav)
-		{
-			if (Buffer.GetDesc().mStructureStride)
-			{
-				return bUav ? EArdaRHIBindingType::StructuredBufferUAV : EArdaRHIBindingType::StructuredBufferSRV;
-			}
-			return bUav ? EArdaRHIBindingType::RawBufferUAV : EArdaRHIBindingType::RawBufferSRV;
-		};
-		switch (Item.mType)
-		{
-		case EArdaRHIResourceCollectionItemType::Texture:
-			if (!Item.mTexture)
-			{
-				break;
-			}
-			Binding.mType = EArdaRHIBindingType::TextureSRV;
-			Binding.mResource = FArdaRHIResourceRef(Item.mTexture.Get());
-			return {Binding, {}};
-		case EArdaRHIResourceCollectionItemType::TextureReference:
-			if (!Item.mTextureReference || !Item.mTextureReference->GetTexture())
-			{
-				break;
-			}
-			Binding.mType = EArdaRHIBindingType::TextureSRV;
-			Binding.mResource = FArdaRHIResourceRef(Item.mTextureReference->GetTexture().Get());
-			return {Binding, {}};
-		case EArdaRHIResourceCollectionItemType::Buffer:
-			if (!Item.mBuffer)
-			{
-				break;
-			}
-			Binding.mType = BufferBindingType(*Item.mBuffer, false);
-			Binding.mResource = FArdaRHIResourceRef(Item.mBuffer.Get());
-			return {Binding, {}};
-		case EArdaRHIResourceCollectionItemType::ShaderResourceView:
-			if (!Item.mShaderResourceView || !Item.mShaderResourceView->GetResource())
-			{
-				break;
-			}
-			Binding.mView = Item.mShaderResourceView->GetDesc();
-			Binding.mResource = FArdaRHIResourceRef(Item.mShaderResourceView.Get());
-			if (auto* Buffer = dynamic_cast<IArdaRHIBuffer*>(Item.mShaderResourceView->GetResource()))
-			{
-				Binding.mType = BufferBindingType(*Buffer, false);
-			}
-			else if (dynamic_cast<IArdaRHIAccelStruct*>(Item.mShaderResourceView->GetResource()))
-			{
-				Binding.mType = EArdaRHIBindingType::RayTracingAccelStruct;
-			}
-			else
-			{
-				Binding.mType = EArdaRHIBindingType::TextureSRV;
-			}
-			return {Binding, {}};
-		case EArdaRHIResourceCollectionItemType::UnorderedAccessView:
-			if (!Item.mUnorderedAccessView || !Item.mUnorderedAccessView->GetResource())
-			{
-				break;
-			}
-			Binding.mView = Item.mUnorderedAccessView->GetDesc();
-			Binding.mResource = FArdaRHIResourceRef(Item.mUnorderedAccessView.Get());
-			if (auto* Buffer = dynamic_cast<IArdaRHIBuffer*>(Item.mUnorderedAccessView->GetResource()))
-			{
-				Binding.mType = BufferBindingType(*Buffer, true);
-			}
-			else
-			{
-				Binding.mType = EArdaRHIBindingType::TextureUAV;
-			}
-			return {Binding, {}};
-		case EArdaRHIResourceCollectionItemType::AccelerationStructure:
-			if (!Item.mAccelerationStructure)
-			{
-				break;
-			}
-			Binding.mType = EArdaRHIBindingType::RayTracingAccelStruct;
-			Binding.mResource = FArdaRHIResourceRef(Item.mAccelerationStructure.Get());
-			return {Binding, {}};
-		case EArdaRHIResourceCollectionItemType::Sampler:
-			if (!Item.mSampler)
-			{
-				break;
-			}
-			Binding.mType = EArdaRHIBindingType::Sampler;
-			Binding.mResource = FArdaRHIResourceRef(Item.mSampler.Get());
-			return {Binding, {}};
-		}
-		return {{}, Invalid("A resource-collection item is empty or mismatched with its declared type.")};
 	}
 }

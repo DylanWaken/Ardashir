@@ -89,8 +89,6 @@ namespace arda
 			case EArdaShaderParameterKind::BufferUAV:
 			case EArdaShaderParameterKind::ConstantBuffer:
 				return {sizeof(FArdaRHIBufferRef), alignof(FArdaRHIBufferRef)};
-			case EArdaShaderParameterKind::UniformBuffer:
-				return {sizeof(FArdaRHIUniformBufferRef), alignof(FArdaRHIUniformBufferRef)};
 			case EArdaShaderParameterKind::Sampler:
 				return {sizeof(FArdaRHISamplerRef), alignof(FArdaRHISamplerRef)};
 			case EArdaShaderParameterKind::AccelerationStructure:
@@ -442,10 +440,6 @@ namespace arda
 				case EArdaShaderParameterKind::ConstantBuffer:
 					Item.mResource = arda::TArdaRHIRef<arda::IArdaRHIResource>(
 					    static_cast<const arda::FArdaRHIBufferRef*>(Value)->Get());
-					break;
-				case EArdaShaderParameterKind::UniformBuffer:
-					Item.mResource = arda::TArdaRHIRef<arda::IArdaRHIResource>(
-					    static_cast<const arda::FArdaRHIUniformBufferRef*>(Value)->Get());
 					break;
 				case EArdaShaderParameterKind::Sampler:
 					Item.mResource = arda::TArdaRHIRef<arda::IArdaRHIResource>(

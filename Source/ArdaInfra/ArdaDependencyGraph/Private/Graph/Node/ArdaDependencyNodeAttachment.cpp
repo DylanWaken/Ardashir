@@ -1,10 +1,10 @@
 #include "Graph/Node/ArdaDependencyGraphImpl.h"
-#include "Graph/Node/ArdaNodeDeclarationOrigins.h"
-#include "Graph/Node/ArdaDependencyGraphStatus.h"
-#include "Graph/Node/ArdaGraphConstructionKey.h"
-#include "Inductor/Rules/ArdaInductorBindingRules.h"
-#include "Inductor/Rules/ArdaInductorRequirements.h"
+#include "Graph/Node/ArdaDependencyNodeRegistry.h"
+#include "Graph/Node/ArdaNodeParameters.h"
+#include "Inductor/Rules/ArdaInductorGraphInternal.h"
+#include "Inductor/Runtime/ArdaDependencyExecutionContext.h"
 #include <EASTL/algorithm.h>
+#include <EASTL/sort.h>
 #include <EASTL/string.h>
 
 namespace arda
@@ -83,19 +83,6 @@ namespace arda
 			Status.mMessage = "Node '" + Name + "' (" + Definition + "): " + Status.mMessage;
 			return TArdaRHIResult<FArdaGraphNodeHandle>{{}, eastl::move(Status)};
 		};
-		// Lower an optional CUDA alternative before resource declarations, state caching and scheduling.
-		const auto& Device = G.mCompile.mExecution->mDevice;
-		if (D->mKind == EArdaDependencyNodeKind::Cuda && Device &&
-		    (!Device->GetCudaCapabilities() ||
-		        (D->mSelectComputeAlternative && D->mSelectComputeAlternative(Device.Get()))))
-		{
-			if (!D->mComputeAlternative)
-			{
-				return AdmissionError(FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
-				    "CUDA is unavailable and this node has no compute shader alternative."));
-			}
-			D = D->mComputeAlternative;
-		}
 		// Admit explicit requirements before invoking any resource or device setup hook.
 		auto Requirements = D->mGetRequirements(Parameters.get());
 		// Offline authoring retains capability requirements for compilation against a destination device.
@@ -308,5 +295,198 @@ namespace arda
 		G.mNames.emplace(eastl::move(Name), H);
 		Rollback.mbCommitted = true;
 		return {H, {}};
+	}
+
+	FArdaRHIStatus InitializeArdaBuiltinNodes(FArdaNodeRegistry& Registry);
+
+	FArdaNodeRegistry& FArdaNodeRegistry::Get()
+	{
+		static FArdaNodeRegistry Registry;
+		(void)InitializeArdaBuiltinNodes(Registry);
+		return Registry;
+	}
+
+	FArdaRHIStatus FArdaNodeRegistry::RegisterExecutable(FArdaDependencyNodeExecutable D)
+	{
+		if (D.mName.empty() || !D.mVersion)
+		{
+			return GraphInvalid("Node metadata requires a nonempty name and a positive implementation revision.");
+		}
+		std::lock_guard<std::mutex> Lock(mMutex);
+		if (mDefinitions.find(D.mName) != mDefinitions.end())
+		{
+			return GraphInvalid("A node definition with that name is already registered.");
+		}
+		const auto Name = D.mName;
+		mDefinitions.emplace(Name,
+		    eastl::shared_ptr<const FArdaDependencyNodeExecutable>(new FArdaDependencyNodeExecutable(eastl::move(D))));
+		return {};
+	}
+
+	FArdaRHIStatus FArdaNodeRegistry::RegisterPortableDefinitions(
+	    const eastl::vector<eastl::shared_ptr<const FArdaDependencyNodeExecutable>>& Definitions)
+	{
+		std::lock_guard<std::mutex> Lock(mMutex);
+		eastl::unordered_map<eastl::string, eastl::shared_ptr<const FArdaDependencyNodeExecutable>> Pending;
+		for (const auto& Definition : Definitions)
+		{
+			if (!Definition || Definition->mName.empty() || Definition->mPortableDefinition.empty())
+			{
+				return GraphInvalid("Portable registration requires complete immutable definitions.");
+			}
+			const auto Existing = mDefinitions.find(Definition->mName);
+			const auto Earlier = Pending.find(Definition->mName);
+			const auto Match = Existing != mDefinitions.end() ? Existing->second
+			    : Earlier != Pending.end()                    ? Earlier->second
+			                                                  : nullptr;
+			if (Match && Match->mPortableDefinition != Definition->mPortableDefinition)
+			{
+				return GraphInvalid("Another implementation owns the portable node registry name.");
+			}
+			Pending.emplace(Definition->mName, Definition);
+		}
+		for (const auto& Definition : Pending)
+		{
+			mDefinitions.emplace(Definition.first, Definition.second);
+		}
+		return {};
+	}
+
+	FArdaRHIStatus FArdaNodeRegistry::Unregister(const eastl::string& Name)
+	{
+		eastl::shared_ptr<const FArdaDependencyNodeExecutable> Retired;
+		{
+			std::lock_guard<std::mutex> Lock(mMutex);
+			const auto Found = mDefinitions.find(Name);
+			if (Found == mDefinitions.end())
+			{
+				return GraphInvalid("No registered node definition has that name.");
+			}
+			Retired = eastl::move(Found->second);
+			mDefinitions.erase(Found);
+		}
+		return {};
+	}
+
+	eastl::shared_ptr<const FArdaDependencyNodeExecutable> FArdaNodeRegistry::Find(const eastl::string& Name) const
+	{
+		std::lock_guard<std::mutex> Lock(mMutex);
+		auto I = mDefinitions.find(Name);
+		return I == mDefinitions.end() ? nullptr : I->second;
+	}
+
+	eastl::vector<eastl::string> FArdaNodeRegistry::GetNames() const
+	{
+		std::lock_guard<std::mutex> Lock(mMutex);
+		eastl::vector<eastl::string> Names;
+		for (const auto& D : mDefinitions)
+		{
+			Names.push_back(D.first);
+		}
+		eastl::sort(Names.begin(), Names.end());
+		return Names;
+	}
+
+	namespace
+	{
+		FArdaRHIStatus MappingError(const FArdaNodeParameterMember& Member, const char* Reason)
+		{
+			const eastl::string Message =
+			    eastl::string("Node parameter '") + (Member.mName ? Member.mName : "?") + "': " + Reason;
+			return GraphInvalid(Message.c_str());
+		}
+	}
+
+	FArdaRHIStatus ValidateArdaNodeShaderParameter(const FArdaNodeParameterMember& Member)
+	{
+		if (!Member.mShaderMetadata || !Member.mShaderMetadata->GetStatus() || !Member.mShaderMember ||
+		    !Member.mPipelineSlot || !*Member.mPipelineSlot)
+		{
+			return MappingError(Member, "shader mapping requires valid metadata, a member and a pipeline slot.");
+		}
+		const auto* Shader = Member.mShaderMetadata->FindFlattenedMember(Member.mShaderMember);
+		if (!Shader)
+		{
+			return MappingError(Member, "shader member does not exist in the referenced parameter schema.");
+		}
+		EArdaGraphResourceKind Expected;
+		bool UAV = false;
+		switch (Shader->mBindingType)
+		{
+		case EArdaRHIBindingType::TextureUAV:
+			UAV = true;
+			[[fallthrough]];
+		case EArdaRHIBindingType::TextureSRV:
+			Expected = EArdaGraphResourceKind::Texture;
+			break;
+		case EArdaRHIBindingType::StructuredBufferUAV:
+		case EArdaRHIBindingType::RawBufferUAV:
+		case EArdaRHIBindingType::TypedBufferUAV:
+			UAV = true;
+			[[fallthrough]];
+		case EArdaRHIBindingType::StructuredBufferSRV:
+		case EArdaRHIBindingType::RawBufferSRV:
+		case EArdaRHIBindingType::TypedBufferSRV:
+		case EArdaRHIBindingType::ConstantBuffer:
+		case EArdaRHIBindingType::VolatileConstantBuffer:
+			Expected = EArdaGraphResourceKind::Buffer;
+			break;
+		case EArdaRHIBindingType::RayTracingAccelStruct:
+			Expected = EArdaGraphResourceKind::AccelerationStructure;
+			break;
+		default:
+			return MappingError(Member, "shader member is not a GPU resource binding.");
+		}
+		if (Shader->mKind == EArdaShaderParameterKind::Value ||
+		    Shader->mKind == EArdaShaderParameterKind::NestedStruct ||
+		    Shader->mKind == EArdaShaderParameterKind::Sampler ||
+		    Shader->mKind == EArdaShaderParameterKind::PushConstants || Expected != Member.mResourceKind)
+		{
+			return MappingError(Member, "graph resource category does not match the shader member.");
+		}
+		if (!Member.mElementCount || Member.mArrayElement >= Shader->mArrayCount ||
+		    Member.mElementCount > Shader->mArrayCount - Member.mArrayElement)
+		{
+			return MappingError(Member, "graph resource mapping exceeds the shader member's array bounds.");
+		}
+		if (Member.mAccess != EArdaDependencyAccess::AutoDeduction)
+		{
+			if (Member.mAccess > EArdaDependencyAccess::ReadWrite ||
+			    (!UAV && Member.mAccess != EArdaDependencyAccess::Read))
+			{
+				return MappingError(Member, "shader access override is incompatible with its binding type.");
+			}
+			const auto Required = Shader->GetResourceAccess();
+			const auto Access = Member.mAccess == EArdaDependencyAccess::Read ? EArdaShaderResourceAccess::Read
+			    : Member.mAccess == EArdaDependencyAccess::Write              ? EArdaShaderResourceAccess::Write
+			                                                                  : EArdaShaderResourceAccess::ReadWrite;
+			if (Access != EArdaShaderResourceAccess::ReadWrite && Access != Required)
+			{
+				return MappingError(Member, "node access omits a read or write required by the shader schema.");
+			}
+		}
+		return {};
+	}
+
+	FArdaRHIStatus ValidateArdaNodeTensorParameter(const FArdaGraphTensor& Tensor,
+	    const FArdaNodeParameterMember& Member)
+	{
+		if (!Tensor.mBuffer || Member.mAccess > EArdaDependencyAccess::ReadWrite)
+		{
+			return MappingError(Member, "tensor fields require a buffer and an explicit read/write access.");
+		}
+		return ValidateArdaRHITensorDesc(Tensor.mDesc, UINT64_MAX, Member.mAccess != EArdaDependencyAccess::Read);
+	}
+
+	EArdaDependencyAccess GetArdaNodeShaderParameterAccess(const FArdaNodeParameterMember& Member)
+	{
+		if (Member.mAccess != EArdaDependencyAccess::AutoDeduction)
+		{
+			return Member.mAccess;
+		}
+		const auto Access = Member.mShaderMetadata->FindFlattenedMember(Member.mShaderMember)->GetResourceAccess();
+		return Access == EArdaShaderResourceAccess::Read ? EArdaDependencyAccess::Read
+		    : Access == EArdaShaderResourceAccess::Write ? EArdaDependencyAccess::Write
+		                                                 : EArdaDependencyAccess::ReadWrite;
 	}
 }

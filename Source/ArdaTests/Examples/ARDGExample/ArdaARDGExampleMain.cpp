@@ -2,16 +2,11 @@
 #include "ArdaARDGExamplePch.h"
 
 #include "ArdaARDGExampleConfig.h"
-#include "ArdaBackend.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
-#include "RHI/Scheduling/ArdaSwapChain.h"
-#include "ArdaGlfwWindow.h"
-#include "ArdaTerrainRenderer.h"
+#include "ArdaExampleApp.h"
+#include "ArdaExampleGlfwWindow.h"
 #include "ArdaExampleShaders.h"
-#include "RHI/Shaders/ArdaShaderCompiler.h"
-#include "RHI/Shaders/ArdaShaderDirectories.h"
+#include "ArdaTerrainRenderer.h"
 
-#include <chrono>
 #include <cstdio>
 
 ARDA_DEFINE_LOG_CATEGORY_NAMED(LogARDGExample, "ARDGExample", Log);
@@ -20,280 +15,61 @@ namespace arda
 {
 	namespace
 	{
-		constexpr int SkippedExitCode = 77;
-
 		struct FArdaOptions
 		{
-			eastl::string mBackendName;
-			uint32_t mFrameLimit = 0;
-			uint32_t mWindowWidth = 1280;
-			uint32_t mWindowHeight = 720;
-			bool mbHidden = false;
-			bool mbValidation = false;
+			FArdaExampleCommonOptions mCommon;
 			bool mbVerify = false;
-			bool mbHelp = false;
-			bool mbFullscreen = false;
 			std::filesystem::path mShaderCookOutputDirectory;
-			arda::EArdaShaderCompilationMode mShaderMode = arda::EArdaShaderCompilationMode::OnDemand;
-			std::filesystem::path mShaderCacheDirectory;
-			std::filesystem::path mShaderSourceDirectory;
 		};
 
-		class FArdaMessageCallback final : public arda::IArdaDiagnosticCallback
+		bool ParseOptions(int ArgumentCount, char** Arguments, FArdaOptions& Options, eastl::string& Error)
 		{
-		public:
-			void Message(arda::EArdaDiagnosticSeverity severity, const char* messageText) override
+			constexpr FArdaExampleOptionPolicy Policy{ArdaTestValidationEnabled, true, true, true, true};
+			for (int Index = 1; Index < ArgumentCount; ++Index)
 			{
-				const char* text = messageText ? messageText : "";
-				switch (severity)
+				const auto CommonResult =
+				    TryParseArdaExampleCommonOption(ArgumentCount, Arguments, Index, Options.mCommon, Policy, Error);
+				if (CommonResult == EArdaExampleArgResult::Matched)
 				{
-				case arda::EArdaDiagnosticSeverity::Warning:
-					ARDA_LOG(LogARDGExample, Warning, "%s", text);
-					break;
-				case arda::EArdaDiagnosticSeverity::Error:
-					++mErrorCount;
-					ARDA_LOG(LogARDGExample, Error, "%s", text);
-					break;
-				case arda::EArdaDiagnosticSeverity::Fatal:
-					++mErrorCount;
-					ARDA_LOG(LogARDGExample, Fatal, "%s", text);
-					break;
-				default:
-					ARDA_LOG(LogARDGExample, Log, "%s", text);
-					break;
+					continue;
 				}
-			}
-
-			[[nodiscard]] uint32_t GetErrorCount() const
-			{
-				return mErrorCount;
-			}
-
-		private:
-			uint32_t mErrorCount = 0;
-		};
-
-		class FArdaBackendShutdownGuard final
-		{
-		public:
-			explicit FArdaBackendShutdownGuard(eastl::unique_ptr<arda::IArdaSwapChain>& swapChain)
-			    : mSwapChain(swapChain)
-			{
-			}
-
-			~FArdaBackendShutdownGuard()
-			{
-				if (mSwapChain)
+				if (CommonResult == EArdaExampleArgResult::Error)
 				{
-					mSwapChain->WaitForIdle();
-					mSwapChain.reset();
+					return false;
 				}
-				if (arda::IsBackendInitialized())
+				const eastl::string_view Argument(Arguments[Index]);
+				if (Argument == "--verify")
 				{
-					arda::ShutdownBackend();
+					Options.mbVerify = true;
 				}
-			}
-
-		private:
-			eastl::unique_ptr<arda::IArdaSwapChain>& mSwapChain;
-		};
-
-		bool ParseOptions(int argumentCount, char** arguments, FArdaOptions& options, eastl::string& error)
-		{
-			for (int index = 1; index < argumentCount; ++index)
-			{
-				const eastl::string_view argument(arguments[index]);
-				if (argument == "--hidden")
+				else if (Argument == "--arda-cook-shaders" && Index + 1 < ArgumentCount)
 				{
-					options.mbHidden = true;
-				}
-				else if (argument == "--verify")
-				{
-					options.mbVerify = true;
-				}
-				else if (argument == "--help" || argument == "-h")
-				{
-					options.mbHelp = true;
-				}
-				else if (argument == "--validation")
-				{
-					if constexpr (!arda::ArdaTestValidationEnabled)
+					Options.mShaderCookOutputDirectory = Arguments[++Index];
+					if (Options.mShaderCookOutputDirectory.empty())
 					{
-						error = "GPU validation was disabled at build time (ARDASHIR_ENABLE_GPU_VALIDATION=OFF).";
+						Error = "--arda-cook-shaders requires an output directory.";
 						return false;
 					}
-					options.mbValidation = true;
-				}
-				else if (argument == "--fullscreen")
-				{
-					options.mbFullscreen = true;
-				}
-				else if (argument == "--arda-cook-shaders" && index + 1 < argumentCount)
-				{
-					options.mShaderCookOutputDirectory = arguments[++index];
-					if (options.mShaderCookOutputDirectory.empty())
-					{
-						error = "--arda-cook-shaders requires an output directory.";
-						return false;
-					}
-				}
-				else if (argument == "--shader-cache" && index + 1 < argumentCount)
-				{
-					options.mShaderCacheDirectory = arguments[++index];
-					if (options.mShaderCacheDirectory.empty())
-					{
-						error = "--shader-cache requires a directory.";
-						return false;
-					}
-				}
-				else if (argument == "--shader-source" && index + 1 < argumentCount)
-				{
-					options.mShaderSourceDirectory = arguments[++index];
-					if (options.mShaderSourceDirectory.empty())
-					{
-						error = "--shader-source requires a directory.";
-						return false;
-					}
-				}
-				else if (argument == "--shader-mode" && index + 1 < argumentCount)
-				{
-					const eastl::string_view mode(arguments[++index]);
-					if (mode == "startup")
-					{
-						options.mShaderMode = arda::EArdaShaderCompilationMode::Startup;
-					}
-					else if (mode == "ondemand")
-					{
-						options.mShaderMode = arda::EArdaShaderCompilationMode::OnDemand;
-					}
-					else if (mode == "load-only")
-					{
-						options.mShaderMode = arda::EArdaShaderCompilationMode::LoadOnly;
-					}
-					else
-					{
-						error = "Unknown shader mode. Use startup, ondemand, or load-only.";
-						return false;
-					}
-				}
-				else if (argument == "--backend" && index + 1 < argumentCount)
-				{
-					const eastl::string_view backendArgument(arguments[++index]);
-					if (backendArgument == "d3d12")
-					{
-						options.mBackendName = "native-d3d12";
-					}
-					else if (backendArgument == "vulkan")
-					{
-						options.mBackendName = "native-vulkan";
-					}
-					else
-					{
-						error = "Unknown backend. Use d3d12 or vulkan.";
-						return false;
-					}
-				}
-				else if (argument == "--frames" && index + 1 < argumentCount)
-				{
-					const char* framesText = arguments[++index];
-					char* end = nullptr;
-					const unsigned long parsed = std::strtoul(framesText, &end, 10);
-					if (framesText[0] == '\0' || (end != nullptr && *end != '\0'))
-					{
-						error = "--frames requires a non-negative integer.";
-						return false;
-					}
-					options.mFrameLimit = static_cast<uint32_t>(parsed);
-				}
-				else if ((argument == "--width" || argument == "--height") && index + 1 < argumentCount)
-				{
-					const char* dimensionText = arguments[++index];
-					char* end = nullptr;
-					const unsigned long parsed = std::strtoul(dimensionText, &end, 10);
-					if (dimensionText[0] == '\0' || (end != nullptr && *end != '\0') || parsed == 0 ||
-					    parsed > eastl::numeric_limits<uint32_t>::max())
-					{
-						error = "--width and --height require positive integers.";
-						return false;
-					}
-					uint32_t& dimension = argument == "--width" ? options.mWindowWidth : options.mWindowHeight;
-					dimension = static_cast<uint32_t>(parsed);
 				}
 				else
 				{
-					error = "Unknown or incomplete command-line option.";
+					Error = "Unknown or incomplete command-line option.";
 					return false;
 				}
 			}
-			if (options.mbHidden && options.mbFullscreen)
-			{
-				error = "--hidden and --fullscreen cannot be combined.";
-				return false;
-			}
-			return true;
+			return ValidateArdaExampleCommonOptions(Options.mCommon, Error);
 		}
 
-		int CookRegisteredShaders(const std::filesystem::path& outputDirectory)
+		int Run(int ArgumentCount, char** Arguments)
 		{
-			const arda::FArdaShaderDirectoryStatus scanStatus = arda::ScanAndFreezeShaderSourceDirectories();
-			if (!scanStatus)
+			FArdaOptions Options;
+			eastl::string Error;
+			if (!ParseOptions(ArgumentCount, Arguments, Options, Error))
 			{
-				ARDA_LOG(LogARDGExample, Error, "Shader source scan failed: %s", scanStatus.mMessage.c_str());
+				ARDA_LOG(LogARDGExample, Error, "%s", Error.c_str());
 				return EXIT_FAILURE;
 			}
-
-			eastl::vector<eastl::string> backends;
-			for (const arda::FArdaBackendModuleDescriptor& module : arda::EnumerateBackendModules())
-			{
-				if (!module.mShaderArtifactExtension.empty())
-				{
-					backends.push_back(module.mName);
-				}
-			}
-			const arda::FArdaShaderCompileResult result =
-			    arda::CompileRegisteredShaderArtifacts(outputDirectory, backends);
-			for (const arda::FArdaShaderCompileDiagnostic& diagnostic : result.mDiagnostics)
-			{
-				const std::string sourcePath = diagnostic.mSourcePath.string();
-				const std::string outputPath = diagnostic.mOutputPath.string();
-				ARDA_LOG(LogARDGExample,
-				    Error,
-				    "Shader cook diagnostic: shader=%s backend=%s "
-				    "permutation=%u source=%s output=%s message=%s",
-				    diagnostic.mShaderType.c_str(),
-				    diagnostic.mBackendName.c_str(),
-				    diagnostic.mPermutationId,
-				    sourcePath.c_str(),
-				    outputPath.c_str(),
-				    diagnostic.mMessage.c_str());
-			}
-
-			const std::filesystem::path manifestPath = outputDirectory / "ArdaShaderManifest.json";
-			ARDA_LOG(LogARDGExample,
-			    Log,
-			    "Shader cook: compiled=%u cache=%u skipped=%u manifest=%s",
-			    result.mJobsCompiled,
-			    result.mCacheHits,
-			    result.mJobsSkipped,
-			    manifestPath.string().c_str());
-			return result ? EXIT_SUCCESS : EXIT_FAILURE;
-		}
-
-		std::filesystem::path GetExecutableDirectory(const char* executable)
-		{
-			return std::filesystem::absolute(executable).parent_path();
-		}
-
-		int Run(int argumentCount, char** arguments)
-		{
-			FArdaOptions options;
-			eastl::string error;
-			if (!ParseOptions(argumentCount, arguments, options, error))
-			{
-				ARDA_LOG(LogARDGExample, Error, "%s", error.c_str());
-				return EXIT_FAILURE;
-			}
-			if (options.mbHelp)
+			if (Options.mCommon.mbHelp)
 			{
 				std::printf(
 				    "ARDGExample [--backend d3d12|vulkan] [--frames N --hidden|--fullscreen]\n"
@@ -304,118 +80,108 @@ namespace arda
 				    "--validation explicitly enables native GPU validation and requires its debug layers.\n");
 				return EXIT_SUCCESS;
 			}
-			const std::filesystem::path executableDirectory = GetExecutableDirectory(arguments[0]);
-			if (options.mShaderCacheDirectory.empty())
-			{
-				options.mShaderCacheDirectory = executableDirectory / ".arda-cache" / "shaders";
-			}
-			if (options.mShaderSourceDirectory.empty())
-			{
-				options.mShaderSourceDirectory = GArdaARDGShaderSourceDirectory;
-			}
 
-			const arda::FArdaShaderDirectoryStatus shaderDirectoryStatus =
-			    arda::AddShaderSourceDirectoryMapping("/ArdaTests/ARDGExample", options.mShaderSourceDirectory);
-			if (!shaderDirectoryStatus)
+			const std::filesystem::path ExecutableDirectory = std::filesystem::absolute(Arguments[0]).parent_path();
+			if (Options.mCommon.mShaderCacheDirectory.empty())
 			{
-				ARDA_LOG(LogARDGExample, Error, "%s", shaderDirectoryStatus.mMessage.c_str());
+				Options.mCommon.mShaderCacheDirectory = ExecutableDirectory / ".arda-cache" / "shaders";
+			}
+			if (Options.mCommon.mShaderSourceDirectory.empty())
+			{
+				Options.mCommon.mShaderSourceDirectory = GArdaARDGShaderSourceDirectory;
+			}
+			if (const auto Status =
+			        AddShaderSourceDirectoryMapping("/ArdaTests/ARDGExample", Options.mCommon.mShaderSourceDirectory);
+			    !Status)
+			{
+				ARDA_LOG(LogARDGExample, Error, "%s", Status.mMessage.c_str());
 				return EXIT_FAILURE;
 			}
-
-			if (!options.mShaderCookOutputDirectory.empty())
+			if (!Options.mShaderCookOutputDirectory.empty())
 			{
-				return CookRegisteredShaders(options.mShaderCookOutputDirectory);
+				return CookArdaExampleRegisteredShaders(Options.mShaderCookOutputDirectory, LogARDGExample);
 			}
 
-			FArdaMessageCallback messageCallback;
-			arda::FArdaBackendConfiguration configuration;
-			configuration.mBackendName = options.mBackendName;
-			configuration.mbEnableValidation = options.mbValidation;
-			configuration.mMessageCallback = &messageCallback;
-			configuration.mShaderCompilationMode = options.mShaderMode;
-			configuration.mShaderCacheDirectory = options.mShaderCacheDirectory;
+			FArdaExampleDiagnosticCallback Diagnostics(&LogARDGExample);
+			FArdaBackendConfiguration Configuration;
+			Configuration.mBackendName = Options.mCommon.mBackendName;
+			Configuration.mbEnableValidation = Options.mCommon.mbValidation;
+			Configuration.mMessageCallback = &Diagnostics;
+			Configuration.mShaderCompilationMode = Options.mCommon.mShaderMode;
+			Configuration.mShaderCacheDirectory = Options.mCommon.mShaderCacheDirectory;
 
-			// Source-distributed examples retain their selected shader mode in Debug and Release.
 			ConfigureArdaExampleShaderCompiler();
-
-			if (!arda::ConfigureBackend(configuration))
+			if (!ConfigureBackend(Configuration))
 			{
-				ARDA_LOG(LogARDGExample, Error, "%s", arda::GetBackendError().c_str());
+				ARDA_LOG(LogARDGExample, Error, "%s", GetBackendError().c_str());
 				return EXIT_FAILURE;
 			}
 
-			FArdaGlfwWindow window;
-			if (!window.Create("Ardashir - Render Graph Terrain",
-			        options.mWindowWidth,
-			        options.mWindowHeight,
-			        !options.mbHidden,
-			        options.mbFullscreen))
+			FArdaExampleGlfwWindow Window;
+			if (!Window.Create("Ardashir - Render Graph Terrain",
+			        Options.mCommon.mWindowWidth,
+			        Options.mCommon.mWindowHeight,
+			        !Options.mCommon.mbHidden,
+			        Options.mCommon.mbFullscreen))
 			{
-				ARDA_LOG(LogARDGExample, Error, "%s", window.GetError().c_str());
-				return options.mbHidden ? SkippedExitCode : EXIT_FAILURE;
+				ARDA_LOG(LogARDGExample, Error, "%s", Window.GetError().c_str());
+				return Options.mCommon.mbHidden ? ArdaExampleSkippedExitCode : EXIT_FAILURE;
 			}
 
-			eastl::unique_ptr<arda::IArdaSwapChain> swapChain;
-			FArdaBackendShutdownGuard shutdownGuard(swapChain);
-			const arda::EArdaInitializeResult result =
-			    arda::InitializeBackendForPresentation(window, window.GetWidth(), window.GetHeight(), swapChain);
-			if (result != arda::EArdaInitializeResult::Success)
 			{
-				ARDA_LOG(LogARDGExample, Error, "%s", arda::GetBackendError().c_str());
-				return result == arda::EArdaInitializeResult::Unavailable ||
-				        result == arda::EArdaInitializeResult::ValidationUnavailable
-				    ? SkippedExitCode
-				    : EXIT_FAILURE;
-			}
-
-			FArdaTerrainRenderer renderer;
-			if (!renderer.Initialize(arda::GetDevice(), swapChain->GetFormat(), options.mbVerify))
-			{
-				ARDA_LOG(LogARDGExample, Error, "%s", renderer.GetError().c_str());
-				return EXIT_FAILURE;
-			}
-
-			uint32_t renderedFrames = 0;
-			auto previousFrameTime = std::chrono::steady_clock::now();
-			while (window.PumpMessages())
-			{
-				const auto frameTime = std::chrono::steady_clock::now();
-				const float deltaSeconds = std::chrono::duration<float>(frameTime - previousFrameTime).count();
-				previousFrameTime = frameTime;
-				const FArdaCameraInput input = window.ConsumeCameraInput();
-				renderer.UpdateCamera(input.mForward, input.mRight, input.mLookX, input.mLookY, deltaSeconds);
-
-				uint32_t width = 0;
-				uint32_t height = 0;
-				if (window.ConsumeResize(width, height))
+				FArdaExampleBackendGuard Backend;
+				const auto Result =
+				    InitializeBackendForPresentation(Window, Window.GetWidth(), Window.GetHeight(), Backend.mSwapChain);
+				if (Result != EArdaInitializeResult::Success)
 				{
-					renderer.ReleaseFrameGraphs();
-					if (!swapChain->Resize(width, height))
-					{
-						ARDA_LOG(LogARDGExample, Error, "%s", swapChain->GetError().c_str());
-						return EXIT_FAILURE;
-					}
+					ARDA_LOG(LogARDGExample, Error, "%s", GetBackendError().c_str());
+					return GetArdaExampleInitExitCode(Result);
 				}
 
-				if (!renderer.RenderFrame(*swapChain))
+				FArdaTerrainRenderer Renderer;
+				if (!Renderer.Initialize(GetDevice(), Backend.mSwapChain->GetFormat(), Options.mbVerify))
 				{
-					ARDA_LOG(LogARDGExample, Error, "%s", renderer.GetError().c_str());
+					ARDA_LOG(LogARDGExample, Error, "%s", Renderer.GetError().c_str());
 					return EXIT_FAILURE;
 				}
 
-				++renderedFrames;
-				if (options.mFrameLimit > 0 && renderedFrames >= options.mFrameLimit)
+				if (!RunArdaExampleGlfwLoop(
+				        Window,
+				        *Backend.mSwapChain,
+				        Options.mCommon.mFrameLimit,
+				        [&](const FArdaCameraInput& Input, float DeltaSeconds)
+				        {
+					        Renderer.UpdateCamera(Input.mForward,
+					            Input.mRight,
+					            Input.mLookX,
+					            Input.mLookY,
+					            DeltaSeconds);
+				        },
+				        [&]()
+				        {
+					        Renderer.ReleaseFrameGraphs();
+				        },
+				        [&](IArdaSwapChain& SwapChain, eastl::string& OutError)
+				        {
+					        if (!Renderer.RenderFrame(SwapChain))
+					        {
+						        OutError = Renderer.GetError();
+						        return false;
+					        }
+					        return true;
+				        },
+				        Error))
 				{
-					break;
+					ARDA_LOG(LogARDGExample, Error, "%s", Error.c_str());
+					return EXIT_FAILURE;
 				}
 			}
-
-			return messageCallback.GetErrorCount() == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+			return Diagnostics.GetErrorCount() == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 		}
 	}
 }
 
-int main(int argumentCount, char** arguments)
+int main(int ArgumentCount, char** Arguments)
 {
-	return arda::Run(argumentCount, arguments);
+	return arda::Run(ArgumentCount, Arguments);
 }

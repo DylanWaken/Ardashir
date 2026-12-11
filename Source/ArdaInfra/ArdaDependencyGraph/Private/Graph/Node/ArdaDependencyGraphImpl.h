@@ -1,11 +1,7 @@
 #pragma once
 
 #include "Graph/Node/ArdaDependencyGraph.h"
-#include "Inductor/Runtime/ArdaInductorExecutionState.h"
-#include "Inductor/Runtime/ArdaInductorTelemetry.h"
-#include "Inductor/Rules/ArdaInductorBindingRules.h"
-#include "Inductor/Rules/ArdaInductorRequirements.h"
-#include "Inductor/Rules/ArdaInductorAdaptiveSchedule.h"
+#include "Inductor/Runtime/ArdaInductorRuntime.h"
 
 #include <atomic>
 
@@ -178,4 +174,65 @@ namespace arda
 		}
 	};
 
+	inline FArdaRHIStatus GraphInvalid(const char* Text)
+	{
+		return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, Text);
+	}
+
+	inline FArdaRHIStatus GraphNotEditing()
+	{
+		return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState,
+		    "Record graph operations only inside an open FArdaGraphEdit scope.");
+	}
+
+	inline FArdaRHIStatus GraphCompiling()
+	{
+		return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState,
+		    "Graph authoring and recursive compilation are unavailable while compiler rules are running.");
+	}
+
+	inline void StampArdaNodeDeclarationOrigins(FArdaDependencyNodeDesc& Desc, FArdaGraphNodeHandle Node)
+	{
+		const auto Stamp = [Node](auto& Values)
+		{
+			for (uint32_t Index = 0; Index < Values.size(); ++Index)
+			{
+				Values[Index].mDeclaration = {Node, Index};
+			}
+		};
+		Stamp(Desc.mShaderBindings);
+		Stamp(Desc.mBindlessTables);
+		Stamp(Desc.mShaderTables);
+		Stamp(Desc.mPipelineStages);
+		Stamp(Desc.mPipelines);
+		for (uint32_t Table = 0; Table < Desc.mShaderTables.size(); ++Table)
+		{
+			for (uint32_t Record = 0; Record < Desc.mShaderTables[Table].mRecords.size(); ++Record)
+			{
+				Desc.mShaderTables[Table].mRecords[Record].mLocalBindings.mDeclaration = {Node, Record, Table};
+			}
+		}
+	}
+
+	eastl::shared_ptr<FArdaDependencyGraph::FArdaImpl> CloneArdaGraphConstruction(
+	    const FArdaDependencyGraph::FArdaImpl& Source,
+	    bool bPreservePreprocessing = true);
+
+	/** Normalize resource and stage handles while a node describes this construction. */
+	class FArdaConstructionKeyScope final
+	{
+	public:
+		explicit FArdaConstructionKeyScope(const FArdaDependencyGraph::FArdaImpl& Graph) noexcept;
+		~FArdaConstructionKeyScope();
+		FArdaConstructionKeyScope(const FArdaConstructionKeyScope&) = delete;
+		FArdaConstructionKeyScope& operator=(const FArdaConstructionKeyScope&) = delete;
+
+	private:
+		const FArdaDependencyGraph::FArdaImpl* mPrevious;
+	};
+
+	eastl::string BuildArdaGraphConstructionKey(const FArdaDependencyGraph::FArdaImpl& Graph);
+	uint64_t HashArdaGraphConstructionKey(const eastl::string& Key);
+	void NormalizeArdaGraphEditRevisions(FArdaDependencyGraph::FArdaImpl& Graph);
+	void OrderArdaGraphEdits(FArdaDependencyGraph::FArdaImpl& Graph);
 }

@@ -2,13 +2,10 @@
 
 #include "NativeCompute/ArdaNativeCompute.h"
 #include "NativeCompute/ArdaNativeKernelLibrary.h"
-#include "CUDA/ArdaCudaKernelVariants.h"
 #include "CUDA/ArdaCudaModule.h"
 
 namespace arda
 {
-	class FArdaCudaSequence;
-
 	/** Provider identity used when constraining execution to a CUDA batch. */
 	inline constexpr char ArdaNativeCudaProviderId[] = "cuda";
 	/** Requires CUDA in Graphics for the active graphics API. */
@@ -17,11 +14,11 @@ namespace arda
 	inline constexpr char ArdaNativeCudaSurfaceCategory[] = "cuda-surface";
 
 	/** Prepare direct, CUDA-shared, or pitched-linear native views and ingress copy work. */
-	[[nodiscard]] FArdaRHIStatus PrepareArdaCudaGraphicsToNative(
-	    const FArdaNativeConversionContext& Context, FArdaNativeConversion& Conversion);
+	[[nodiscard]] FArdaRHIStatus PrepareArdaCudaGraphicsToNative(const FArdaNativeConversionContext& Context,
+	    FArdaNativeConversion& Conversion);
 	/** Prepare copy-back work and restore the declared graphics states. */
-	[[nodiscard]] FArdaRHIStatus PrepareArdaCudaNativeToGraphics(
-	    const FArdaNativeConversionContext& Context, FArdaNativeConversion& Conversion);
+	[[nodiscard]] FArdaRHIStatus PrepareArdaCudaNativeToGraphics(const FArdaNativeConversionContext& Context,
+	    FArdaNativeConversion& Conversion);
 
 	/** Bind existing CUDA views or stage graphics resources through copy commands.
 	 * A texture slot can select a native buffer slot to use a pitched linear CUDA view.
@@ -29,13 +26,11 @@ namespace arda
 	 */
 	void UseArdaNativeCudaResources(FArdaNativeOperand& Operand);
 
-	/** Exactly one trusted linked entry, external call, module image, or CUDA C++ translation unit. */
+	/** Exactly one trusted linked entry, module image, or CUDA C++ translation unit. */
 	struct FArdaNativeCudaSourceDesc
 	{
 		/** Linked entry with build-profile metadata and architecture coverage. */
 		eastl::shared_ptr<const IArdaCudaKernelEntry> mEntry;
-		/** External library call that runs on the framework's CUDA stream. */
-		eastl::shared_ptr<const IArdaCudaExternalCall> mExternalCall;
 		/** Owned PTX or cubin image and its target metadata. */
 		FArdaCudaModuleDesc mModule;
 		/** CUDA C++ translation unit to compile with NVRTC during preparation. */
@@ -87,23 +82,4 @@ namespace arda
 	 */
 	[[nodiscard]] TArdaRHIResult<eastl::shared_ptr<const IArdaNativeKernelSource>> CreateArdaNativeCudaSource(
 	    FArdaNativeCudaSourceDesc Desc);
-
-	/** Import a legacy embedded CUDA module into the host catalog under a deterministic key. */
-	[[nodiscard]] TArdaRHIResult<FArdaNativeKernelKey> ImportArdaLegacyCudaKernel(
-	    const FArdaCudaModuleDesc& Module, const FArdaCudaModuleKernelDesc& Kernel);
-
-	/** Restrict a legacy CUDA sequence to native CUDA providers. */
-	void ConfigureArdaLegacyCudaSelection(FArdaNativeComputeContext& Context);
-
-	/** Append frozen CUDA work to a legacy typed CUDA sequence. */
-	[[nodiscard]] FArdaRHIStatus AppendArdaNativeWorkToCudaSequence(const FArdaNativeWorkRef& Work,
-	    FArdaCudaSequence& Sequence);
-
-	/**
-	 * Get the frozen dispatch plan for use by a CUDA sequence scheduler.
-	 * @param Work Work from a prepared native compute plan.
-	 * @return Shared CUDA dispatch plan, or an empty reference for other work.
-	 */
-	[[nodiscard]] eastl::shared_ptr<const FArdaCudaDispatchPlan> GetArdaNativeCudaWorkPlan(
-	    const FArdaNativeWorkRef& Work);
 }

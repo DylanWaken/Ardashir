@@ -4,14 +4,11 @@
 #include "RHI/Scheduling/ArdaRHIBufferCopyCompletion.h"
 #include "RHI/Providers/ArdaRHIProviderCommandList.h"
 #include "RHI/Config/ArdaRHIValidation.h"
-#include "RHI/Resources/ArdaRHIResourceAccess.h"
-#include "RHI/Scheduling/ArdaRHITextureStates.h"
 #include "RHI/Shaders/ArdaRHIBindingValidation.h"
 #include "RHI/Resources/ArdaRHITextureBufferImpl.h"
 #include "RHI/Resources/ArdaRHIAccelerationImpl.h"
 #include "RHI/Shaders/ArdaRHIShaderImpl.h"
 #include "RHI/Pipelines/ArdaRHIPipelineImpl.h"
-#include "RHI/Scheduling/ArdaRHISignalImpl.h"
 #include <EASTL/unordered_map.h>
 
 namespace arda
@@ -30,7 +27,8 @@ namespace arda::detail
 		{
 			if (!mbRecordingOpen)
 			{
-				return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState, "Open the command list before recording native compute.");
+				return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState,
+				    "Open the command list before recording native compute.");
 			}
 			if (mRecordingStatus)
 			{
@@ -39,11 +37,9 @@ namespace arda::detail
 			return mRecordingStatus;
 		}
 
-		FArdaRHIStatus RecordNativeOperation(const FArdaRHINativeOperationDesc&) override;
 		FArdaRHIStatus DispatchCuda(const FArdaCudaDispatch&) override;
 		FArdaRHIStatus DispatchCudaSequence(const eastl::vector<FArdaCudaDispatch>&) override;
-		FArdaRHIStatus RecordCudaBatch(const eastl::vector<FArdaCudaBinding>&,
-		    const eastl::vector<FArdaCudaKernel>&);
+		FArdaRHIStatus RecordCudaBatch(const eastl::vector<FArdaCudaBinding>&, const eastl::vector<FArdaCudaKernel>&);
 		FArdaCommandList(FArdaRHIDeviceImpl* Device,
 		    EArdaRHIQueueType Queue,
 		    eastl::unique_ptr<IArdaProviderCommandList> Native,
@@ -85,10 +81,7 @@ namespace arda::detail
 		    size_t,
 		    FArdaRHIHostToDeviceCopyCallback,
 		    uint64_t) override;
-		FArdaRHIStatus CopyBufferDeviceToHost(IArdaRHIBuffer&,
-		    eastl::vector<uint8_t>&,
-		    uint64_t,
-		    uint64_t) override;
+		FArdaRHIStatus CopyBufferDeviceToHost(IArdaRHIBuffer&, eastl::vector<uint8_t>&, uint64_t, uint64_t) override;
 		FArdaRHIStatus CopyBufferDeviceToHostAsync(IArdaRHIBuffer&,
 		    FArdaRHIDeviceToHostCopyCallback,
 		    uint64_t,
@@ -153,9 +146,7 @@ namespace arda::detail
 		}
 
 		FArdaRHIStatus AliasingBarrier(IArdaRHIResource*, IArdaRHIResource*) override;
-		FArdaRHIStatus ClearTextureUInt(IArdaRHITexture&,
-		    const FArdaRHITextureSubresourceRange&,
-		    uint32_t) override;
+		FArdaRHIStatus ClearTextureUInt(IArdaRHITexture&, const FArdaRHITextureSubresourceRange&, uint32_t) override;
 		FArdaRHIStatus ClearDepthStencilTexture(IArdaRHITexture&,
 		    const FArdaRHITextureSubresourceRange&,
 		    bool,
@@ -210,7 +201,6 @@ namespace arda::detail
 		    EArdaRHIAccelStructBuildFlags) override;
 		FArdaRHIStatus CopyAccelStruct(IArdaRHIAccelStruct&, IArdaRHIAccelStruct&) override;
 		FArdaRHIStatus CompactAccelStruct(IArdaRHIAccelStruct&, IArdaRHIAccelStruct&) override;
-		FArdaRHIStatus DispatchShaderBundle(IArdaRHIShaderBundle&) override;
 		FArdaRHIStatus DispatchWorkGraph(IArdaRHIWorkGraphPipeline&,
 		    const void*,
 		    uint32_t,
@@ -224,8 +214,7 @@ namespace arda::detail
 		FArdaRHIStatus DecodeSamplerFeedbackTexture(IArdaRHITexture&,
 		    IArdaRHISamplerFeedbackTexture&,
 		    EArdaRHIFormat) override;
-		FArdaRHIStatus SetSamplerFeedbackTextureState(IArdaRHISamplerFeedbackTexture&,
-		    EArdaRHIResourceState) override;
+		FArdaRHIStatus SetSamplerFeedbackTextureState(IArdaRHISamplerFeedbackTexture&, EArdaRHIResourceState) override;
 		FArdaRHIStatus BeginTimerQuery(IArdaRHITimerQuery&) override;
 		FArdaRHIStatus EndTimerQuery(IArdaRHITimerQuery&) override;
 
@@ -244,7 +233,11 @@ namespace arda::detail
 			return *mNative;
 		}
 
-		[[nodiscard]] FArdaRHIStatus ValidateFacadeStartStates() const;
+		[[nodiscard]] const FArdaRHIStatus& GetRecordingStatus() const noexcept
+		{
+			return mRecordingStatus;
+		}
+
 		void CommitFacadeStates();
 
 		eastl::vector<FArdaPendingBufferCopyCompletion> TakeCopyCompletions()
@@ -264,6 +257,11 @@ namespace arda::detail
 		FArdaRHIStatus ValidateRecording(bool bGraphics) const;
 		FArdaRHIStatus ValidateWork(EArdaPipelineKind Kind) const;
 		FArdaRHIStatus ValidateDraw(const FArdaRHIDrawArguments& Arguments, bool bIndexed) const;
+		TArdaRHIResult<FArdaBuffer*> ValidateIndirectBuffer(IArdaRHIBuffer& Arguments,
+		    uint64_t Offset,
+		    uint64_t MinBytes,
+		    const char* RangeError,
+		    const char* StateError) const;
 
 		const FArdaRHIStatus& LatchError(const FArdaRHIStatus& Status)
 		{
@@ -283,10 +281,6 @@ namespace arda::detail
 		FArdaRHIStatus ResolveBindings(const eastl::vector<FArdaRHIBindingSetRef>& Bindings,
 		    eastl::vector<FArdaProviderObjectRef>& OutBindings,
 		    const eastl::vector<FArdaRHIBindingLayoutRef>& Layouts) const;
-		eastl::vector<EArdaRHIResourceState>& GetFacadeTextureStates(FArdaTexture& Texture) const;
-		void StoreTextureState(FArdaTexture& Texture,
-		    const FArdaRHITextureSubresourceRange& Range,
-		    EArdaRHIResourceState State);
 		TArdaRHIRef<FArdaRHIDeviceImpl> mDevice;
 		EArdaRHIQueueType mQueue = EArdaRHIQueueType::Graphics;
 		eastl::unique_ptr<IArdaProviderCommandList> mNative;
@@ -297,29 +291,12 @@ namespace arda::detail
 		size_t mPushConstantCapacity = 0;
 		FArdaRHIStatus mRecordingStatus;
 
-		// State maps use facade identities until submission commits them.
 		mutable eastl::unordered_map<const FArdaResource*, FArdaRHIResourceRef> mRetainedResources;
 		mutable eastl::unordered_map<const IArdaRHIBindingLayout*, FArdaRHIBindingSetRef> mEmptyBindingSets;
 		eastl::vector<FArdaPendingBufferCopyCompletion> mCopyCompletions;
-		mutable eastl::unordered_map<FArdaTexture*, eastl::vector<EArdaRHIResourceState>> mFacadeTextureStates;
-		eastl::unordered_map<FArdaTexture*, eastl::vector<uint8_t>> mTouchedTextureStates;
-		mutable eastl::unordered_map<FArdaBuffer*, EArdaRHIResourceState> mFacadeBufferStates;
-		mutable eastl::unordered_map<FArdaSamplerFeedbackTexture*, EArdaRHIResourceState>
-		    mFacadeSamplerFeedbackStates;
-		mutable eastl::unordered_map<FArdaTexture*, EArdaRHIQueueType> mFacadeTextureQueueOwners;
-		mutable eastl::unordered_map<FArdaBuffer*, EArdaRHIQueueType> mFacadeBufferQueueOwners;
-
-		struct FArdaAccelStructTracking
-		{
-			EArdaRHIResourceState mState = EArdaRHIResourceState::AccelStructRead;
-			EArdaRHIAccelStructBuildState mBuildState = EArdaRHIAccelStructBuildState::Unbuilt;
-			// State-only command lists must not republish an earlier lifecycle snapshot.
-			bool mbLifecycleWritten = false;
-		};
-
-		mutable eastl::unordered_map<FArdaAccelStruct*, FArdaAccelStructTracking> mFacadeAccelStructStates;
-		mutable eastl::unordered_map<FArdaOpacityMicromap*, FArdaAccelStructTracking> mFacadeOpacityMicromapStates;
-		eastl::unordered_map<FArdaTexture*, eastl::vector<EArdaRHIResourceState>> mExpectedTextureStartStates;
-		eastl::unordered_map<FArdaBuffer*, EArdaRHIResourceState> mExpectedBufferStartStates;
+		eastl::unordered_map<FArdaTexture*, EArdaRHIQueueType> mFacadeTextureQueueOwners;
+		eastl::unordered_map<FArdaBuffer*, EArdaRHIQueueType> mFacadeBufferQueueOwners;
+		eastl::unordered_map<FArdaAccelStruct*, EArdaRHIAccelStructBuildState> mAccelStructBuildStates;
+		eastl::unordered_map<FArdaOpacityMicromap*, EArdaRHIAccelStructBuildState> mOpacityMicromapBuildStates;
 	};
 }

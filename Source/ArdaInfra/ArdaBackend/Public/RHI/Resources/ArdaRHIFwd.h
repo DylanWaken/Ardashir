@@ -20,12 +20,8 @@ namespace arda
 	class IArdaRHIDevice;
 	/** Forward declaration of texture. */
 	class IArdaRHITexture;
-	/** Forward declaration of texture reference. */
-	class IArdaRHITextureReference;
 	/** Forward declaration of buffer. */
 	class IArdaRHIBuffer;
-	/** Forward declaration of uniform buffer. */
-	class IArdaRHIUniformBuffer;
 	/** Forward declaration of heap. */
 	class IArdaRHIHeap;
 	/** Forward declaration of staging texture. */
@@ -44,8 +40,6 @@ namespace arda
 	class IArdaRHISampler;
 	/** Forward declaration of shader. */
 	class IArdaRHIShader;
-	/** Forward declaration of shader library. */
-	class IArdaRHIShaderLibrary;
 	/** Forward declaration of input layout. */
 	class IArdaRHIInputLayout;
 	/** Forward declaration of binding layout. */
@@ -54,7 +48,6 @@ namespace arda
 	class IArdaRHIBindingSet;
 	/** Forward declaration of descriptor table. */
 	class IArdaRHIDescriptorTable;
-	class IArdaRHIResourceCollection;
 	/** Forward declaration of framebuffer. */
 	class IArdaRHIFramebuffer;
 	/** Forward declaration of graphics pipeline. */
@@ -70,17 +63,10 @@ namespace arda
 	/** Forward declaration of shader table. */
 	class IArdaRHIShaderTable;
 	class IArdaRHIWorkGraphPipeline;
-	class IArdaRHIShaderBundle;
 	/** Forward declaration of sampler feedback texture. */
 	class IArdaRHISamplerFeedbackTexture;
 	/** Forward declaration of opacity micromap. */
 	class IArdaRHIOpacityMicromap;
-	/** Forward declaration of raster state. */
-	class IArdaRHIRasterState;
-	/** Forward declaration of blend state. */
-	class IArdaRHIBlendState;
-	/** Forward declaration of depth stencil state. */
-	class IArdaRHIDepthStencilState;
 	/** Forward declaration of command list. */
 	class IArdaRHICommandList;
 
@@ -94,12 +80,8 @@ namespace arda
 	using FArdaRHIDeviceRef = TArdaRHIRef<IArdaRHIDevice>;
 	/** Intrusive owning reference to texture. */
 	using FArdaRHITextureRef = TArdaRHIRef<IArdaRHITexture>;
-	/** Intrusive owning reference to texture reference. */
-	using FArdaRHITextureReferenceRef = TArdaRHIRef<IArdaRHITextureReference>;
 	/** Intrusive owning reference to buffer. */
 	using FArdaRHIBufferRef = TArdaRHIRef<IArdaRHIBuffer>;
-	/** Intrusive owning reference to uniform buffer. */
-	using FArdaRHIUniformBufferRef = TArdaRHIRef<IArdaRHIUniformBuffer>;
 	/** Intrusive owning reference to heap. */
 	using FArdaRHIHeapRef = TArdaRHIRef<IArdaRHIHeap>;
 	/** Intrusive owning reference to staging texture. */
@@ -118,8 +100,6 @@ namespace arda
 	using FArdaRHISamplerRef = TArdaRHIRef<IArdaRHISampler>;
 	/** Intrusive owning reference to shader. */
 	using FArdaRHIShaderRef = TArdaRHIRef<IArdaRHIShader>;
-	/** Intrusive owning reference to shader library. */
-	using FArdaRHIShaderLibraryRef = TArdaRHIRef<IArdaRHIShaderLibrary>;
 	/** Intrusive owning reference to input layout. */
 	using FArdaRHIInputLayoutRef = TArdaRHIRef<IArdaRHIInputLayout>;
 	/** Intrusive owning reference to binding layout. */
@@ -128,8 +108,6 @@ namespace arda
 	using FArdaRHIBindingSetRef = TArdaRHIRef<IArdaRHIBindingSet>;
 	/** Intrusive owning reference to descriptor table. */
 	using FArdaRHIDescriptorTableRef = TArdaRHIRef<IArdaRHIDescriptorTable>;
-	/** Intrusive owning reference to a general resource collection. */
-	using FArdaRHIResourceCollectionRef = TArdaRHIRef<IArdaRHIResourceCollection>;
 	/** Intrusive owning reference to framebuffer. */
 	using FArdaRHIFramebufferRef = TArdaRHIRef<IArdaRHIFramebuffer>;
 	/** Intrusive owning reference to graphics pipeline. */
@@ -146,18 +124,10 @@ namespace arda
 	using FArdaRHIShaderTableRef = TArdaRHIRef<IArdaRHIShaderTable>;
 	/** Intrusive owning reference to a work-graph pipeline. */
 	using FArdaRHIWorkGraphPipelineRef = TArdaRHIRef<IArdaRHIWorkGraphPipeline>;
-	/** Intrusive owning reference to a shader bundle. */
-	using FArdaRHIShaderBundleRef = TArdaRHIRef<IArdaRHIShaderBundle>;
 	/** Intrusive owning reference to sampler feedback texture. */
 	using FArdaRHISamplerFeedbackTextureRef = TArdaRHIRef<IArdaRHISamplerFeedbackTexture>;
 	/** Intrusive owning reference to opacity micromap. */
 	using FArdaRHIOpacityMicromapRef = TArdaRHIRef<IArdaRHIOpacityMicromap>;
-	/** Intrusive owning reference to raster state. */
-	using FArdaRHIRasterStateRef = TArdaRHIRef<IArdaRHIRasterState>;
-	/** Intrusive owning reference to blend state. */
-	using FArdaRHIBlendStateRef = TArdaRHIRef<IArdaRHIBlendState>;
-	/** Intrusive owning reference to depth stencil state. */
-	using FArdaRHIDepthStencilStateRef = TArdaRHIRef<IArdaRHIDepthStencilState>;
 	/** Intrusive owning reference to command list. */
 	using FArdaRHICommandListRef = TArdaRHIRef<IArdaRHICommandList>;
 }

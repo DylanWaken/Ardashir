@@ -12,11 +12,6 @@ namespace arda
 			return "FArdaAssembleRayTracingStagesRule";
 		}
 
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return true;
-		}
-
 		FArdaRHIStatus Preprocess(FArdaInductorGraph& Graph) const;
 	};
 }

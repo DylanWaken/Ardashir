@@ -1,6 +1,4 @@
-#include "CUDA/ArdaRHICuda.h"
 #include "RHI/Device/ArdaRHIDeviceImpl.h"
-#include "RHI/Memory/ArdaRHIHeapImpl.h"
 
 namespace arda::detail
 {
@@ -8,8 +6,7 @@ namespace arda::detail
 	{
 		if (!Desc.mCapacity || !Desc.mMemoryTypeBits)
 		{
-			return Failure<FArdaRHIHeapRef>(
-			    Invalid("A heap requires non-zero capacity and compatible memory types."));
+			return Failure<FArdaRHIHeapRef>(Invalid("A heap requires non-zero capacity and compatible memory types."));
 		}
 		auto Native = mAllocator.CreateHeap(Desc);
 		if (!Native)
@@ -31,70 +28,130 @@ namespace arda::detail
 		return {};
 	}
 
+	namespace
+	{
+		template <typename TWrapper, typename TRef, typename TDesc, typename TQueryFn, typename TCreateFn>
+		TArdaRHIResult<TRef> CreatePlacedResourceImpl(FArdaRHIDeviceImpl& Device,
+		    eastl::shared_ptr<FArdaLifetimeTracker>& Tracker,
+		    const TDesc& Desc,
+		    const FArdaRHIHeapRef& Heap,
+		    uint64_t Offset,
+		    const char* VirtualError,
+		    TQueryFn QueryRequirements,
+		    TCreateFn CreateNative)
+		{
+			auto* NativeHeap = Cast<FArdaHeap>(Heap.Get());
+			if (!NativeHeap || !Device.Owns(NativeHeap))
+			{
+				return Failure<TRef>(WrongDevice());
+			}
+			if (!Desc.mbVirtual)
+			{
+				return Failure<TRef>(Invalid(VirtualError));
+			}
+			const auto Requirements = QueryRequirements(Desc);
+			if (!Requirements)
+			{
+				return Failure<TRef>(Requirements.mStatus);
+			}
+			if (auto Status = ValidateHeapPlacement(Requirements.mValue, NativeHeap->mDesc, Offset); !Status)
+			{
+				return Failure<TRef>(Status);
+			}
+			auto Native = CreateNative(Desc, NativeHeap->mNative, Offset);
+			if (!Native)
+			{
+				return Failure<TRef>(Native.mStatus);
+			}
+			auto* Obj = new TWrapper(Desc, eastl::move(Native.mValue), &Device, Tracker);
+			Obj->mHeap = Heap;
+			Obj->mHeapOffset = Offset;
+			return {TRef(Obj), {}};
+		}
+
+		template <typename TWrapper, typename TRef, typename TReqFn, typename TBindFn>
+		FArdaRHIStatus BindResourceMemoryImpl(const FArdaRHIDeviceImpl& Device,
+		    const TRef& Resource,
+		    const FArdaRHIHeapRef& Heap,
+		    uint64_t Offset,
+		    const char* VirtualError,
+		    const char* AlreadyBoundError,
+		    TReqFn GetRequirements,
+		    TBindFn BindNative)
+		{
+			auto* NativeRes = Cast<TWrapper>(Resource.Get());
+			auto* NativeHeap = Cast<FArdaHeap>(Heap.Get());
+			if (!NativeRes || !NativeHeap || !Device.Owns(NativeRes) || !Device.Owns(NativeHeap))
+			{
+				return WrongDevice();
+			}
+			if (!NativeRes->mDesc.mbVirtual)
+			{
+				return Invalid(VirtualError);
+			}
+			if (NativeRes->mHeap)
+			{
+				return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState, AlreadyBoundError);
+			}
+			const auto Requirements = GetRequirements(Resource);
+			if (!Requirements)
+			{
+				return Requirements.mStatus;
+			}
+			if (auto Status = ValidateHeapPlacement(Requirements.mValue, NativeHeap->mDesc, Offset); !Status)
+			{
+				return Status;
+			}
+			const FArdaRHIStatus Status = BindNative(NativeRes->mNative, NativeRes->mDesc, NativeHeap->mNative, Offset);
+			if (Status)
+			{
+				NativeRes->mHeap = Heap;
+				NativeRes->mHeapOffset = Offset;
+			}
+			return Status;
+		}
+	}
+
 	TArdaRHIResult<FArdaRHIBufferRef> FArdaRHIDeviceImpl::CreatePlacedBuffer(const FArdaRHIBufferDesc& Desc,
 	    const FArdaRHIHeapRef& Heap,
 	    uint64_t Offset)
 	{
-		auto* NativeHeap = Cast<FArdaHeap>(Heap.Get());
-		if (!NativeHeap || !Owns(NativeHeap))
-		{
-			return Failure<FArdaRHIBufferRef>(WrongDevice());
-		}
-		if (!Desc.mbVirtual)
-		{
-			return Failure<FArdaRHIBufferRef>(Invalid("Placed buffers require a virtual descriptor."));
-		}
-		const auto Requirements = QueryBufferMemoryRequirements(Desc);
-		if (!Requirements)
-		{
-			return Failure<FArdaRHIBufferRef>(Requirements.mStatus);
-		}
-		if (auto Status = ValidateHeapPlacement(Requirements.mValue, NativeHeap->mDesc, Offset); !Status)
-		{
-			return Failure<FArdaRHIBufferRef>(Status);
-		}
-		auto Native = mAllocator.CreatePlacedBuffer(Desc, NativeHeap->mNative, Offset);
-		if (!Native)
-		{
-			return Failure<FArdaRHIBufferRef>(Native.mStatus);
-		}
-		auto* Buffer = new FArdaBuffer(Desc, eastl::move(Native.mValue), this, mLifetimeTracker);
-		Buffer->mHeap = Heap;
-		Buffer->mHeapOffset = Offset;
-		return {FArdaRHIBufferRef(Buffer), {}};
+		return CreatePlacedResourceImpl<FArdaBuffer, FArdaRHIBufferRef>(
+		    *this,
+		    mLifetimeTracker,
+		    Desc,
+		    Heap,
+		    Offset,
+		    "Placed buffers require a virtual descriptor.",
+		    [this](const auto& D)
+		    {
+			    return QueryBufferMemoryRequirements(D);
+		    },
+		    [this](const auto& D, const auto& H, uint64_t O)
+		    {
+			    return mAllocator.CreatePlacedBuffer(D, H, O);
+		    });
 	}
 
 	TArdaRHIResult<FArdaRHITextureRef> FArdaRHIDeviceImpl::CreatePlacedTexture(const FArdaRHITextureDesc& Desc,
 	    const FArdaRHIHeapRef& Heap,
 	    uint64_t Offset)
 	{
-		auto* NativeHeap = Cast<FArdaHeap>(Heap.Get());
-		if (!NativeHeap || !Owns(NativeHeap))
-		{
-			return Failure<FArdaRHITextureRef>(WrongDevice());
-		}
-		if (!Desc.mbVirtual)
-		{
-			return Failure<FArdaRHITextureRef>(Invalid("Placed textures require a virtual descriptor."));
-		}
-		const auto Requirements = QueryTextureMemoryRequirements(Desc);
-		if (!Requirements)
-		{
-			return Failure<FArdaRHITextureRef>(Requirements.mStatus);
-		}
-		if (auto Status = ValidateHeapPlacement(Requirements.mValue, NativeHeap->mDesc, Offset); !Status)
-		{
-			return Failure<FArdaRHITextureRef>(Status);
-		}
-		auto Native = mAllocator.CreatePlacedTexture(Desc, NativeHeap->mNative, Offset);
-		if (!Native)
-		{
-			return Failure<FArdaRHITextureRef>(Native.mStatus);
-		}
-		auto* Texture = new FArdaTexture(Desc, eastl::move(Native.mValue), this, mLifetimeTracker);
-		Texture->mHeap = Heap;
-		Texture->mHeapOffset = Offset;
-		return {FArdaRHITextureRef(Texture), {}};
+		return CreatePlacedResourceImpl<FArdaTexture, FArdaRHITextureRef>(
+		    *this,
+		    mLifetimeTracker,
+		    Desc,
+		    Heap,
+		    Offset,
+		    "Placed textures require a virtual descriptor.",
+		    [this](const auto& D)
+		    {
+			    return QueryTextureMemoryRequirements(D);
+		    },
+		    [this](const auto& D, const auto& H, uint64_t O)
+		    {
+			    return mAllocator.CreatePlacedTexture(D, H, O);
+		    });
 	}
 
 	TArdaRHIResult<FArdaRHIMemoryRequirements> FArdaRHIDeviceImpl::QueryTextureMemoryRequirements(
@@ -105,38 +162,9 @@ namespace arda::detail
 		{
 			return Failure<FArdaRHIMemoryRequirements>(eastl::move(Status));
 		}
-		if (Desc.mbVirtual && Desc.mbTiled)
+		if (auto Status = ValidateCudaTextureAccess(Desc); !Status)
 		{
-			return Failure<FArdaRHIMemoryRequirements>(Invalid("A texture cannot be both virtual and tiled."));
-		}
-		if (Desc.mbCudaInterop)
-		{
-			if (auto Status = ValidateArdaCudaTexture(Desc); !Status)
-			{
-				return Failure<FArdaRHIMemoryRequirements>(eastl::move(Status));
-			}
-			const auto Cuda = GetCudaCapabilities();
-			if (!Cuda)
-			{
-				return UnsupportedResult<FArdaRHIMemoryRequirements>(Cuda.mUnavailableReason.c_str());
-			}
-			if (!Cuda.mbSurfaceAccess)
-			{
-				return UnsupportedResult<FArdaRHIMemoryRequirements>(Cuda.mSurfaceUnavailableReason.c_str());
-			}
-			if ((Desc.mDimension == EArdaRHITextureDimension::Texture1DArray ||
-			        Desc.mDimension == EArdaRHITextureDimension::Texture2DArray) &&
-			    !Cuda.mbLayeredSurfaceAccess)
-			{
-				return UnsupportedResult<FArdaRHIMemoryRequirements>(
-				    "Layered CUDA surfaces are not qualified in this execution mode.");
-			}
-		}
-		if (Desc.mbTiled &&
-		    !(mDevice->GetCapabilities().mResidency.mbReservedTexture2D ||
-		        mDevice->GetCapabilities().mResidency.mbReservedTexture3D))
-		{
-			return UnsupportedResult<FArdaRHIMemoryRequirements>("Tiled textures are unsupported by this device.");
+			return Failure<FArdaRHIMemoryRequirements>(eastl::move(Status));
 		}
 		return mDevice->QueryTextureMemoryRequirements(Desc);
 	}
@@ -149,25 +177,9 @@ namespace arda::detail
 		{
 			return Failure<FArdaRHIMemoryRequirements>(eastl::move(Status));
 		}
-		if (Desc.mbVirtual && Desc.mbTiled)
+		if (auto Status = ValidateCudaBufferAccess(Desc); !Status)
 		{
-			return Failure<FArdaRHIMemoryRequirements>(Invalid("A buffer cannot be both virtual and tiled."));
-		}
-		if (Desc.mbCudaInterop)
-		{
-			if (auto Status = ValidateArdaCudaBuffer(Desc); !Status)
-			{
-				return Failure<FArdaRHIMemoryRequirements>(eastl::move(Status));
-			}
-			const auto Cuda = GetCudaCapabilities();
-			if (!Cuda)
-			{
-				return UnsupportedResult<FArdaRHIMemoryRequirements>(Cuda.mUnavailableReason.c_str());
-			}
-		}
-		if (Desc.mbTiled && !mDevice->GetCapabilities().mResidency.mbReservedBuffers)
-		{
-			return UnsupportedResult<FArdaRHIMemoryRequirements>("Sparse buffers are unsupported by this device.");
+			return Failure<FArdaRHIMemoryRequirements>(eastl::move(Status));
 		}
 		return mDevice->QueryBufferMemoryRequirements(Desc);
 	}
@@ -198,80 +210,42 @@ namespace arda::detail
 	    const FArdaRHIHeapRef& Heap,
 	    uint64_t Offset)
 	{
-		auto* NativeTexture = Cast<FArdaTexture>(Texture.Get());
-		auto* NativeHeap = Cast<FArdaHeap>(Heap.Get());
-		if (!NativeTexture || !NativeHeap || !Owns(NativeTexture) || !Owns(NativeHeap))
-		{
-			return WrongDevice();
-		}
-		if (!NativeTexture->mDesc.mbVirtual)
-		{
-			return Invalid("Only virtual textures can be bound to an explicit heap.");
-		}
-		if (NativeTexture->mHeap)
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState, "Virtual texture memory is already bound.");
-		}
-		const auto Requirements = GetTextureMemoryRequirements(Texture);
-		if (!Requirements)
-		{
-			return Requirements.mStatus;
-		}
-		if (!Requirements.mValue.mAlignment || Offset % Requirements.mValue.mAlignment != 0 ||
-		    Offset > NativeHeap->mDesc.mCapacity ||
-		    Requirements.mValue.mSize > NativeHeap->mDesc.mCapacity - Offset ||
-		    !(Requirements.mValue.mMemoryTypeBits & NativeHeap->mDesc.mMemoryTypeBits))
-		{
-			return Invalid("Texture heap binding does not satisfy size, alignment, or memory-type requirements.");
-		}
-		const FArdaRHIStatus Status =
-		    mAllocator.BindTextureMemory(NativeTexture->mNative, NativeTexture->mDesc, NativeHeap->mNative, Offset);
-		if (Status)
-		{
-			NativeTexture->mHeap = Heap;
-			NativeTexture->mHeapOffset = Offset;
-		}
-		return Status;
+		return BindResourceMemoryImpl<FArdaTexture>(
+		    *this,
+		    Texture,
+		    Heap,
+		    Offset,
+		    "Only virtual textures can be bound to an explicit heap.",
+		    "Virtual texture memory is already bound.",
+		    [this](const auto& R)
+		    {
+			    return GetTextureMemoryRequirements(R);
+		    },
+		    [this](auto& N, const auto& D, const auto& H, uint64_t O)
+		    {
+			    return mAllocator.BindTextureMemory(N, D, H, O);
+		    });
 	}
 
 	FArdaRHIStatus FArdaRHIDeviceImpl::BindBufferMemory(const FArdaRHIBufferRef& Buffer,
 	    const FArdaRHIHeapRef& Heap,
 	    uint64_t Offset)
 	{
-		auto* NativeBuffer = Cast<FArdaBuffer>(Buffer.Get());
-		auto* NativeHeap = Cast<FArdaHeap>(Heap.Get());
-		if (!NativeBuffer || !NativeHeap || !Owns(NativeBuffer) || !Owns(NativeHeap))
-		{
-			return WrongDevice();
-		}
-		if (!NativeBuffer->mDesc.mbVirtual)
-		{
-			return Invalid("Only virtual buffers can be bound to an explicit heap.");
-		}
-		if (NativeBuffer->mHeap)
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState, "Virtual buffer memory is already bound.");
-		}
-		const auto Requirements = GetBufferMemoryRequirements(Buffer);
-		if (!Requirements)
-		{
-			return Requirements.mStatus;
-		}
-		if (!Requirements.mValue.mAlignment || Offset % Requirements.mValue.mAlignment != 0 ||
-		    Offset > NativeHeap->mDesc.mCapacity ||
-		    Requirements.mValue.mSize > NativeHeap->mDesc.mCapacity - Offset ||
-		    !(Requirements.mValue.mMemoryTypeBits & NativeHeap->mDesc.mMemoryTypeBits))
-		{
-			return Invalid("Buffer heap binding does not satisfy size, alignment, or memory-type requirements.");
-		}
-		const FArdaRHIStatus Status =
-		    mAllocator.BindBufferMemory(NativeBuffer->mNative, NativeBuffer->mDesc, NativeHeap->mNative, Offset);
-		if (Status)
-		{
-			NativeBuffer->mHeap = Heap;
-			NativeBuffer->mHeapOffset = Offset;
-		}
-		return Status;
+		return BindResourceMemoryImpl<FArdaBuffer>(
+		    *this,
+		    Buffer,
+		    Heap,
+		    Offset,
+		    "Only virtual buffers can be bound to an explicit heap.",
+		    "Virtual buffer memory is already bound.",
+		    [this](const auto& R)
+		    {
+			    return GetBufferMemoryRequirements(R);
+		    },
+		    [this](auto& N, const auto& D, const auto& H, uint64_t O)
+		    {
+			    return mAllocator.BindBufferMemory(N, D, H, O);
+		    });
 	}
 
 	TArdaRHIResult<FArdaRHITextureTiling> FArdaRHIDeviceImpl::GetTextureTiling(const FArdaRHITextureRef& Texture)

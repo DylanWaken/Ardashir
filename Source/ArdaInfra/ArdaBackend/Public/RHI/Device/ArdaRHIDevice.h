@@ -13,12 +13,12 @@
 #include "RHI/Memory/ArdaRHIHeap.h"
 #include "RHI/Memory/ArdaRHITiling.h"
 #include "RHI/Pipelines/ArdaRHIWorkGraphPipeline.h"
-#include "RHI/Resources/ArdaRHIResourceCollection.h"
+#include "RHI/Resources/ArdaRHISampler.h"
 #include "RHI/Resources/ArdaRHISamplerFeedback.h"
 #include "RHI/Scheduling/ArdaRHICommandList.h"
 #include "RHI/Scheduling/ArdaRHIGpuFence.h"
 #include "RHI/Scheduling/ArdaRHIQueries.h"
-#include "RHI/Shaders/ArdaRHIShaderBundle.h"
+#include "RHI/Shaders/ArdaRHIDescriptorTable.h"
 
 namespace arda
 {
@@ -43,12 +43,6 @@ namespace arda
 		size_t mMeshletPipelines = 0;
 		/** Stores the ray tracing pipelines. */
 		size_t mRayTracingPipelines = 0;
-		/** Stores the raster states. */
-		size_t mRasterStates = 0;
-		/** Stores the blend states. */
-		size_t mBlendStates = 0;
-		/** Stores the depth stencil states. */
-		size_t mDepthStencilStates = 0;
 	};
 
 	/** Live object and transient native-allocation counts used for lifetime validation. */
@@ -85,7 +79,10 @@ namespace arda
 		[[nodiscard]] virtual const FArdaRHICapabilities& GetCapabilities() const noexcept = 0;
 
 		/** Release provider state after GPU completion while the graphics device is still alive. */
-		void ReleaseNativeComputeContexts() { mNativeProviders.reset(); }
+		void ReleaseNativeComputeContexts()
+		{
+			mNativeProviders.reset();
+		}
 
 	public:
 		// ================================
@@ -98,18 +95,9 @@ namespace arda
 			return "";
 		}
 
-		/**
-		 * Report whether this graphics device implements the named native operation.
-		 * Use during preparation to select a fallback before recording. Queue, binding,
-		 * and payload compatibility remain specific to the operation.
-		 */
-		[[nodiscard]] virtual bool SupportsNativeOperation(const char*) const noexcept
-		{
-			return false;
-		}
-
 		/** Check a required compute pipeline extension before preparing a native operand. */
-		[[nodiscard]] virtual FArdaRHIStatus CheckComputePipelineExtension(const FArdaRHIComputePipelineExtension&) const
+		[[nodiscard]] virtual FArdaRHIStatus CheckComputePipelineExtension(
+		    const FArdaRHIComputePipelineExtension&) const
 		{
 			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Compute pipeline extension unavailable.");
 		}
@@ -140,7 +128,10 @@ namespace arda
 		}
 
 		/** Dimensions, alignment and binding limits used to describe resources and dispatches. */
-		[[nodiscard]] const FArdaRHIDeviceLimits& GetLimits() const noexcept { return GetCapabilities().mLimits; }
+		[[nodiscard]] const FArdaRHIDeviceLimits& GetLimits() const noexcept
+		{
+			return GetCapabilities().mLimits;
+		}
 
 		/** Native queue family index used for resource ownership transfers. */
 		[[nodiscard]] uint32_t GetQueueFamily(EArdaRHIQueueType Queue) const noexcept
@@ -159,9 +150,12 @@ namespace arda
 		/** Significant bits in a timestamp written by this queue. Zero indicates an unavailable timestamp. */
 		[[nodiscard]] uint32_t GetTimestampValidBits(EArdaRHIQueueType Queue) const
 		{
-			constexpr const char* Names[] = {"queue.graphics.timestamp-bits", "queue.compute.timestamp-bits", "queue.copy.timestamp-bits"};
+			constexpr const char* Names[] = {"queue.graphics.timestamp-bits",
+			    "queue.compute.timestamp-bits",
+			    "queue.copy.timestamp-bits"};
 			const auto Index = GetArdaRHIQueueIndex(Queue);
-			return Index < ArdaRHIQueueTypeCount ? static_cast<uint32_t>(GetFeatures()->GetValueOr(Names[Index], 0)) : 0;
+			return Index < ArdaRHIQueueTypeCount ? static_cast<uint32_t>(GetFeatures()->GetValueOr(Names[Index], 0))
+			                                     : 0;
 		}
 
 		/** Returns native per-format facts without creating resources; zero facts mean unavailable/unreported. */
@@ -197,60 +191,13 @@ namespace arda
 		// Resource creation and imports
 		// ================================
 
-		/**
-         * Creates a texture.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHITextureRef> CreateTexture(const FArdaRHITextureDesc& Desc) = 0;
 
-		/**
-         * Creates a texture reference.
-         * @param Texture The texture.
-         * @return The requested value and its operation status.
-         */
-		[[nodiscard]] virtual TArdaRHIResult<FArdaRHITextureReferenceRef> CreateTextureReference(
-		    const FArdaRHITextureRef& Texture = {}) = 0;
-
-		/**
-         * Performs the set texture reference operation.
-         * @param Reference The reference.
-         * @param Texture The texture.
-         * @return A status describing whether the operation succeeded.
-         */
-		virtual FArdaRHIStatus SetTextureReference(const FArdaRHITextureReferenceRef& Reference,
-		    const FArdaRHITextureRef& Texture) = 0;
-
-		/**
-         * Creates a buffer.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIBufferRef> CreateBuffer(const FArdaRHIBufferDesc& Desc) = 0;
 
-		/**
-         * Creates a uniform buffer.
-         * @param Desc The desc.
-         * @param InitialData The initial data.
-         * @return The requested value and its operation status.
-         */
-		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIUniformBufferRef> CreateUniformBuffer(
-		    const FArdaRHIUniformBufferDesc& Desc,
-		    const void* InitialData = nullptr) = 0;
-
-		/**
-         * Performs the import native texture operation.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHITextureRef> ImportNativeTexture(
 		    const FArdaRHINativeTextureImportDesc& Desc) = 0;
 
-		/**
-         * Performs the import native buffer operation.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIBufferRef> ImportNativeBuffer(
 		    const FArdaRHINativeBufferImportDesc& Desc) = 0;
 
@@ -258,11 +205,6 @@ namespace arda
 		// GPU heaps and placed resources
 		// ================================
 
-		/**
-         * Creates a heap.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIHeapRef> CreateHeap(const FArdaRHIHeapDesc& Desc) = 0;
 
 		/** Acquires a texture already bound at an explicit heap offset. The descriptor must be virtual.
@@ -328,153 +270,46 @@ namespace arda
 		// Staging resources and views
 		// ================================
 
-		/**
-         * Creates a staging texture.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIStagingTextureRef> CreateStagingTexture(
 		    const FArdaRHIStagingTextureDesc& Desc) = 0;
 
-		/**
-         * Performs the map staging texture operation.
-         * @param Texture The texture.
-         * @param Slice The slice.
-         * @param Access The access.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIStagingTextureMapping> MapStagingTexture(
 		    const FArdaRHIStagingTextureRef& Texture,
 		    const FArdaRHITextureSlice& Slice,
 		    EArdaRHICpuAccess Access) = 0;
 
-		/**
-         * Performs the unmap staging texture operation.
-         * @param Texture The texture.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus UnmapStagingTexture(const FArdaRHIStagingTextureRef& Texture) = 0;
 
-		/**
-         * Creates a shader resource view.
-         * @param Resource The resource.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIShaderResourceViewRef> CreateShaderResourceView(
 		    const TArdaRHIRef<IArdaRHIResource>& Resource,
 		    const FArdaRHIViewDesc& Desc) = 0;
 
-		/**
-         * Creates a unordered access view.
-         * @param Resource The resource.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIUnorderedAccessViewRef> CreateUnorderedAccessView(
 		    const TArdaRHIRef<IArdaRHIResource>& Resource,
 		    const FArdaRHIViewDesc& Desc) = 0;
 
-		/**
-         * Creates a sampler.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHISamplerRef> CreateSampler(const FArdaRHISamplerDesc& Desc) = 0;
 
 		// ================================
 		// Shaders and descriptor bindings
 		// ================================
 
-		/**
-         * Creates a shader.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIShaderRef> CreateShader(const FArdaRHIShaderDesc& Desc) = 0;
 
-		/**
-         * Creates a shader library.
-         * @param Bytecode The bytecode.
-         * @param BytecodeSize The bytecode size.
-         * @param DebugName The debug name.
-         * @return The requested value and its operation status.
-         */
-		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIShaderLibraryRef> CreateShaderLibrary(const void* Bytecode,
-		    size_t BytecodeSize,
-		    const char* DebugName = nullptr) = 0;
-
-		/**
-         * Returns the shader from library.
-         * @param Library The library.
-         * @param EntryPoint The entry point.
-         * @param Stage The stage.
-         * @param DebugName The debug name.
-         * @return The requested value and its operation status.
-         */
-		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIShaderRef> GetShaderFromLibrary(
-		    const FArdaRHIShaderLibraryRef& Library,
-		    const char* EntryPoint,
-		    EArdaRHIShaderStage Stage,
-		    const char* DebugName = nullptr) = 0;
-
-		/**
-         * Creates a input layout.
-         * @param Attributes The attributes.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIInputLayoutRef> CreateInputLayout(
 		    const eastl::vector<FArdaRHIVertexAttributeDesc>& Attributes) = 0;
 
-		/**
-         * Creates a binding layout.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIBindingLayoutRef> CreateBindingLayout(
 		    const FArdaRHIBindingLayoutDesc& Desc) = 0;
 
-		/**
-         * Creates a bindless layout.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIBindingLayoutRef> CreateBindlessLayout(
 		    const FArdaRHIBindlessLayoutDesc& Desc) = 0;
 
-		/**
-         * Creates a binding set.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIBindingSetRef> CreateBindingSet(
 		    const FArdaRHIBindingSetDesc& Desc) = 0;
 
-		/**
-         * Creates a descriptor table.
-         * @param Layout The layout.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIDescriptorTableRef> CreateDescriptorTable(
 		    const FArdaRHIBindingLayoutRef& Layout) = 0;
-
-		/** Creates a general resource collection retained by the device. */
-		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIResourceCollectionRef> CreateResourceCollection(
-		    const FArdaRHIResourceCollectionDesc&)
-		{
-			return {{},
-			    FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
-			        "Resource collections are unsupported by this device.")};
-		}
-
-		/** Replaces one mutable resource-collection member. */
-		virtual FArdaRHIStatus UpdateResourceCollection(const FArdaRHIResourceCollectionRef&,
-		    uint32_t,
-		    const FArdaRHIResourceCollectionItem&)
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
-			    "Mutable resource collections are unsupported by this device.");
-		}
 
 		/**
          * Publishes a resized table version without changing previously recorded versions.
@@ -514,71 +349,22 @@ namespace arda
 		// Framebuffers and pipeline state
 		// ================================
 
-		/**
-         * Creates a framebuffer.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIFramebufferRef> CreateFramebuffer(
 		    const FArdaRHIFramebufferDesc& Desc) = 0;
 
-		/**
-         * Creates a graphics pipeline.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIGraphicsPipelineRef> CreateGraphicsPipeline(
 		    const FArdaRHIGraphicsPipelineDesc& Desc) = 0;
 
-		/**
-         * Creates a compute pipeline.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIComputePipelineRef> CreateComputePipeline(
 		    const FArdaRHIComputePipelineDesc& Desc) = 0;
 
-		/**
-         * Creates a meshlet pipeline.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIMeshletPipelineRef> CreateMeshletPipeline(
 		    const FArdaRHIMeshletPipelineDesc& Desc) = 0;
-
-		/**
-         * Creates a raster state.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
-		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIRasterStateRef> CreateRasterState(
-		    const FArdaRHIRasterState& Desc) = 0;
-
-		/**
-         * Creates a blend state.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
-		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIBlendStateRef> CreateBlendState(
-		    const FArdaRHIBlendState& Desc) = 0;
-
-		/**
-         * Creates a depth stencil state.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
-		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIDepthStencilStateRef> CreateDepthStencilState(
-		    const FArdaRHIDepthStencilState& Desc) = 0;
 
 		// ================================
 		// Ray tracing and acceleration structures
 		// ================================
 
-		/**
-         * Creates a accel struct.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIAccelStructRef> CreateAccelStruct(
 		    const FArdaRHIAccelStructDesc& Desc) = 0;
 
@@ -590,11 +376,6 @@ namespace arda
 		[[nodiscard]] virtual TArdaRHIResult<uint64_t> GetAccelStructCompactedSize(
 		    const FArdaRHIAccelStructRef& AccelStruct) = 0;
 
-		/**
-         * Creates a opacity micromap.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIOpacityMicromapRef> CreateOpacityMicromap(
 		    const FArdaRHIOpacityMicromapDesc& Desc) = 0;
 
@@ -607,20 +388,9 @@ namespace arda
 			        "Opacity-micromap compaction is unsupported by this device.")};
 		}
 
-		/**
-         * Creates a ray tracing pipeline.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIRayTracingPipelineRef> CreateRayTracingPipeline(
 		    const FArdaRHIRayTracingPipelineDesc& Desc) = 0;
 
-		/**
-         * Creates a shader table.
-         * @param Pipeline The pipeline.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIShaderTableRef> CreateShaderTable(
 		    const FArdaRHIRayTracingPipelineRef& Pipeline,
 		    const FArdaRHIShaderTableDesc& Desc) = 0;
@@ -632,60 +402,10 @@ namespace arda
 		/** Makes pending shader-table writes visible to dispatch. */
 		virtual FArdaRHIStatus CommitShaderTable(const FArdaRHIShaderTableRef& Table) = 0;
 
-		/**
-         * Performs the set shader table ray generation operation.
-         * @param Table The table.
-         * @param ExportName The export name.
-         * @param Bindings The bindings.
-         * @return A status describing whether the operation succeeded.
-         */
-		virtual FArdaRHIStatus SetShaderTableRayGeneration(const FArdaRHIShaderTableRef& Table,
-		    const char* ExportName,
-		    const FArdaRHIBindingSetRef& Bindings = {}) = 0;
-
-		/**
-         * Performs the add shader table miss operation.
-         * @param Table The table.
-         * @param ExportName The export name.
-         * @param Bindings The bindings.
-         * @return The requested value and its operation status.
-         */
-		[[nodiscard]] virtual TArdaRHIResult<int> AddShaderTableMiss(const FArdaRHIShaderTableRef& Table,
-		    const char* ExportName,
-		    const FArdaRHIBindingSetRef& Bindings = {}) = 0;
-
-		/**
-         * Performs the add shader table hit group operation.
-         * @param Table The table.
-         * @param ExportName The export name.
-         * @param Bindings The bindings.
-         * @return The requested value and its operation status.
-         */
-		[[nodiscard]] virtual TArdaRHIResult<int> AddShaderTableHitGroup(const FArdaRHIShaderTableRef& Table,
-		    const char* ExportName,
-		    const FArdaRHIBindingSetRef& Bindings = {}) = 0;
-
-		/**
-         * Performs the add shader table callable operation.
-         * @param Table The table.
-         * @param ExportName The export name.
-         * @param Bindings The bindings.
-         * @return The requested value and its operation status.
-         */
-		[[nodiscard]] virtual TArdaRHIResult<int> AddShaderTableCallable(const FArdaRHIShaderTableRef& Table,
-		    const char* ExportName,
-		    const FArdaRHIBindingSetRef& Bindings = {}) = 0;
-
 		// ================================
 		// Sampler feedback and dispatch pipelines
 		// ================================
 
-		/**
-         * Creates a sampler feedback texture.
-         * @param PairedTexture The paired texture.
-         * @param Desc The desc.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHISamplerFeedbackTextureRef> CreateSamplerFeedbackTexture(
 		    const FArdaRHITextureRef& PairedTexture,
 		    const FArdaRHISamplerFeedbackTextureDesc& Desc) = 0;
@@ -698,163 +418,55 @@ namespace arda
 			    FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Work graphs are unsupported by this device.")};
 		}
 
-		/** Creates a mutable or persistent shader bundle. */
-		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIShaderBundleRef> CreateShaderBundle(
-		    const FArdaRHIShaderBundleDesc&)
-		{
-			return {{},
-			    FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Shader bundles are unsupported by this device.")};
-		}
-
-		/** Replaces records stored in a shader bundle. */
-		virtual FArdaRHIStatus SetShaderBundleRecords(const FArdaRHIShaderBundleRef&,
-		    const eastl::vector<FArdaRHIShaderBundleRecord>&)
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Shader bundles are unsupported by this device.");
-		}
-
 		// ================================
 		// Queries and GPU fences
 		// ================================
 
-		/**
-         * Creates a event query.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIEventQueryRef> CreateEventQuery() = 0;
 
-		/**
-         * Creates a timer query.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHITimerQueryRef> CreateTimerQuery() = 0;
 
-		/**
-         * Creates a GPU fence.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIGpuFenceRef> CreateGpuFence() = 0;
 
-		/**
-         * Performs the signal event query operation.
-         * @param Query The query.
-         * @param Queue The queue.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus SignalEventQuery(const FArdaRHIEventQueryRef& Query, EArdaRHIQueueType Queue) = 0;
 
-		/**
-         * Performs the poll event query operation.
-         * @param Query The query.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<bool> PollEventQuery(const FArdaRHIEventQueryRef& Query) = 0;
 
-		/**
-         * Performs the wait event query operation.
-         * @param Query The query.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus WaitEventQuery(const FArdaRHIEventQueryRef& Query) = 0;
 
-		/**
-         * Performs the reset event query operation.
-         * @param Query The query.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus ResetEventQuery(const FArdaRHIEventQueryRef& Query) = 0;
 
-		/**
-         * Performs the poll timer query operation.
-         * @param Query The query.
-         * @return The requested value and its operation status.
-         */
 		/** Nonblocking readiness check for the current query use; never waits for GPU completion. */
 		[[nodiscard]] virtual TArdaRHIResult<bool> PollTimerQuery(const FArdaRHITimerQueryRef& Query) = 0;
 
-		/**
-         * Returns the timer query seconds.
-         * @param Query The query.
-         * @return The requested value and its operation status.
-         */
 		/** Returns completed elapsed seconds; returns InvalidState immediately while pending. */
 		[[nodiscard]] virtual TArdaRHIResult<float> GetTimerQuerySeconds(const FArdaRHITimerQueryRef& Query) = 0;
 
-		/**
-         * Performs the reset timer query operation.
-         * @param Query The query.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus ResetTimerQuery(const FArdaRHITimerQueryRef& Query) = 0;
 
-		/**
-         * Performs the signal GPU fence operation.
-         * @param Fence The fence.
-         * @param Queue The queue.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus SignalGpuFence(const FArdaRHIGpuFenceRef& Fence, EArdaRHIQueueType Queue) = 0;
 
-		/**
-         * Performs the poll GPU fence operation.
-         * @param Fence The fence.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<bool> PollGpuFence(const FArdaRHIGpuFenceRef& Fence) = 0;
 
-		/**
-         * Performs the wait GPU fence operation.
-         * @param Fence The fence.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus WaitGpuFence(const FArdaRHIGpuFenceRef& Fence) = 0;
 
-		/**
-         * Performs the reset GPU fence operation.
-         * @param Fence The fence.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus ResetGpuFence(const FArdaRHIGpuFenceRef& Fence) = 0;
 
 		// ================================
 		// Command submission and queue waits
 		// ================================
 
-		/**
-         * Creates a command list.
-         * @param Queue The queue.
-         * @param bImmediateExecution The b immediate execution.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHICommandListRef> CreateCommandList(
 		    EArdaRHIQueueType Queue = EArdaRHIQueueType::Graphics,
 		    bool bImmediateExecution = false) = 0;
 
-		/**
-         * Performs the execute command list operation.
-         * @param CommandList The command list.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<uint64_t> ExecuteCommandList(
 		    const FArdaRHICommandListRef& CommandList) = 0;
 
-		/**
-         * Performs the execute command lists operation.
-         * @param CommandLists The command lists.
-         * @param Queue The queue.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<uint64_t> ExecuteCommandLists(
 		    const eastl::vector<FArdaRHICommandListRef>& CommandLists,
 		    EArdaRHIQueueType Queue) = 0;
 
-		/**
-         * Performs the queue wait operation.
-         * @param WaitQueue The wait queue.
-         * @param ExecutionQueue The execution queue.
-         * @param Instance The instance.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus QueueWait(EArdaRHIQueueType WaitQueue,
 		    EArdaRHIQueueType ExecutionQueue,
 		    uint64_t Instance) = 0;
@@ -882,60 +494,20 @@ namespace arda
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIMemoryRequirements> QueryBufferMemoryRequirements(
 		    const FArdaRHIBufferDesc& Desc) = 0;
 
-		/**
-         * Returns the texture memory requirements.
-         * @param Texture The texture.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIMemoryRequirements> GetTextureMemoryRequirements(
 		    const FArdaRHITextureRef& Texture) = 0;
 
-		/**
-         * Returns the buffer memory requirements.
-         * @param Buffer The buffer.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIMemoryRequirements> GetBufferMemoryRequirements(
 		    const FArdaRHIBufferRef& Buffer) = 0;
 
-		/**
-         * Returns the accel struct memory requirements.
-         * @param AccelStruct The accel struct.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHIMemoryRequirements> GetAccelStructMemoryRequirements(
 		    const FArdaRHIAccelStructRef& AccelStruct) = 0;
 
-		/**
-         * Performs the bind texture memory operation.
-         * @param Texture The texture.
-         * @param Heap The heap.
-         * @param Offset The offset.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus BindTextureMemory(const FArdaRHITextureRef& Texture,
 		    const FArdaRHIHeapRef& Heap,
 		    uint64_t Offset) = 0;
 
-		/**
-         * Performs the bind buffer memory operation.
-         * @param Buffer The buffer.
-         * @param Heap The heap.
-         * @param Offset The offset.
-         * @return A status describing whether the operation succeeded.
-         */
 		virtual FArdaRHIStatus BindBufferMemory(const FArdaRHIBufferRef& Buffer,
-		    const FArdaRHIHeapRef& Heap,
-		    uint64_t Offset) = 0;
-
-		/**
-         * Performs the bind accel struct memory operation.
-         * @param AccelStruct The accel struct.
-         * @param Heap The heap.
-         * @param Offset The offset.
-         * @return A status describing whether the operation succeeded.
-         */
-		virtual FArdaRHIStatus BindAccelStructMemory(const FArdaRHIAccelStructRef& AccelStruct,
 		    const FArdaRHIHeapRef& Heap,
 		    uint64_t Offset) = 0;
 
@@ -943,11 +515,6 @@ namespace arda
 		// Sparse resources and streaming budgets
 		// ================================
 
-		/**
-         * Returns the texture tiling.
-         * @param Texture The texture.
-         * @return The requested value and its operation status.
-         */
 		[[nodiscard]] virtual TArdaRHIResult<FArdaRHITextureTiling> GetTextureTiling(
 		    const FArdaRHITextureRef& Texture) = 0;
 
@@ -1024,32 +591,12 @@ namespace arda
 		}
 
 		// ================================
-		// Optional feature support
-		// ================================
-
-		/** Returns support for the named feature `work-graph.dispatch` as a status. */
-		[[nodiscard]] virtual FArdaRHIStatus QueryWorkGraphSupport() const = 0;
-
-		/** Returns support for the named feature `shader.bundle-dispatch` as a status. */
-		[[nodiscard]] virtual FArdaRHIStatus QueryShaderBundleSupport() const = 0;
-
-		/** Returns support for the named feature `presentation.custom-present` as a status. */
-		[[nodiscard]] virtual FArdaRHIStatus QueryCustomPresentSupport() const = 0;
-
-		/** Returns support for the named feature `presentation.stream-source` as a status. */
-		[[nodiscard]] virtual FArdaRHIStatus QueryStreamSourceSupport() const = 0;
-
-		// ================================
 		// Device maintenance and retirement
 		// ================================
 
 		/** Evicts all descriptor-cached objects; outstanding caller references remain valid. */
 		virtual void TrimDescriptorCaches() = 0;
 
-		/**
-         * Returns the descriptor cache stats.
-         * @return The requested value.
-         */
 		[[nodiscard]] virtual FArdaRHICacheStats GetDescriptorCacheStats() const noexcept = 0;
 
 		/** Returns live wrapper and native transient-allocation diagnostics. */
@@ -1086,6 +633,5 @@ namespace arda
 
 		/** Collects retired resources and delivers ready host-copy callbacks on providers that support polling. */
 		virtual void RunGarbageCollection() = 0;
-
 	};
 }

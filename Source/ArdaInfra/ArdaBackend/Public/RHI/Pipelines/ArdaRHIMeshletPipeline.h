@@ -60,11 +60,6 @@ namespace arda
 		/** Stores the debug name. */
 		eastl::string mDebugName;
 
-		/**
-         * Compares two values for equality.
-         * @param O The o.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		bool operator==(const FArdaRHIMeshletPipelineDesc& O) const noexcept
 		{
 			return mTopology == O.mTopology && mAmplificationShader == O.mAmplificationShader &&
@@ -83,10 +78,6 @@ namespace arda
 	class IArdaRHIMeshletPipeline : public virtual IArdaRHIResource
 	{
 	public:
-		/**
-         * Returns the desc.
-         * @return A reference to the requested value.
-         */
 		[[nodiscard]] virtual const FArdaRHIMeshletPipelineDesc& GetDesc() const noexcept = 0;
 	};
 
@@ -109,17 +100,7 @@ namespace arda
 	// Descriptor hashing and validation
 	// ================================
 
-	/**
-     * Tests for the requested h value.
-     * @param Value The value.
-     * @return The requested numeric value.
-     */
 	[[nodiscard]] size_t HashValue(const FArdaRHIMeshletPipelineDesc& Value) noexcept;
 
-	/**
-     * Validates the descriptor.
-     * @param Value The value.
-     * @return A status describing whether the operation succeeded.
-     */
 	[[nodiscard]] FArdaRHIStatus Validate(const FArdaRHIMeshletPipelineDesc& Value);
 }

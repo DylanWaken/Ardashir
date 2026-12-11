@@ -4,8 +4,7 @@
 #include "Graph/DefaultNodes/ArdaGraphOperations.h"
 #include "Graph/DefaultNodes/ArdaMemoryNodes.h"
 #include "Graph/Node/ArdaGraphArchive.h"
-#include "Graph/Node/ArdaLegacyRuntimeKernel.h"
-#include "Graph/DefaultNodes/ArdaMemoryNodes.h"
+#include "Graph/Node/ArdaRuntimeNodeDefinition.h"
 #include <EASTL/algorithm.h>
 #include <EASTL/unordered_map.h>
 #include <EASTL/unordered_set.h>
@@ -110,7 +109,7 @@ namespace arda
 			    Size <= mBuffers[Buffer].mByteSize - Offset;
 		}
 
-		FArdaRHIStatus Validate(bool bLegacyCuda) const
+		FArdaRHIStatus Validate() const
 		{
 			if (mName.empty() || mBuffers.empty() || mCommands.empty())
 			{
@@ -176,22 +175,12 @@ namespace arda
 					{
 						return PackageInvalid("Package dispatch references an invalid kernel or argument list.");
 					}
-					uint64_t Threads = 1;
 					for (size_t Axis = 0; Axis < 3; ++Axis)
 					{
-						if (!Command.mParameters.mGrid[Axis] || !Command.mParameters.mBlock[Axis] ||
-						    (bLegacyCuda && Command.mParameters.mBlock[Axis] > 1024))
+						if (!Command.mParameters.mGrid[Axis] || !Command.mParameters.mBlock[Axis])
 						{
 							return PackageInvalid("Package dispatch has invalid launch dimensions.");
 						}
-						if (bLegacyCuda)
-						{
-							Threads *= Command.mParameters.mBlock[Axis];
-						}
-					}
-					if (bLegacyCuda && Threads > 1024)
-					{
-						return PackageInvalid("Package dispatch exceeds the CUDA thread block limit.");
 					}
 					for (size_t Index = 0; Index < Command.mArguments.size(); ++Index)
 					{
@@ -298,29 +287,12 @@ namespace arda
 		Archive.ReadBytes(Magic, 8);
 		uint32_t Version = 0;
 		Archive.Read(Version);
-		if (Magic != eastl::string("ARDAGPU\0", 8) || (Version < 1 || Version > 3))
+		if (Magic != eastl::string("ARDAGPU\0", 8) || Version != 3)
 		{
 			return {{}, PackageInvalid("Unsupported compiled graph package format.")};
 		}
 		auto Impl = eastl::make_shared<FArdaImpl>();
 		Archive.Read(Impl->mName);
-		eastl::vector<FArdaCudaModuleDesc> Modules;
-		const auto ModuleCount = Version < 3 ? Archive.ReadCount() : 0;
-		for (size_t Index = 0; Index < ModuleCount && Archive.GetStatus(); ++Index)
-		{
-			FArdaCudaModuleDesc Module;
-			uint8_t Format = 0;
-			uint32_t Target = 0;
-			Archive.Fields(Format, Target, Module.mBuild.mIdentity, Module.mImage);
-			if (Format > 1 || !Target)
-			{
-				return {{}, PackageInvalid("Package module format or target architecture is invalid.")};
-			}
-			Module.mFormat = Format == 0 ? EArdaCudaModuleFormat::Ptx : EArdaCudaModuleFormat::Cubin;
-			Module.mBuild.mName = Impl->mName;
-			Module.mBuild.mArchitectures.push_back({Target, Format == 1});
-			Modules.push_back(eastl::move(Module));
-		}
 		const auto BufferCount = Archive.ReadCount();
 		for (size_t Index = 0; Index < BufferCount && Archive.GetStatus(); ++Index)
 		{
@@ -342,48 +314,23 @@ namespace arda
 			Impl->mTensors.push_back(eastl::move(Tensor));
 		}
 
-		struct FArdaLegacyKernel
-		{
-			uint32_t mModule = 0;
-			eastl::string mEntryPoint;
-		};
-
-		eastl::vector<FArdaLegacyKernel> LegacyKernels;
 		const auto KernelCount = Archive.ReadCount();
 		for (size_t Index = 0; Index < KernelCount && Archive.GetStatus(); ++Index)
 		{
-			if (Version == 3)
+			eastl::string Definition;
+			Archive.Read(Definition);
+			FArdaGraphArchiveReader Format(Definition);
+			const auto DefinitionVersion = Format.ReadInteger(4);
+			if (DefinitionVersion < 2 || DefinitionVersion > 4)
 			{
-				eastl::string Definition;
-				Archive.Read(Definition);
-				FArdaGraphArchiveReader Format(Definition);
-				const auto DefinitionVersion = Format.ReadInteger(4);
-				if (DefinitionVersion < 2 || DefinitionVersion > 4)
-				{
-					return {{}, PackageInvalid("Package kernels require a portable kernel reference.")};
-				}
-				auto Decoded = FArdaRuntimeNodeDefinition::Deserialize(Definition);
-				if (!Decoded)
-				{
-					return {{}, Decoded.mStatus};
-				}
-				Impl->mKernels.push_back(eastl::move(Decoded.mValue));
-				continue;
+				return {{}, PackageInvalid("Package kernels require a portable kernel reference.")};
 			}
-			FArdaRuntimeNodeDesc Kernel;
-			FArdaLegacyKernel Legacy;
-			Archive.Fields(Kernel.mName,
-			    Legacy.mModule,
-			    Legacy.mEntryPoint,
-			    Kernel.mLayout.mParameterSize,
-			    Kernel.mLayout.mParameterAlignment);
-			if (Legacy.mModule >= Modules.size())
+			auto Decoded = FArdaRuntimeNodeDefinition::Deserialize(Definition);
+			if (!Decoded)
 			{
-				return {{}, PackageInvalid("Package kernel references an unknown module.")};
+				return {{}, Decoded.mStatus};
 			}
-			graph_detail::ReadLegacyKernelArguments(Archive, Kernel);
-			LegacyKernels.push_back(eastl::move(Legacy));
-			Impl->mKernels.push_back(eastl::move(Kernel));
+			Impl->mKernels.push_back(eastl::move(Decoded.mValue));
 		}
 		const auto CommandCount = Archive.ReadCount();
 		for (size_t Index = 0; Index < CommandCount && Archive.GetStatus(); ++Index)
@@ -441,7 +388,7 @@ namespace arda
 		{
 			return {{}, eastl::move(Status)};
 		}
-		if (auto Status = Impl->Validate(Version < 3); !Status)
+		if (auto Status = Impl->Validate(); !Status)
 		{
 			return {{}, eastl::move(Status)};
 		}
@@ -454,17 +401,6 @@ namespace arda
 			Slot.mStorageByteSize = Impl->mBuffers[Slot.mBuffer].mByteSize;
 		}
 		auto Definitions = Impl->mKernels;
-		for (size_t Index = 0; Index < LegacyKernels.size(); ++Index)
-		{
-			const auto& Legacy = LegacyKernels[Index];
-			if (auto Status = graph_detail::ImportLegacyRuntimeKernel(Definitions[Index],
-			        Modules[Legacy.mModule],
-			        Legacy.mEntryPoint);
-			    !Status)
-			{
-				return {{}, eastl::move(Status)};
-			}
-		}
 		if (eastl::any_of(Impl->mCommands.begin(),
 		        Impl->mCommands.end(),
 		        [](const auto& Command)
@@ -518,7 +454,8 @@ namespace arda
 	    const std::filesystem::path& Path)
 	{
 		eastl::string Data;
-		if (fileops::ReadBinaryFile(Path, Data, FArdaGraphArchiveWriter::mMaximumBytes) != fileops::EArdaFileReadResult::Success)
+		if (fileops::ReadBinaryFile(Path, Data, FArdaGraphArchiveWriter::mMaximumBytes) !=
+		    fileops::EArdaFileReadResult::Success)
 		{
 			return {{}, PackageInvalid("Package file is unreadable or exceeds the archive size limit.")};
 		}
@@ -594,7 +531,8 @@ namespace arda
 	    const std::filesystem::path& Path) const
 	{
 		eastl::string Data;
-		if (fileops::ReadBinaryFile(Path, Data, FArdaGraphArchiveWriter::mMaximumBytes) != fileops::EArdaFileReadResult::Success)
+		if (fileops::ReadBinaryFile(Path, Data, FArdaGraphArchiveWriter::mMaximumBytes) !=
+		    fileops::EArdaFileReadResult::Success)
 		{
 			return {{}, PackageInvalid("State dict file is unreadable or exceeds the archive size limit.")};
 		}

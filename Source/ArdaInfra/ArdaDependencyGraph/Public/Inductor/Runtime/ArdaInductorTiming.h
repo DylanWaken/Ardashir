@@ -1,4 +1,4 @@
-/** Collected execution durations and adaptive scheduling diagnostics. */
+/** Collected execution durations and GPU timing diagnostics. */
 #pragma once
 
 #include "ArdaGraph.h"
@@ -10,8 +10,7 @@
 namespace arda
 {
 	/** Measured node or native pipeline-batch statistics. Every collected execution contributes once,
-	 * including late frame receipts. Multi-node durations are aggregate measurements, not per-node timings;
-	 * adaptive scheduling attributes estimated costs using the members' current relative cost hints.
+	 * including late frame receipts. Multi-node durations are aggregate measurements, not per-node timings.
 	 */
 	struct FArdaInductorTimingSample
 	{
@@ -39,17 +38,5 @@ namespace arda
 		uint64_t mFrameSequence = 0;
 		double mGpuSeconds = 0;
 		EArdaRHIQueueType mQueue = EArdaRHIQueueType::Graphics;
-	};
-
-	/** Automatic tuning is a bounded heuristic search, not a guarantee of a global optimum. */
-	struct FArdaInductorAdaptiveSchedulingStats
-	{
-		uint64_t mIterations = 0;
-		uint64_t mAcceptedSchedules = 0;
-		uint64_t mCandidatesExamined = 0;
-		bool mbPending = false;
-		double mLastBaselineCost = 0;
-		double mLastCandidateCost = 0;
-		FArdaRHIStatus mLastStatus;
 	};
 }

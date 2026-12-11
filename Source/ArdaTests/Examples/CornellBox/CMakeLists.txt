@@ -1,44 +1,30 @@
-file(GLOB_RECURSE CORNELL_BOX_SOURCES CONFIGURE_DEPENDS
+file(GLOB_RECURSE CORNELL_BOX_CORE_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
 )
+list(FILTER CORNELL_BOX_CORE_SOURCES EXCLUDE REGEX "/ArdaCornellBoxMain\\.cpp$")
 configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/Private/ArdaCornellBoxConfig.cpp.in"
     "${CMAKE_CURRENT_BINARY_DIR}/Generated/ArdaCornellBoxConfig.cpp"
     @ONLY
 )
-list(APPEND CORNELL_BOX_SOURCES
+list(APPEND CORNELL_BOX_CORE_SOURCES
     "${CMAKE_CURRENT_BINARY_DIR}/Generated/ArdaCornellBoxConfig.cpp")
 
-add_executable(CornellBox ${CORNELL_BOX_SOURCES})
-target_compile_features(CornellBox PRIVATE cxx_std_17)
-target_compile_definitions(CornellBox PRIVATE GLFW_INCLUDE_NONE)
-if(ARDASHIR_BACKEND_VULKAN)
-    target_compile_definitions(CornellBox PRIVATE ARDA_TEST_WITH_VULKAN)
-endif()
-target_include_directories(CornellBox PRIVATE
+add_library(CornellBoxCore OBJECT ${CORNELL_BOX_CORE_SOURCES})
+target_include_directories(CornellBoxCore PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/Private"
     "${CMAKE_CURRENT_SOURCE_DIR}/Public"
 )
-target_precompile_headers(CornellBox PRIVATE Private/ArdaCornellBoxPch.h)
-target_link_libraries(CornellBox PRIVATE
-    ArdaExampleNodes
-    Ardashir::ArdaBackend
+target_precompile_headers(CornellBoxCore PRIVATE Private/ArdaCornellBoxPch.h)
+target_link_libraries(CornellBoxCore PUBLIC
+    ArdaExampleSupport
     Ardashir::ArdaDependencyGraph
-    Ardashir::ArdaMath
-    glfw
 )
+set_target_properties(CornellBoxCore PROPERTIES FOLDER "Ardashir/Tests/Examples/CornellBox")
 
-if(WIN32)
-    target_compile_definitions(CornellBox PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
-endif()
-
-if(TARGET Vulkan::Headers)
-    target_link_libraries(CornellBox PRIVATE Vulkan::Headers)
-elseif(TARGET Vulkan-Headers)
-    target_link_libraries(CornellBox PRIVATE Vulkan-Headers)
-endif()
-
+add_executable(CornellBox ArdaCornellBoxMain.cpp)
+target_link_libraries(CornellBox PRIVATE CornellBoxCore)
 set_target_properties(CornellBox PROPERTIES FOLDER "Ardashir/Tests/Examples/CornellBox")
 
 ardashir_test_validation(CornellBox OPTIONAL)

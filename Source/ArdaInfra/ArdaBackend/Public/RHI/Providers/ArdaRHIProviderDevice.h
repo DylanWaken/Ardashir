@@ -41,12 +41,6 @@ namespace arda
 			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Compute pipeline extension unavailable.");
 		}
 
-		/** Report whether this device's provider command lists implement the operation ID. */
-		[[nodiscard]] virtual bool SupportsNativeOperation(const char*) const noexcept
-		{
-			return false;
-		}
-
 		[[nodiscard]] virtual FArdaCudaCapabilities GetCudaCapabilities() const
 		{
 			return {};
@@ -391,23 +385,6 @@ namespace arda
 		{
 			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
 			    "Explicit shader-table commits are unsupported by this backend provider.");
-		}
-
-		virtual FArdaRHIStatus SetShaderTableRayGeneration(const FArdaProviderObjectRef&,
-		    const char*,
-		    const FArdaProviderObjectRef&)
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
-			    "Shader tables are unsupported by this backend provider.");
-		}
-
-		virtual FArdaRHIStatus AddShaderTableEntry(const FArdaProviderObjectRef&,
-		    const char*,
-		    const FArdaProviderObjectRef&,
-		    uint32_t)
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
-			    "Shader tables are unsupported by this backend provider.");
 		}
 
 		// ================================

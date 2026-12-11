@@ -1,6 +1,6 @@
 #include "ArdaTestBackend.h"
 #include "ArdaBackend.h"
-#include "ArdaTestComputeOperand.h"
+#include "CUDA/ArdaCudaModule.h"
 #include "RHI/Shaders/ArdaGlobalShaderMap.h"
 
 #include <gtest/gtest.h>
@@ -143,12 +143,46 @@ namespace
 			if (bAppendCuda)
 			{
 				// This moves the preceding workgraph commands into the graphics-to-CUDA segment.
-				FArdaAddOperand Operand(mDevice);
-				FArdaAddParameters Parameters;
-				Parameters.mInput.mBuffer = Parameters.mOutput.mBuffer = Buffer.mValue;
-				Parameters.mCount = 1;
-				Parameters.mBias = 11;
-				const auto Cuda = Operand.DispatchDeferred(*Recording.mCommands, Parameters);
+				constexpr char Ptx[] = R"ptx(.version 6.0
+.target sm_50
+.address_size 64
+.visible .entry ArdaWorkGraphAdd(.param .u64 buf, .param .u32 bias)
+{
+ .reg .b64 ptr;
+ .reg .b32 val, b;
+ ld.param.u64 ptr, [buf];
+ ld.param.u32 b, [bias];
+ ld.global.u32 val, [ptr];
+ add.u32 val, val, b;
+ st.global.u32 [ptr], val;
+ ret;
+}
+)ptx";
+				FArdaCudaModuleDesc ModDesc;
+				ModDesc.mFormat = EArdaCudaModuleFormat::Ptx;
+				ModDesc.mBuild.mIdentity = "workgraph-add";
+				ModDesc.mBuild.mArchitectures.push_back({50, false});
+				ModDesc.mImage.assign(Ptx, Ptx + sizeof(Ptx));
+				FArdaCudaModuleKernelDesc KernelDesc;
+				KernelDesc.mEntryPoint = "ArdaWorkGraphAdd";
+				KernelDesc.mParameterSize = 16;
+				KernelDesc.mParameterAlignment = 8;
+				KernelDesc.mArguments = {{0, 8, 8, EArdaCudaModuleArgumentKind::Buffer},
+				    {8, 4, 4, EArdaCudaModuleArgumentKind::Value}};
+				const auto Module = CreateArdaCudaModule(ModDesc);
+				ASSERT_TRUE(Module) << Module.mStatus.mMessage.c_str();
+				const auto Entry = CreateArdaCudaModuleKernel(Module.mValue, KernelDesc);
+				ASSERT_TRUE(Entry) << Entry.mStatus.mMessage.c_str();
+				FArdaCudaDispatch CudaDispatch;
+				CudaDispatch.mBindings.push_back({Buffer.mValue, EArdaComputeAccess::ReadWrite});
+				FArdaCudaKernel Kernel;
+				Kernel.mEntry = Entry.mValue;
+				Kernel.mParameters.resize(16, 0);
+				const uint32_t Bias = 11;
+				std::memcpy(Kernel.mParameters.data() + 8, &Bias, sizeof(Bias));
+				Kernel.mPatches.push_back({0, 0});
+				CudaDispatch.mKernels.push_back(eastl::move(Kernel));
+				const auto Cuda = Recording.mCommands->DispatchCuda(CudaDispatch);
 				ASSERT_TRUE(Cuda) << Cuda.mMessage.c_str();
 			}
 			ASSERT_TRUE(Recording.mCommands->Close());
@@ -197,13 +231,6 @@ namespace
 			GTEST_SKIP() << Capabilities.mUnavailableReason.c_str();
 		}
 		ASSERT_EQ(Capabilities.mLaunchMode, EArdaCudaLaunchMode::ContextSwitch);
-		FArdaAddOperand Operand(mDevice);
-		const auto Support = Operand.GetOperandSupport();
-		if (!Support && Support.mCode == EArdaRHIResult::Unsupported)
-		{
-			GTEST_SKIP() << Support.mMessage.c_str();
-		}
-		ASSERT_TRUE(Support) << Support.mMessage.c_str();
 
 		FArdaRecording Mixed, Compute;
 		ASSERT_NO_FATAL_FAILURE(Record(Mixed, 0x12345678u, EArdaRHIQueueType::Graphics, true));

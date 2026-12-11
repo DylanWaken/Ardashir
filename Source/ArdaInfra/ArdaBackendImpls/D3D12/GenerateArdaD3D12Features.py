@@ -204,7 +204,7 @@ def collapse_component_widths(match):
 
 
 def emit_named_array(lines, name, enum, values, to_name):
-    lines.extend([f"constexpr TD3D12NamedValue<{enum}> {name}[] = {{",
+    lines.extend([f"constexpr TArdaD3D12NamedValue<{enum}> {name}[] = {{",
                   *(f'    {{{value}, "{to_name(value)}"}},' for value in values), "};"])
 
 def rename_token(value, renames):
@@ -266,7 +266,7 @@ def generate(sdk):
     for array, suffix in (("H264Levels", "LEVELS_H264"), ("HevcLevels", "LEVELS_HEVC"),
                           ("Av1Levels", "AV1_LEVELS")):
         enum = "D3D12_VIDEO_ENCODER_" + suffix
-        lines.append(f"constexpr TD3D12VideoLevel<{enum}> {array}[] = {{")
+        lines.append(f"constexpr TArdaD3D12VideoLevel<{enum}> {array}[] = {{")
         for value in enum_values(video, enum, enum + "_"):
             version = value[len(enum) + 1:].replace("_", "")
             if version == "1b":
@@ -276,7 +276,7 @@ def generate(sdk):
                 lines.append(f"    {{{value}, {number}}},")
         lines.append("};")
     decode_profiles = re.findall(r"DEFINE_GUID\(\s*D3D12_VIDEO_DECODE_PROFILE_(\w+),\s*([^)]+)\)", video)
-    lines.append("constexpr TD3D12NamedValue<GUID> VideoDecodeProfiles[] = {")
+    lines.append("constexpr TArdaD3D12NamedValue<GUID> VideoDecodeProfiles[] = {")
     for profile, guid in decode_profiles:
         lines.append(f'    {{{{{guid}}}, "{rename_token(profile, {})}"}},')
     lines.append("};")

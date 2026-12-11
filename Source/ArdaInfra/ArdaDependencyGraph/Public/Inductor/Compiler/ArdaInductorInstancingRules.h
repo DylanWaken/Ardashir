@@ -18,12 +18,6 @@ namespace arda
 			return "FArdaMergeDrawInstancesRule";
 		}
 
-		/** Candidate grouping does not change the dependency order or resource lifetime proof. */
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return true;
-		}
-
 		/** Rebuild candidate groups from the supplied pipeline batches without removing logical nodes. */
 		FArdaRHIStatus Compile(const FArdaInductorGraph& Graph, FArdaInductorCompileResult& Result) const;
 	};

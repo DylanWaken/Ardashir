@@ -6,7 +6,6 @@
 
 #include "RHI/Resources/ArdaRHIResource.h"
 
-
 namespace arda
 {
 	// ================================

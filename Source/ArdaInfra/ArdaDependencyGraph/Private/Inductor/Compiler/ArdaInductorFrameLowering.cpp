@@ -1,8 +1,7 @@
 #include "Inductor/Compiler/ArdaInductorPch.h"
 #include "Graph/Node/ArdaDependencyGraphImpl.h"
 #include "Inductor/Runtime/ArdaDependencyExecutionContext.h"
-#include "Inductor/Compiler/ArdaInductorCommandProgramInternal.h"
-#include "Inductor/Runtime/ArdaInductorRuntimeStatus.h"
+#include "Inductor/Compiler/ArdaInductorCommandProgram.h"
 #include "Inductor/Rules/ArdaInductorResourceStates.h"
 
 #include <EASTL/algorithm.h>
@@ -18,10 +17,8 @@ namespace arda
 	    FArdaInductorRuntime& Runtime,
 	    const FArdaMemoryPlan& Plan,
 	    FArdaInductorFrame* Frame,
-	    const eastl::unordered_set<uint32_t>& SkippedNodes,
-	    const eastl::vector<FArdaInductorReuseFrame>* Reuse)
+	    const eastl::unordered_set<uint32_t>& SkippedNodes)
 	{
-		const auto FrameIndex = Frame->mIndex;
 		for (uint32_t Group = 0; Group < Graph.mCompile.mInstancedDraws.size(); ++Group)
 		{
 			for (auto Handle : Graph.mCompile.mInstancedDraws[Group])
@@ -108,7 +105,6 @@ namespace arda
 				}
 				auto Nodes = Selected->second->mNodes;
 				const auto& HeadNode = Graph.mTopology.TryGetNode(Head)->mPayload;
-				const bool bCuda = HeadNode.mDefinition->mKind == EArdaDependencyNodeKind::Cuda;
 				const bool bNative = HeadNode.mDefinition->mKind == EArdaDependencyNodeKind::Native;
 				const auto Queue = Graph.mCompile.mQueues[Position];
 				FArdaInductorCommandAccesses Accesses;
@@ -120,11 +116,6 @@ namespace arda
 						return MakeArdaInductorRuntimeError("A compiled node handle is stale.");
 					}
 					const auto& Node = Record->mPayload;
-					if (bCuda &&
-					    (!Node.mDefinition->mPrepareCuda || Node.mDefinition->mKind != EArdaDependencyNodeKind::Cuda))
-					{
-						return MakeArdaInductorRuntimeError("A CUDA batch contains an incompatible node definition.");
-					}
 					if (bNative &&
 					    (!Node.mDefinition->mPrepareNative ||
 					        Node.mDefinition->mKind != EArdaDependencyNodeKind::Native))
@@ -179,86 +170,24 @@ namespace arda
 						    {Frame->mBuffers[Index]->GetHandle(), {}, EArdaRHIResourceState::UnorderedAccess, true});
 					}
 				}
-				eastl::shared_ptr<FArdaCudaGraphCache> CudaCache;
-				if (bCuda)
-				{
-					if (Reuse)
-					{
-						const auto Found = (*Reuse)[FrameIndex].mCudaCaches.find(Head.GetIndex());
-						if (Found != (*Reuse)[FrameIndex].mCudaCaches.end())
-						{
-							CudaCache = Found->second;
-						}
-					}
-					if (!CudaCache)
-					{
-						CudaCache = eastl::make_shared<FArdaCudaGraphCache>(Graph.mOptions.mCudaGraphMode);
-					}
-					Frame->mCudaCaches.emplace(Head.GetIndex(), CudaCache);
-				}
 				FArdaRHITimerQueryRef Timer;
-				eastl::shared_ptr<FArdaCudaTimingQuery> CudaTimer;
-				if (Graph.mOptions.mbEnableGpuTiming)
+				if (Graph.mOptions.mbEnableGpuTiming &&
+				    Graph.mCompile.mExecution->mDevice->GetTimestampValidBits(Queue))
 				{
-					if (bCuda)
+					auto Created = Graph.mCompile.mExecution->mDevice->CreateTimerQuery();
+					if (Created)
 					{
-						if (Reuse)
-						{
-							for (const auto& Old : (*Reuse)[FrameIndex].mCudaTimers)
-							{
-								if (Old.mNodes == Nodes)
-								{
-									CudaTimer = Old.mQuery;
-								}
-							}
-						}
-						if (!CudaTimer)
-						{
-							CudaTimer = eastl::make_shared<FArdaCudaTimingQuery>();
-						}
-						FArdaInductorCudaFrameTimer RegionTimer;
-						RegionTimer.mQuery = CudaTimer;
-						RegionTimer.mNodes = Nodes;
-						RegionTimer.mQueue = Queue;
-						for (auto Handle : Nodes)
-						{
-							RegionTimer.mNames.push_back(Graph.mTopology.TryGetNode(Handle)->mPayload.mName);
-						}
-						Frame->mCudaTimers.push_back(eastl::move(RegionTimer));
-					}
-					else if (Graph.mCompile.mExecution->mDevice->GetTimestampValidBits(Queue))
-					{
-						if (Reuse)
-						{
-							for (const auto& Old : (*Reuse)[FrameIndex].mTimers)
-							{
-								if (Old.mNodes == Nodes)
-								{
-									Timer = Old.mQuery;
-								}
-							}
-						}
-						if (!Reuse)
-						{
-							auto Created = Graph.mCompile.mExecution->mDevice->CreateTimerQuery();
-							if (Created)
-							{
-								Timer = eastl::move(Created.mValue);
-							}
-						}
-						if (Timer)
-						{
-							Frame->mTimers.push_back({HeadNode.mName, Timer, Nodes, Queue});
-						}
+						Timer = eastl::move(Created.mValue);
+						Frame->mTimers.push_back({HeadNode.mName, Timer, Nodes, Queue});
 					}
 				}
 				// AS lifecycle state comes from accepted build/copy submissions, not a generic write declaration.
 				// Record after ordered producers submit so native and facade source validation observe that state.
-				const bool RecordAtSubmit = bCuda || bNative || !Accesses.mAccelerationStructures.empty();
+				const bool RecordAtSubmit = bNative || !Accesses.mAccelerationStructures.empty();
 				const auto Pass = Frame->mLowered->AppendCommand(HeadNode.mName,
 				    Queue,
 				    eastl::move(Accesses),
-				    MakeNodeRecorder(Nodes, bCuda, CudaCache, Timer, CudaTimer, Runtime.mBinding, Frame),
+				    MakeNodeRecorder(Nodes, Timer, Runtime.mBinding, Frame),
 				    RecordAtSubmit);
 				for (auto Handle : Nodes)
 				{
@@ -333,6 +262,68 @@ namespace arda
 			Frame->mLowered->mImpl->mReusableAliasActivations.push_back(
 			    {Consumer->second, EArdaGraphResourceType::Buffer, Frame->mBuffers[Index]->GetHandle().GetIndex()});
 		}
-		return FinalizeFrameBoundary(*Frame, OrderedAliasedImages, ImageRetirements);
+		(void)Frame->mLowered->Finalize();
+		// Complete the reusable boundary once, before publishing the immutable plan.
+		// Equal-state transitions still matter when the last use owned a different
+		// queue/family. Physical lowering derives the actual before-state and adds
+		// the release/acquire and queue wait; an ordinary state equality is insufficient.
+		auto& Lowered = *Frame->mLowered->mImpl;
+		auto& Epilogue = Lowered.mPasses.Get(Lowered.mPlan.mEpilogue).GetState();
+		eastl::unordered_set<uint32_t> RetiredTextureHandles;
+		for (const auto Resource : OrderedAliasedImages)
+		{
+			if (!ImageRetirements.count(Resource))
+			{
+				return MakeArdaInductorRuntimeError("An aliased image has no retirement boundary.");
+			}
+			RetiredTextureHandles.insert(Frame->mTextures[Resource]->GetHandle().GetIndex());
+		}
+		Epilogue.mTextureTransitions.erase(eastl::remove_if(Epilogue.mTextureTransitions.begin(),
+		                                       Epilogue.mTextureTransitions.end(),
+		                                       [&](const auto& Transition)
+		                                       {
+			                                       return RetiredTextureHandles.count(Transition.mTexture.GetIndex()) !=
+			                                           0;
+		                                       }),
+		    Epilogue.mTextureTransitions.end());
+		for (const auto& Buffer : Lowered.mBuffers.GetEntries())
+		{
+			if (Buffer->GetFirstUse().IsValid() && Buffer->GetFirstUse() != Lowered.mPlan.mEpilogue &&
+			    eastl::none_of(Epilogue.mBufferTransitions.begin(),
+			        Epilogue.mBufferTransitions.end(),
+			        [&Buffer](const auto& Transition)
+			        {
+				        return Transition.mBuffer == Buffer->GetHandle();
+			        }))
+			{
+				Epilogue.mBufferTransitions.push_back(
+				    {Buffer->GetHandle(), Buffer->GetFinalState(), Buffer->GetFinalState()});
+			}
+		}
+		for (const auto& Texture : Lowered.mTextures.GetEntries())
+		{
+			if (RetiredTextureHandles.count(Texture->GetHandle().GetIndex()) || !Texture->GetFirstUse().IsValid() ||
+			    Texture->GetFirstUse() == Lowered.mPlan.mEpilogue)
+			{
+				continue;
+			}
+			VisitInductorTextureCells(Texture->GetDesc(),
+			    {},
+			    [&](const auto& Cell, size_t)
+			    {
+				    const bool Present = eastl::any_of(Epilogue.mTextureTransitions.begin(),
+				        Epilogue.mTextureTransitions.end(),
+				        [&Texture, &Cell](const auto& Transition)
+				        {
+					        return Transition.mTexture == Texture->GetHandle() && Transition.mSubresources == Cell;
+				        });
+				    if (!Present)
+				    {
+					    Epilogue.mTextureTransitions.push_back(
+					        {Texture->GetHandle(), Cell, Texture->GetFinalState(), Texture->GetFinalState()});
+				    }
+			    });
+		}
+		return {};
 	}
 }

@@ -407,11 +407,9 @@ namespace arda
 					    State->Fail(UTF8_TO_TCHAR(Compiled.mMessage.c_str()));
 					    return;
 				    }
-				    if (Graph.GetCompileResult().mExecutionOrder.size() != 2 ||
-				        Graph.GetCompileResult().mCudaBatches.size() != 1)
+				    if (Graph.GetCompileResult().mExecutionOrder.size() != 2)
 				    {
-					    State->Fail(
-					        TEXT("The compiled Arda graph must contain both registered nodes and one CUDA batch."));
+					    State->Fail(TEXT("The compiled Arda graph must contain both registered nodes."));
 					    return;
 				    }
 				    FArdaGraphExecuteOptions ExecuteOptions;

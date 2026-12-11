@@ -57,17 +57,29 @@ FetchContent_Declare(
     URL_HASH "${_ardashir_dxc_hash}"
 )
 
-ardashir_fetch_content_resolve(
-    ardashir_glfw
-    "https://github.com/glfw/glfw.git@7b6aead9fb88b3623e3b3725ebb42670cbe4c579")
-ardashir_fetch_content_resolve(ardashir_dxc "${_ardashir_dxc_url}")
+set(_ardashir_need_glfw OFF)
+if(ARDASHIR_BUILD_RHI_TEST OR ARDASHIR_BUILD_ARDG_EXAMPLE OR ARDASHIR_BUILD_CORNELL_BOX)
+    set(_ardashir_need_glfw ON)
+endif()
+if(_ardashir_need_glfw)
+    ardashir_fetch_content_resolve(
+        ardashir_glfw
+        "https://github.com/glfw/glfw.git@7b6aead9fb88b3623e3b3725ebb42670cbe4c579")
+endif()
 
-set(ARDASHIR_DXC_EXECUTABLE
-    "${ardashir_dxc_SOURCE_DIR}/${_ardashir_dxc_relative_path}"
-    CACHE INTERNAL "Path to the pinned DirectX Shader Compiler")
-if(NOT EXISTS "${ARDASHIR_DXC_EXECUTABLE}")
-    message(FATAL_ERROR
-        "The downloaded DXC archive does not contain ${_ardashir_dxc_relative_path}.")
+set(_ardashir_need_dxc OFF)
+if(ARDASHIR_BACKEND_VULKAN OR (WIN32 AND ARDASHIR_BACKEND_D3D12) OR ARDASHIR_BUILD_TESTS OR _ardashir_need_glfw OR ARDASHIR_BUILD_PIXEL_SORT)
+    set(_ardashir_need_dxc ON)
+endif()
+if(_ardashir_need_dxc)
+    ardashir_fetch_content_resolve(ardashir_dxc "${_ardashir_dxc_url}")
+    set(ARDASHIR_DXC_EXECUTABLE
+        "${ardashir_dxc_SOURCE_DIR}/${_ardashir_dxc_relative_path}"
+        CACHE INTERNAL "Path to the pinned DirectX Shader Compiler")
+    if(NOT EXISTS "${ARDASHIR_DXC_EXECUTABLE}")
+        message(FATAL_ERROR
+            "The downloaded DXC archive does not contain ${_ardashir_dxc_relative_path}.")
+    endif()
 endif()
 
 # Eigen is the project-wide CPU linear algebra library. The submodule pins
@@ -132,36 +144,6 @@ target_compile_options(EASTL PRIVATE
     $<$<CXX_COMPILER_ID:MSVC>:/wd4100>)
 set_target_properties(EASTL EABase PROPERTIES FOLDER "ThirdParty/EASTL")
 
-# Dear ImGui does not provide its own CMake project. Define reusable core and
-# GLFW platform-backend targets from the checked-out submodule.
-set(_ardashir_imgui_dir "${PROJECT_SOURCE_DIR}/ThirdParty/ImGui")
-if(NOT EXISTS "${_ardashir_imgui_dir}/imgui.cpp")
-    message(FATAL_ERROR
-        "Dear ImGui is missing. Run: git submodule update --init --recursive")
-endif()
-
-add_library(ArdashirImGui STATIC
-    "${_ardashir_imgui_dir}/imgui.cpp"
-    "${_ardashir_imgui_dir}/imgui_draw.cpp"
-    "${_ardashir_imgui_dir}/imgui_tables.cpp"
-    "${_ardashir_imgui_dir}/imgui_widgets.cpp")
-add_library(Ardashir::ImGui ALIAS ArdashirImGui)
-target_include_directories(ArdashirImGui PUBLIC "${_ardashir_imgui_dir}")
-target_compile_features(ArdashirImGui PUBLIC cxx_std_17)
-set_target_properties(ArdashirImGui PROPERTIES FOLDER "ThirdParty/ImGui")
-
-add_library(ArdashirImGuiGlfw STATIC
-    "${_ardashir_imgui_dir}/backends/imgui_impl_glfw.cpp")
-add_library(Ardashir::ImGuiGlfw ALIAS ArdashirImGuiGlfw)
-target_include_directories(ArdashirImGuiGlfw
-    PUBLIC
-        "${_ardashir_imgui_dir}"
-        "${_ardashir_imgui_dir}/backends")
-target_compile_definitions(ArdashirImGuiGlfw PRIVATE GLFW_INCLUDE_NONE)
-target_link_libraries(ArdashirImGuiGlfw PUBLIC Ardashir::ImGui glfw)
-target_compile_features(ArdashirImGuiGlfw PUBLIC cxx_std_17)
-set_target_properties(ArdashirImGuiGlfw PROPERTIES FOLDER "ThirdParty/ImGui")
-
 # Compile the native Vulkan module against a reproducible current header set.
 # The module uses Vulkan-Hpp's runtime dispatcher, so no loader SDK or import
 # library is required on the build machine.
@@ -195,6 +177,15 @@ if(ARDASHIR_BACKEND_VULKAN)
     endif()
     if(NOT EXISTS "${ARDASHIR_VULKAN_REGISTRY_FILE}")
         message(FATAL_ERROR "Set ARDASHIR_VULKAN_REGISTRY_FILE to the vk.xml matching ARDASHIR_VULKAN_INCLUDE_DIR.")
+    endif()
+    add_library(ArdashirVulkanHeaders INTERFACE)
+    add_library(Ardashir::VulkanHeaders ALIAS ArdashirVulkanHeaders)
+    if(TARGET Vulkan::Headers)
+        target_link_libraries(ArdashirVulkanHeaders INTERFACE Vulkan::Headers)
+    elseif(TARGET Vulkan-Headers)
+        target_link_libraries(ArdashirVulkanHeaders INTERFACE Vulkan-Headers)
+    else()
+        message(FATAL_ERROR "The native Vulkan backend requires Vulkan-Headers.")
     endif()
 endif()
 

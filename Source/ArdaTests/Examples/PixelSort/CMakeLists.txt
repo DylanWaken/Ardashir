@@ -8,11 +8,8 @@ endif()
 # The graph owns GPU execution; the window uses Win32 and capture uses WIC.
 add_executable(PixelSort PixelSortMain.cpp PixelSortWindow.cpp PixelSortRenderer.cpp
     Private/Nodes/ArdaPixelSortOperand.cpp
-    Private/Nodes/ArdaPixelSortUploadFrameNode.cpp
-    Private/Nodes/ArdaPixelSortNoiseNode.cpp
     Private/Nodes/ArdaPixelSortSortNode.cpp
-    Private/Nodes/ArdaPixelSortPresentNode.cpp
-    Private/Nodes/ArdaPixelSortReadbackNode.cpp
+    Private/Nodes/ArdaPixelSortAuxiliaryNodes.cpp
 )
 target_include_directories(PixelSort PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Public")
 target_compile_features(PixelSort PRIVATE cxx_std_17)
@@ -72,7 +69,7 @@ endif()
 if(ARDASHIR_BACKEND_VULKAN)
     # Headers describe the Win32 surface ABI. PixelSortWindow loads the system's
     # Vulkan loader dynamically, so the application does not link a loader library.
-    target_link_libraries(PixelSort PRIVATE Vulkan::Headers)
+    target_link_libraries(PixelSort PRIVATE Ardashir::VulkanHeaders)
     target_compile_definitions(PixelSort PRIVATE ARDA_PIXEL_SORT_VULKAN)
 endif()
 set_target_properties(PixelSort PROPERTIES FOLDER "Ardashir/Tests/Examples/PixelSort")

@@ -14,7 +14,7 @@ namespace arda
 		ARDA_SHADER_BUFFER_SRV(mMaterials, 3, 0, arda::EArdaRHIShaderStage::AllRayTracing)                             \
 		ARDA_SHADER_BUFFER_UAV(mSampleRadiance, 0, 0, arda::EArdaRHIShaderStage::AllRayTracing)                        \
 		ARDA_SHADER_BUFFER_UAV(mSampleGuides, 1, 0, arda::EArdaRHIShaderStage::AllRayTracing)                          \
-		ARDA_SHADER_UNIFORM_BUFFER(mFrame, 0, 0, arda::EArdaRHIShaderStage::AllRayTracing)                             \
+		ARDA_SHADER_CONSTANT_BUFFER(mFrame, 0, 0, arda::EArdaRHIShaderStage::AllRayTracing)                            \
 	ARDA_END_SHADER_PARAMETER_STRUCT()
 
 	class FArdaCornellRayGenerationShader final : public arda::FArdaGlobalShader

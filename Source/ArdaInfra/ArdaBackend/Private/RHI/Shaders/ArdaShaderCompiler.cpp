@@ -5,7 +5,6 @@
 
 #include "RHI/Resources/ArdaHash.h"
 #include "FileOperations/ArdaFileOperations.h"
-#include "RHI/Context/ArdaShaderCompilerContext.h"
 #include "FileOperations/ArdaString.h"
 
 #include "RHI/Shaders/ArdaGlobalShaderMap.h"
@@ -42,6 +41,14 @@ namespace arda
 	namespace
 	{
 		constexpr const char* CacheSchema = "ArdaShaderCompileKey-v4";
+
+		struct FArdaShaderCompilerContext
+		{
+			std::mutex mConfigurationMutex;
+			FArdaShaderCompilerConfiguration mConfiguration;
+			std::mutex mOutputMutexMapMutex;
+			eastl::map<eastl::string, eastl::weak_ptr<std::mutex>> mOutputMutexes;
+		};
 
 		FArdaShaderCompilerContext& GetCompilerContext()
 		{
@@ -118,48 +125,29 @@ namespace arda
 
 		eastl::string ProfileForStage(arda::EArdaRHIShaderStage Stage)
 		{
-			using FArdaStageType = arda::EArdaRHIShaderStage;
-			if (Stage == FArdaStageType::Vertex)
+			switch (Stage)
 			{
+			case arda::EArdaRHIShaderStage::Vertex:
 				return "vs_6_0";
-			}
-			if (Stage == FArdaStageType::Pixel)
-			{
+			case arda::EArdaRHIShaderStage::Pixel:
 				return "ps_6_0";
-			}
-			if (Stage == FArdaStageType::Compute)
-			{
+			case arda::EArdaRHIShaderStage::Compute:
 				return "cs_6_0";
-			}
-			if (Stage == FArdaStageType::Geometry)
-			{
+			case arda::EArdaRHIShaderStage::Geometry:
 				return "gs_6_0";
-			}
-			if (Stage == FArdaStageType::Hull)
-			{
+			case arda::EArdaRHIShaderStage::Hull:
 				return "hs_6_0";
-			}
-			if (Stage == FArdaStageType::Domain)
-			{
+			case arda::EArdaRHIShaderStage::Domain:
 				return "ds_6_0";
-			}
-			if (Stage == FArdaStageType::Amplification)
-			{
+			case arda::EArdaRHIShaderStage::Amplification:
 				return "as_6_5";
-			}
-			if (Stage == FArdaStageType::Mesh)
-			{
+			case arda::EArdaRHIShaderStage::Mesh:
 				return "ms_6_5";
-			}
-			if (Stage == FArdaStageType::WorkGraph)
-			{
+			case arda::EArdaRHIShaderStage::WorkGraph:
 				return "lib_6_8";
+			default:
+				return arda::IsArdaRHIRayTracingShaderStage(Stage) ? "lib_6_3" : eastl::string{};
 			}
-			if (arda::IsArdaRHIRayTracingShaderStage(Stage))
-			{
-				return "lib_6_3";
-			}
-			return {};
 		}
 
 		bool ContainsControl(const eastl::string& Value)
@@ -234,7 +222,8 @@ namespace arda
 		    eastl::string& ErrorMessage)
 		{
 			std::error_code Error;
-			const eastl::string Canonical = ToEastl(std::filesystem::weakly_canonical(PhysicalPath, Error).generic_string());
+			const eastl::string Canonical =
+			    ToEastl(std::filesystem::weakly_canonical(PhysicalPath, Error).generic_string());
 			if (Error || !std::filesystem::is_regular_file(PhysicalPath, Error) || Error)
 			{
 				ErrorMessage = "Unable to resolve local shader include: " + ToEastl(PhysicalPath.generic_string());
@@ -286,9 +275,10 @@ namespace arda
 				}
 				const std::filesystem::path Relative = Line.substr(Cursor + 1, End - Cursor - 1);
 				const std::filesystem::path Included = (PhysicalPath.parent_path() / Relative).lexically_normal();
-				const eastl::string ChildIdentity = ToEastl((std::filesystem::path(LogicalIdentity.c_str()).parent_path() / Relative)
-				                                      .lexically_normal()
-				                                      .generic_string());
+				const eastl::string ChildIdentity =
+				    ToEastl((std::filesystem::path(LogicalIdentity.c_str()).parent_path() / Relative)
+				            .lexically_normal()
+				            .generic_string());
 				if (!HashLocalSourceTree(Hash, Included, ChildIdentity, Visiting, Hashed, ErrorMessage))
 				{
 					return false;
@@ -321,8 +311,8 @@ namespace arda
 			const std::filesystem::path Root = std::filesystem::weakly_canonical(Directory, Error);
 			if (Error || !std::filesystem::is_directory(Root, Error) || Error)
 			{
-				ErrorMessage =
-				    "Configured shader include root is missing or not a directory: " + ToEastl(Directory.generic_string());
+				ErrorMessage = "Configured shader include root is missing or not a directory: " +
+				    ToEastl(Directory.generic_string());
 				return false;
 			}
 			if (!HashedRoots.insert(ToEastl(Root.generic_string())).second)
@@ -428,7 +418,8 @@ namespace arda
 		eastl::shared_ptr<std::mutex> GetOutputMutex(const std::filesystem::path& Output)
 		{
 			std::error_code Error;
-			const eastl::string Key = ToEastl(std::filesystem::absolute(Output, Error).lexically_normal().generic_string());
+			const eastl::string Key =
+			    ToEastl(std::filesystem::absolute(Output, Error).lexically_normal().generic_string());
 			std::lock_guard<std::mutex> Lock(GetCompilerContext().mOutputMutexMapMutex);
 			auto& Weak = GetCompilerContext().mOutputMutexes[Key];
 			auto Result = Weak.lock();
@@ -724,12 +715,7 @@ namespace arda
 				eastl::set<eastl::string> Visiting;
 				eastl::set<eastl::string> Hashed;
 				eastl::string DependencyError;
-				if (!HashLocalSourceTree(Hash,
-				        Job.mSourcePath,
-				        Job.mSourceIdentity,
-				        Visiting,
-				        Hashed,
-				        DependencyError))
+				if (!HashLocalSourceTree(Hash, Job.mSourcePath, Job.mSourceIdentity, Visiting, Hashed, DependencyError))
 				{
 					return Fail(EArdaShaderCompileError::SourceResolutionFailed, DependencyError);
 				}
@@ -785,11 +771,15 @@ namespace arda
 			{
 				const auto Path = Directory / ".arda-publication.lock";
 #if defined(_WIN32)
-				mFile = CreateFileW(Path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
-				    nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+				mFile = CreateFileW(Path.c_str(),
+				    GENERIC_READ,
+				    FILE_SHARE_READ | FILE_SHARE_WRITE,
+				    nullptr,
+				    OPEN_ALWAYS,
+				    FILE_ATTRIBUTE_NORMAL,
+				    nullptr);
 				OVERLAPPED Range{};
-				mbLocked = mFile != INVALID_HANDLE_VALUE &&
-				    LockFileEx(mFile, LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, &Range);
+				mbLocked = mFile != INVALID_HANDLE_VALUE && LockFileEx(mFile, LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, &Range);
 #else
 				mFile = open(Path.c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0666);
 				if (mFile == -1 && (errno == EACCES || errno == EROFS))
@@ -831,7 +821,10 @@ namespace arda
 			FArdaShaderPublicationLock(const FArdaShaderPublicationLock&) = delete;
 			FArdaShaderPublicationLock& operator=(const FArdaShaderPublicationLock&) = delete;
 
-			explicit operator bool() const noexcept { return mbLocked; }
+			explicit operator bool() const noexcept
+			{
+				return mbLocked;
+			}
 
 		private:
 			bool mbLocked = false;
@@ -1011,7 +1004,8 @@ namespace arda
 				       << "      \"backend\": \"" << JsonEscape(Job.mTarget.mBackendName).c_str() << "\",\n"
 				       << "      \"permutation\": " << Job.mPermutationId << ",\n"
 				       << "      \"source\": \"" << JsonEscape(Job.mSourceIdentity).c_str() << "\",\n"
-				       << "      \"output\": \"" << JsonEscape(ToEastl(Job.mOutputPath.filename().generic_string())).c_str() << "\",\n"
+				       << "      \"output\": \""
+				       << JsonEscape(ToEastl(Job.mOutputPath.filename().generic_string())).c_str() << "\",\n"
 				       << "      \"entry\": \"" << JsonEscape(Job.mType.GetEntryPoint()).c_str() << "\",\n"
 				       << "      \"profile\": \"" << JsonEscape(Job.mProfile).c_str() << "\",\n"
 				       << "      \"defines\": {";
@@ -1402,12 +1396,7 @@ namespace arda
 		const bool HasSidecar = std::filesystem::is_regular_file(Sidecar, Error) && !Error;
 		const bool BytecodeOnly = !Configuration.mbCompileMissingArtifacts && !Configuration.mbCompileOutdatedArtifacts;
 
-		if (Exists && !HasSidecar)
-		{
-			++Result.mCacheHits;
-			return Result;
-		}
-		if (Exists && HasSidecar && BytecodeOnly)
+		if (Exists && (!HasSidecar || BytecodeOnly))
 		{
 			++Result.mCacheHits;
 			return Result;

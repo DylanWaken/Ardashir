@@ -1,5 +1,5 @@
 /** @file ArdaTestBackend.h
- * GoogleTest initialization policy shared by backend and RDG GPU fixtures.
+ * GoogleTest initialization policy shared by backend, compute, and RDG GPU fixtures.
  * Skip only native validation unavailability; preserve all other assertion failures.
  */
 #pragma once
@@ -8,6 +8,8 @@
 #include <gtest/gtest.h>
 #include <atomic>
 #include <cstdio>
+#include <EASTL/functional.h>
+#include <vector>
 
 namespace arda
 {
@@ -36,9 +38,68 @@ namespace arda
 			return mErrorCount.load(std::memory_order_relaxed);
 		}
 
+		void Reset() noexcept
+		{
+			mErrorCount.store(0, std::memory_order_relaxed);
+		}
+
 	private:
 		std::atomic<uint32_t> mErrorCount{0};
 	};
+
+	/** Diagnostic callback that also captures message text for substring assertions. */
+	class FArdaCapturingDiagnosticCallback final : public IArdaDiagnosticCallback
+	{
+	public:
+		void Message(EArdaDiagnosticSeverity Severity, const char* Text) override
+		{
+			if (Severity == EArdaDiagnosticSeverity::Error || Severity == EArdaDiagnosticSeverity::Fatal)
+			{
+				mErrorCount.fetch_add(1, std::memory_order_relaxed);
+			}
+			mMessages.emplace_back(Text ? Text : "");
+		}
+
+		[[nodiscard]] bool Contains(const char* Needle) const
+		{
+			for (const std::string& Msg : mMessages)
+			{
+				if (Msg.find(Needle) != std::string::npos)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		[[nodiscard]] uint32_t GetErrorCount() const noexcept
+		{
+			return mErrorCount.load(std::memory_order_relaxed);
+		}
+
+		void Clear()
+		{
+			mMessages.clear();
+			mErrorCount.store(0, std::memory_order_relaxed);
+		}
+
+	private:
+		std::vector<std::string> mMessages;
+		std::atomic<uint32_t> mErrorCount{0};
+	};
+
+	/** Built native backend names available to the current test target. */
+	[[nodiscard]] inline std::vector<const char*> ArdaNativeBackendNames()
+	{
+		std::vector<const char*> Names;
+#if defined(_WIN32) && defined(ARDA_TEST_NATIVE_D3D12)
+		Names.push_back("native-d3d12");
+#endif
+#if defined(ARDA_TEST_NATIVE_VULKAN)
+		Names.push_back("native-vulkan");
+#endif
+		return Names;
+	}
 }
 
 // Like ASSERT_TRUE, this returns from the surrounding test/fixture/helper. Only
@@ -52,12 +113,102 @@ namespace arda
 	else                                                                                                               \
 		ASSERT_TRUE(ArdaInitialized) << ::arda::GetBackendError().c_str()
 
+#if defined(_WIN32) && defined(ARDA_TEST_NATIVE_D3D12) && defined(ARDA_TEST_NATIVE_VULKAN)
+#define ARDA_INSTANTIATE_NATIVE_BACKENDS(Prefix, Fixture)                                                              \
+	INSTANTIATE_TEST_SUITE_P(Prefix, Fixture, ::testing::Values("native-d3d12", "native-vulkan"))
+#elif defined(_WIN32) && defined(ARDA_TEST_NATIVE_D3D12)
+#define ARDA_INSTANTIATE_NATIVE_BACKENDS(Prefix, Fixture)                                                              \
+	INSTANTIATE_TEST_SUITE_P(Prefix, Fixture, ::testing::Values("native-d3d12"))
+#elif defined(ARDA_TEST_NATIVE_VULKAN)
+#define ARDA_INSTANTIATE_NATIVE_BACKENDS(Prefix, Fixture)                                                              \
+	INSTANTIATE_TEST_SUITE_P(Prefix, Fixture, ::testing::Values("native-vulkan"))
+#else
+#define ARDA_INSTANTIATE_NATIVE_BACKENDS(Prefix, Fixture) GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Fixture)
+#endif
+
 namespace arda
 {
-	/** Shared lifecycle for native backend fixtures that use the default compiler configuration. */
+	/** RAII native backend session for standalone TEST() cases and helper functions. */
+	class FArdaTestBackendScope final
+	{
+	public:
+		explicit FArdaTestBackendScope(bool bCheckDiagnostics = true) noexcept
+		    : mbCheckDiagnostics(bCheckDiagnostics)
+		{
+		}
+
+		~FArdaTestBackendScope()
+		{
+			Shutdown();
+		}
+
+		FArdaTestBackendScope(const FArdaTestBackendScope&) = delete;
+		FArdaTestBackendScope& operator=(const FArdaTestBackendScope&) = delete;
+
+		[[nodiscard]] bool Init(const char* BackendName,
+		    eastl::function<void(FArdaBackendConfiguration&)> Configure = {})
+		{
+			InitImpl(BackendName, eastl::move(Configure));
+			return static_cast<bool>(mDevice);
+		}
+
+		void Shutdown()
+		{
+			const bool bMissingValidation = testing::Test::IsSkipped() && ArdaTestValidationEnabled &&
+			    GetBackendInitializeResult() == EArdaInitializeResult::ValidationUnavailable;
+			if (mDevice)
+			{
+				EXPECT_TRUE(mDevice->WaitForIdle());
+				mDevice->RunGarbageCollection();
+				mDevice.Reset();
+			}
+			ShutdownBackend();
+			// Configuration borrows mDiagnostics; clear it before this scope destroys it.
+			static_cast<void>(ConfigureBackend(MakeArdaTestBackendConfiguration()));
+			if (mbCheckDiagnostics && !bMissingValidation)
+			{
+				EXPECT_EQ(mDiagnostics.GetErrorCount(), 0u);
+			}
+			mDiagnostics.Reset();
+		}
+
+		FArdaTestDiagnosticCallback mDiagnostics;
+		FArdaRHIDeviceRef mDevice;
+		bool mbCheckDiagnostics = true;
+
+	private:
+		void InitImpl(const char* BackendName, eastl::function<void(FArdaBackendConfiguration&)> Configure)
+		{
+			ShutdownBackend();
+			if (BackendName && !FindBackendModule(BackendName))
+			{
+				GTEST_SKIP() << "Backend not built: " << BackendName;
+			}
+			auto Configuration = MakeArdaTestBackendConfiguration();
+			if (BackendName)
+			{
+				Configuration.mBackendName = BackendName;
+			}
+			Configuration.mMessageCallback = &mDiagnostics;
+			if (Configure)
+			{
+				Configure(Configuration);
+			}
+			ASSERT_TRUE(ConfigureBackend(Configuration)) << GetBackendError().c_str();
+			ARDA_REQUIRE_BACKEND() << GetBackendError().c_str();
+			mDevice = GetDevice();
+			ASSERT_TRUE(mDevice);
+		}
+	};
+
+	/** Shared lifecycle for native backend fixtures; override ConfigureTestBackend for custom options. */
 	class FArdaTestBackendFixture : public testing::TestWithParam<const char*>
 	{
 	protected:
+		virtual void ConfigureTestBackend(FArdaBackendConfiguration&)
+		{
+		}
+
 		void SetUp() override
 		{
 			ShutdownBackend();
@@ -68,6 +219,7 @@ namespace arda
 			auto Configuration = MakeArdaTestBackendConfiguration();
 			Configuration.mBackendName = GetParam();
 			Configuration.mMessageCallback = &mDiagnostics;
+			ConfigureTestBackend(Configuration);
 			ASSERT_TRUE(ConfigureBackend(Configuration)) << GetBackendError().c_str();
 			ARDA_REQUIRE_BACKEND() << GetBackendError().c_str();
 			mDevice = GetDevice();
@@ -86,6 +238,7 @@ namespace arda
 			}
 			// Keep the diagnostic callback alive through native device shutdown.
 			ShutdownBackend();
+			static_cast<void>(ConfigureBackend(MakeArdaTestBackendConfiguration()));
 			if (!bMissingValidation)
 			{
 				EXPECT_EQ(mDiagnostics.GetErrorCount(), 0u);
@@ -94,5 +247,24 @@ namespace arda
 
 		FArdaTestDiagnosticCallback mDiagnostics;
 		FArdaRHIDeviceRef mDevice;
+	};
+
+	/** Native backend fixture configured for CUDA context-switch interop; skips if CUDA is unavailable. */
+	class FArdaTestCudaBackendFixture : public FArdaTestBackendFixture
+	{
+	protected:
+		void ConfigureTestBackend(FArdaBackendConfiguration& Configuration) override
+		{
+			Configuration.mCudaExecutionMode = EArdaCudaExecutionMode::ContextSwitch;
+		}
+
+		void SetUp() override
+		{
+			FArdaTestBackendFixture::SetUp();
+			if (mDevice && !mDevice->GetCudaCapabilities())
+			{
+				GTEST_SKIP() << mDevice->GetCudaCapabilities().mUnavailableReason.c_str();
+			}
+		}
 	};
 }

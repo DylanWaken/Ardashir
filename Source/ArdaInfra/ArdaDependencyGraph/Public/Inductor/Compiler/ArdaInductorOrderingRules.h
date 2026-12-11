@@ -12,11 +12,6 @@ namespace arda
 			return "FArdaSearchOrderRule";
 		}
 
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return true;
-		}
-
 		FArdaRHIStatus Compile(const FArdaInductorGraph& Graph, FArdaInductorCompileResult& Result) const;
 	};
 
@@ -29,11 +24,6 @@ namespace arda
 			return "FArdaStableOrderRule";
 		}
 
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return false;
-		}
-
 		FArdaRHIStatus Compile(const FArdaInductorGraph& Graph, FArdaInductorCompileResult& Result) const;
 	};
 
@@ -44,11 +34,6 @@ namespace arda
 		static const char* GetRuleName() noexcept
 		{
 			return "FArdaMinimizeMemoryRule";
-		}
-
-		bool AllowsAdaptiveScheduling() const noexcept override
-		{
-			return false;
 		}
 
 		FArdaRHIStatus Compile(const FArdaInductorGraph& Graph, FArdaInductorCompileResult& Result) const;

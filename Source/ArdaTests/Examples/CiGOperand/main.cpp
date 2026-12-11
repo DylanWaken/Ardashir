@@ -152,8 +152,8 @@ namespace
 			Bytes = Readback(Edit, Output); // Its dependency keeps Fill live.
 			Check(Edit.Commit());
 		}
-		Check(Graph.CompileAndWait());
-		Check(Graph.ExecuteAndWait().mStatus);
+		Check(Graph.Compile());
+		Check(Graph.Execute().mStatus);
 		return eastl::move(*Bytes);
 	}
 

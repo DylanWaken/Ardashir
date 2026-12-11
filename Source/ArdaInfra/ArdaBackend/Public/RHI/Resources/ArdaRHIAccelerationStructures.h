@@ -203,22 +203,10 @@ namespace arda
 	class IArdaRHIOpacityMicromap : public virtual IArdaRHIResource
 	{
 	public:
-		/**
-         * Returns the desc.
-         * @return A reference to the requested value.
-         */
 		[[nodiscard]] virtual const FArdaRHIOpacityMicromapDesc& GetDesc() const noexcept = 0;
 
-		/**
-         * Tests whether the compacted.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		[[nodiscard]] virtual bool IsCompacted() const noexcept = 0;
 
-		/**
-         * Returns the device address.
-         * @return The requested numeric value.
-         */
 		[[nodiscard]] virtual uint64_t GetDeviceAddress() const noexcept = 0;
 
 		/** Native micromap handle identity used by conformance diagnostics. */
@@ -313,22 +301,10 @@ namespace arda
 	class IArdaRHIAccelStruct : public virtual IArdaRHIResource
 	{
 	public:
-		/**
-         * Returns the desc.
-         * @return A reference to the requested value.
-         */
 		[[nodiscard]] virtual const FArdaRHIAccelStructDesc& GetDesc() const noexcept = 0;
 
-		/**
-         * Tests whether the compacted.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		[[nodiscard]] virtual bool IsCompacted() const noexcept = 0;
 
-		/**
-         * Returns the device address.
-         * @return The requested numeric value.
-         */
 		[[nodiscard]] virtual uint64_t GetDeviceAddress() const noexcept = 0;
 
 		/** Returns the physical identity. */

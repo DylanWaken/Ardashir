@@ -28,7 +28,11 @@ namespace arda
 	};
 
 	/** How this provider records work on this particular graphics device. */
-	enum class EArdaNativeExecutionMode : uint8_t { Direct, ContextSwitching };
+	enum class EArdaNativeExecutionMode : uint8_t
+	{
+		Direct,
+		ContextSwitching
+	};
 
 	/** Optional state allocated by a provider when it probes a device. Released with that device. */
 	class IArdaNativeDeviceContext
@@ -85,16 +89,22 @@ namespace arda
 	{
 	public:
 		/** Append a buffer with the declared access and optional provider category. */
-		FArdaNativeResourceSlotsCreator& AddBuffer(eastl::string Name, EArdaComputeAccess Access,
+		FArdaNativeResourceSlotsCreator& AddBuffer(eastl::string Name,
+		    EArdaComputeAccess Access,
 		    eastl::string Category = {})
 		{
-			return AddSlot({eastl::move(Name), EArdaRHIResourceType::Buffer, Access,
-			    EArdaRHIFormat::Unknown, eastl::move(Category)});
+			return AddSlot({eastl::move(Name),
+			    EArdaRHIResourceType::Buffer,
+			    Access,
+			    EArdaRHIFormat::Unknown,
+			    eastl::move(Category)});
 		}
 
 		/** Append a texture. Unknown format accepts any format supported by the operand. */
-		FArdaNativeResourceSlotsCreator& AddTexture(eastl::string Name, EArdaComputeAccess Access,
-		    EArdaRHIFormat Format = EArdaRHIFormat::Unknown, eastl::string Category = {})
+		FArdaNativeResourceSlotsCreator& AddTexture(eastl::string Name,
+		    EArdaComputeAccess Access,
+		    EArdaRHIFormat Format = EArdaRHIFormat::Unknown,
+		    eastl::string Category = {})
 		{
 			return AddSlot({eastl::move(Name), EArdaRHIResourceType::Texture, Access, Format, eastl::move(Category)});
 		}
@@ -229,9 +239,11 @@ namespace arda
 	};
 
 	/** Bind native views and freeze any commands needed to populate them. */
-	using FArdaNativeGraphicsToNative = eastl::function<FArdaRHIStatus(const FArdaNativeConversionContext&, FArdaNativeConversion&)>;
+	using FArdaNativeGraphicsToNative =
+	    eastl::function<FArdaRHIStatus(const FArdaNativeConversionContext&, FArdaNativeConversion&)>;
 	/** Freeze commands that publish native writes back to the graphics views. */
-	using FArdaNativeNativeToGraphics = eastl::function<FArdaRHIStatus(const FArdaNativeConversionContext&, FArdaNativeConversion&)>;
+	using FArdaNativeNativeToGraphics =
+	    eastl::function<FArdaRHIStatus(const FArdaNativeConversionContext&, FArdaNativeConversion&)>;
 
 	// ================================
 	// Kernel variants and shader fallbacks
@@ -245,7 +257,9 @@ namespace arda
 		/** Source retained by the registration. Its provider and format IDs must be nonempty. */
 		eastl::shared_ptr<const IArdaNativeKernelSource> mSource;
 		/** Return geometry, or Unsupported when another variant should handle this input. */
-		eastl::function<TArdaRHIResult<FArdaNativeLaunch>(const FArdaNativeComputeContext&, const FArdaNativeInvocation&)> mSelect;
+		eastl::function<TArdaRHIResult<FArdaNativeLaunch>(const FArdaNativeComputeContext&,
+		    const FArdaNativeInvocation&)>
+		    mSelect;
 		/** Optional provider override. Allows compatible providers to share the same compiled source and ABI. */
 		eastl::string mProviderId;
 		/** Native-side representations in graphics slot order. Empty uses the operand slots. */
@@ -271,7 +285,9 @@ namespace arda
 		/** Compute or graphics shader route. A graphics route requires a graphics queue. */
 		EArdaNativeComputeRoute mRoute = EArdaNativeComputeRoute::ComputeShader;
 		/** Freeze the resources, bindings, and arguments into work without submitting it. */
-		eastl::function<TArdaRHIResult<FArdaNativeWorkRef>(const FArdaNativeComputeContext&, const FArdaNativeInvocation&)> mPrepare;
+		eastl::function<TArdaRHIResult<FArdaNativeWorkRef>(const FArdaNativeComputeContext&,
+		    const FArdaNativeInvocation&)>
+		    mPrepare;
 		/** Device features required by this shader implementation. */
 		FArdaRHIFeatureRequirements mRequiredFeatures;
 	};

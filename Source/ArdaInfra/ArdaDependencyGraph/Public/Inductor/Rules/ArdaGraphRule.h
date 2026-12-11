@@ -13,11 +13,6 @@ namespace arda
 	public:
 		virtual ~FArdaGraphRule() = default;
 		virtual const char* GetName() const noexcept = 0;
-
-		virtual bool AllowsAdaptiveScheduling() const noexcept
-		{
-			return false;
-		}
 	};
 
 }

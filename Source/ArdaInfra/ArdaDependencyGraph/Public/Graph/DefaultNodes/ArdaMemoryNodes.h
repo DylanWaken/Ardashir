@@ -74,8 +74,6 @@ namespace arda
 		static FArdaDependencyNodeMetadata GetMetadata();
 		/** Validates the upload range and supplies or infers the Destination output. */
 		static FArdaRHIStatus DeclareResources(FArdaDependencyResourceContext& Context, FArdaParameters& Parameters);
-		/** Encodes resource identity, offset, and owned bytes for attachment deduplication. */
-		static eastl::string GetCanonicalKey(const FArdaParameters& Parameters);
 		/** Declares the precise destination byte range written by the upload. */
 		static FArdaDependencyNodeDesc Describe(const FArdaParameters& Parameters, const FArdaState& State);
 		/** Records upload commands and returns any RHI failure. */
@@ -96,8 +94,6 @@ namespace arda
 		static FArdaDependencyNodeMetadata GetMetadata();
 		/** Resolves the byte count, validates both ranges, and declares Destination. */
 		static FArdaRHIStatus DeclareResources(FArdaDependencyResourceContext& Context, FArdaParameters& Parameters);
-		/** Encodes both resource identities and the resolved byte ranges. */
-		static eastl::string GetCanonicalKey(const FArdaParameters& Parameters);
 		/** Declares the source read and destination write ranges. */
 		static FArdaDependencyNodeDesc Describe(const FArdaParameters& Parameters, const FArdaState& State);
 		/** Records the copy and returns any RHI failure. */
@@ -142,8 +138,6 @@ namespace arda
 		static FArdaDependencyNodeMetadata GetMetadata();
 		/** Validates buffer identity, CPU access, usage, and four-byte size alignment. */
 		static FArdaRHIStatus DeclareResources(FArdaDependencyResourceContext& Context, FArdaParameters& Parameters);
-		/** Encodes the destination resource identity and fill value. */
-		static eastl::string GetCanonicalKey(const FArdaParameters& Parameters);
 		/** Records the integer clear and returns any RHI failure. */
 		static FArdaRHIStatus Record(FArdaDependencyExecutionContext& Context,
 		    const FArdaParameters& Parameters,

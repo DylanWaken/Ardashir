@@ -10,10 +10,6 @@ namespace arda::detail
 		mSamplerCache.Clear();
 		mBindingLayoutCache.Clear();
 		mInputLayoutCache.Clear();
-		mRasterStateCache.Clear();
-		mBlendStateCache.Clear();
-		mDepthStateCache.Clear();
-		mRayTracingPipelineCache.Clear();
 		mTextureImportCache.Clear();
 		mBufferImportCache.Clear();
 	}
@@ -25,10 +21,6 @@ namespace arda::detail
 		Stats.mSamplers = mSamplerCache.Size();
 		Stats.mBindingLayouts = mBindingLayoutCache.Size();
 		Stats.mInputLayouts = mInputLayoutCache.Size();
-		Stats.mRasterStates = mRasterStateCache.Size();
-		Stats.mBlendStates = mBlendStateCache.Size();
-		Stats.mDepthStencilStates = mDepthStateCache.Size();
-		Stats.mRayTracingPipelines = mRayTracingPipelineCache.Size();
 		return Stats;
 	}
 

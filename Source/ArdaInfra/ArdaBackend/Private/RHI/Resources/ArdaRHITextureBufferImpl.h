@@ -12,15 +12,13 @@
 
 namespace arda::detail
 {
-	using FArdaTextureBase =
-	    TArdaNativeResource<IArdaRHITexture, FArdaRHITextureDesc, EArdaRHIResourceType::Texture>;
+	using FArdaTextureBase = TArdaNativeResource<IArdaRHITexture, FArdaRHITextureDesc, EArdaRHIResourceType::Texture>;
 
 	class FArdaTexture final : public FArdaTextureBase
 	{
 	public:
 		using FArdaTextureBase::FArdaTextureBase;
-		mutable std::mutex mFacadeStateMutex;
-		mutable eastl::vector<EArdaRHIResourceState> mFacadeStates;
+		mutable std::mutex mQueueOwnerMutex;
 		EArdaRHIQueueType mFacadeQueueOwner = EArdaRHIQueueType::Graphics;
 		bool mbFacadeQueueOwnerKnown = true;
 		FArdaRHIHeapRef mHeap;
@@ -33,9 +31,7 @@ namespace arda::detail
 	{
 	public:
 		using FArdaBufferBase::FArdaBufferBase;
-		mutable std::mutex mFacadeStateMutex;
-		EArdaRHIResourceState mFacadeState = EArdaRHIResourceState::Unknown;
-		bool mbFacadeStateKnown = false;
+		mutable std::mutex mQueueOwnerMutex;
 		EArdaRHIQueueType mFacadeQueueOwner = EArdaRHIQueueType::Graphics;
 		bool mbFacadeQueueOwnerKnown = true;
 		FArdaRHIHeapRef mHeap;
@@ -75,64 +71,14 @@ namespace arda::detail
 			return mNative ? mNative->GetIdentity() : nullptr;
 		}
 
+		FArdaProviderObjectRef GetProviderObject() const override
+		{
+			return mNative;
+		}
+
 		FArdaRHISamplerFeedbackTextureDesc mDesc;
 		FArdaRHITextureRef mPairedTexture;
 		FArdaProviderObjectRef mNative;
-		mutable std::mutex mStateMutex;
-		EArdaRHIResourceState mFacadeState = EArdaRHIResourceState::Unknown;
-		bool mbFacadeStateKnown = false;
-	};
-
-	class FArdaTextureReference final : public FArdaResource, public IArdaRHITextureReference
-	{
-	public:
-		FArdaTextureReference(FArdaRHITextureRef Texture,
-		    const void* Owner,
-		    eastl::shared_ptr<FArdaLifetimeTracker> LifetimeTracker)
-		    : FArdaResource(EArdaRHIResourceType::TextureReference,
-		          "TextureReference",
-		          Owner,
-		          eastl::move(LifetimeTracker)),
-		      mTexture(eastl::move(Texture))
-		{
-		}
-
-		const FArdaRHITextureRef& GetTexture() const noexcept override
-		{
-			return mTexture;
-		}
-
-		FArdaRHITextureRef mTexture;
-	};
-
-	class FArdaUniformBuffer final : public FArdaResource, public IArdaRHIUniformBuffer
-	{
-	public:
-		FArdaUniformBuffer(FArdaRHIUniformBufferDesc Desc,
-		    FArdaRHIBufferRef Buffer,
-		    const void* Owner,
-		    eastl::shared_ptr<FArdaLifetimeTracker> LifetimeTracker)
-		    : FArdaResource(EArdaRHIResourceType::UniformBuffer,
-		          Desc.mDebugName,
-		          Owner,
-		          eastl::move(LifetimeTracker)),
-		      mDesc(eastl::move(Desc)),
-		      mBuffer(eastl::move(Buffer))
-		{
-		}
-
-		const FArdaRHIUniformBufferDesc& GetDesc() const noexcept override
-		{
-			return mDesc;
-		}
-
-		const FArdaRHIBufferRef& GetBuffer() const noexcept override
-		{
-			return mBuffer;
-		}
-
-		FArdaRHIUniformBufferDesc mDesc;
-		FArdaRHIBufferRef mBuffer;
 	};
 
 	class FArdaStagingTexture final : public FArdaResource, public IArdaRHIStagingTexture
@@ -142,10 +88,7 @@ namespace arda::detail
 		    FArdaProviderObjectRef Native,
 		    const void* Owner,
 		    eastl::shared_ptr<FArdaLifetimeTracker> LifetimeTracker)
-		    : FArdaResource(EArdaRHIResourceType::StagingTexture,
-		          Desc.mDebugName,
-		          Owner,
-		          eastl::move(LifetimeTracker)),
+		    : FArdaResource(EArdaRHIResourceType::StagingTexture, Desc.mDebugName, Owner, eastl::move(LifetimeTracker)),
 		      mDesc(eastl::move(Desc)),
 		      mNative(eastl::move(Native))
 		{
@@ -154,6 +97,11 @@ namespace arda::detail
 		const FArdaRHIStagingTextureDesc& GetDesc() const noexcept override
 		{
 			return mDesc;
+		}
+
+		FArdaProviderObjectRef GetProviderObject() const override
+		{
+			return mNative;
 		}
 
 		FArdaRHIStagingTextureDesc mDesc;
@@ -187,11 +135,15 @@ namespace arda::detail
 			return mDesc;
 		}
 
+		FArdaProviderObjectRef GetProviderObject() const override
+		{
+			return arda::detail::GetNativeObject(mResource.Get());
+		}
+
 		TArdaRHIRef<IArdaRHIResource> mResource;
 		FArdaRHIViewDesc mDesc;
 	};
 
 	using FArdaShaderResourceView = TArdaView<IArdaRHIShaderResourceView, EArdaRHIResourceType::ShaderResourceView>;
-	using FArdaUnorderedAccessView =
-	    TArdaView<IArdaRHIUnorderedAccessView, EArdaRHIResourceType::UnorderedAccessView>;
+	using FArdaUnorderedAccessView = TArdaView<IArdaRHIUnorderedAccessView, EArdaRHIResourceType::UnorderedAccessView>;
 }

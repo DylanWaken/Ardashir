@@ -4,20 +4,8 @@ target_link_libraries(ArdaBackendCuda PRIVATE Ardashir::ArdaBackend ${CMAKE_DL_L
 target_compile_definitions(ArdaBackendCuda PRIVATE $<$<BOOL:${WIN32}>:NOMINMAX> $<$<BOOL:${WIN32}>:WIN32_LEAN_AND_MEAN>)
 set_target_properties(ArdaBackendCuda PROPERTIES FOLDER "Ardashir/Backends")
 
-# The RHI also validates CUDA dispatches when no native driver is available.
-target_sources(ArdaBackend PRIVATE
-    ArdaCudaCommandRecording.cpp
-    ArdaCudaGraph.cpp
-    ArdaCudaModule.cpp
-    ArdaCudaParameters.cpp
-    ArdaCudaSequence.cpp
-    ArdaCudaTextureBuffer.cpp
-    ArdaCudaTiming.cpp
-    ArdaRHICuda.cpp)
-
 add_library(ArdaNativeComputeCuda STATIC EXCLUDE_FROM_ALL
     ArdaNativeCudaCompiler.cpp
-    ArdaNativeCudaParameters.cpp
     ArdaNativeCudaProvider.cpp)
 ardashir_add_native_kernel_library(ArdaModelTransferKernels
     MANIFEST Kernels/ArdaModelTransfers.json EXCLUDE_FROM_ALL)

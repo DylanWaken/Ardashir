@@ -170,6 +170,7 @@ namespace arda::pipeline_detail
 			return C.mWorkGraph.mDesc.mGlobalBindingLayouts;
 		}
 	}
+
 	FArdaRHIStatus MergeLayouts(eastl::vector<FArdaRHIBindingLayoutRef>&,
 	    const eastl::vector<FArdaRHIBindingLayoutRef>&);
 	FArdaRHIStatus MergeLocalLayout(FArdaRHIBindingLayoutRef&, const FArdaRHIBindingLayoutRef&);

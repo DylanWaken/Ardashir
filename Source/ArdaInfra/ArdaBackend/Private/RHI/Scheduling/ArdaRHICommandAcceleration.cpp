@@ -1,7 +1,7 @@
 #include "RHI/Scheduling/ArdaRHICommandListImpl.h"
-#include <cstring>
-#include <mutex>
 #include "RHI/Device/ArdaRHIDeviceImpl.h"
+
+#include <cstring>
 
 namespace arda::detail
 {
@@ -32,11 +32,9 @@ namespace arda::detail
 		    mNative->BuildBottomLevelAccelStruct(AccelStruct->mNative, NativeGeometries.mValue, Flags);
 		if (Status)
 		{
-			mFacadeAccelStructStates[AccelStruct] = {EArdaRHIResourceState::AccelStructRead,
-			    HasAnyFlags(Flags, EArdaRHIAccelStructBuildFlags::PerformUpdate)
-			        ? EArdaRHIAccelStructBuildState::Updated
-			        : EArdaRHIAccelStructBuildState::Built,
-			    true};
+			mAccelStructBuildStates[AccelStruct] = HasAnyFlags(Flags, EArdaRHIAccelStructBuildFlags::PerformUpdate)
+			    ? EArdaRHIAccelStructBuildState::Updated
+			    : EArdaRHIAccelStructBuildState::Built;
 		}
 		return Status;
 	}
@@ -90,11 +88,9 @@ namespace arda::detail
 		const FArdaRHIStatus Status = mNative->BuildTopLevelAccelStruct(AccelStruct->mNative, NativeInstances, Flags);
 		if (Status)
 		{
-			mFacadeAccelStructStates[AccelStruct] = {EArdaRHIResourceState::AccelStructRead,
-			    HasAnyFlags(Flags, EArdaRHIAccelStructBuildFlags::PerformUpdate)
-			        ? EArdaRHIAccelStructBuildState::Updated
-			        : EArdaRHIAccelStructBuildState::Built,
-			    true};
+			mAccelStructBuildStates[AccelStruct] = HasAnyFlags(Flags, EArdaRHIAccelStructBuildFlags::PerformUpdate)
+			    ? EArdaRHIAccelStructBuildState::Updated
+			    : EArdaRHIAccelStructBuildState::Built;
 		}
 		return Status;
 	}
@@ -125,11 +121,9 @@ namespace arda::detail
 		    Flags);
 		if (Status)
 		{
-			mFacadeAccelStructStates[AccelStruct] = {EArdaRHIResourceState::AccelStructRead,
-			    HasAnyFlags(Flags, EArdaRHIAccelStructBuildFlags::PerformUpdate)
-			        ? EArdaRHIAccelStructBuildState::Updated
-			        : EArdaRHIAccelStructBuildState::Built,
-			    true};
+			mAccelStructBuildStates[AccelStruct] = HasAnyFlags(Flags, EArdaRHIAccelStructBuildFlags::PerformUpdate)
+			    ? EArdaRHIAccelStructBuildState::Updated
+			    : EArdaRHIAccelStructBuildState::Built;
 		}
 		return Status;
 	}
@@ -154,9 +148,8 @@ namespace arda::detail
 			return Invalid(
 			    "Acceleration-structure cloning requires a distinct matching destination with sufficient result storage.");
 		}
-		const auto Existing = mFacadeAccelStructStates.find(Source);
-		const auto BuildState =
-		    Existing != mFacadeAccelStructStates.end() ? Existing->second.mBuildState : Source->GetBuildState();
+		const auto Existing = mAccelStructBuildStates.find(Source);
+		const auto BuildState = Existing != mAccelStructBuildStates.end() ? Existing->second : Source->GetBuildState();
 		if (BuildState == EArdaRHIAccelStructBuildState::Unbuilt)
 		{
 			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState,
@@ -165,7 +158,7 @@ namespace arda::detail
 		const FArdaRHIStatus Status = mNative->CopyAccelStruct(Destination->mNative, Source->mNative);
 		if (Status)
 		{
-			mFacadeAccelStructStates[Destination] = {EArdaRHIResourceState::AccelStructRead, BuildState, true};
+			mAccelStructBuildStates[Destination] = BuildState;
 		}
 		return Status;
 	}
@@ -188,9 +181,7 @@ namespace arda::detail
 		const FArdaRHIStatus Status = mNative->CompactAccelStruct(Destination->mNative, Source->mNative);
 		if (Status)
 		{
-			mFacadeAccelStructStates[Destination] = {EArdaRHIResourceState::AccelStructRead,
-			    EArdaRHIAccelStructBuildState::Compacted,
-			    true};
+			mAccelStructBuildStates[Destination] = EArdaRHIAccelStructBuildState::Compacted;
 		}
 		return Status;
 	}
@@ -209,9 +200,7 @@ namespace arda::detail
 		const FArdaRHIStatus Status = mNative->BuildOpacityMicromap(Micromap->mNative);
 		if (Status)
 		{
-			mFacadeOpacityMicromapStates[Micromap] = {EArdaRHIResourceState::OpacityMicromapBuildInput,
-			    EArdaRHIAccelStructBuildState::Built,
-			    true};
+			mOpacityMicromapBuildStates[Micromap] = EArdaRHIAccelStructBuildState::Built;
 		}
 		return Status;
 	}
@@ -234,9 +223,7 @@ namespace arda::detail
 		const FArdaRHIStatus Status = mNative->CompactOpacityMicromap(Destination->mNative, Source->mNative);
 		if (Status)
 		{
-			mFacadeOpacityMicromapStates[Destination] = {EArdaRHIResourceState::OpacityMicromapBuildInput,
-			    EArdaRHIAccelStructBuildState::Compacted,
-			    true};
+			mOpacityMicromapBuildStates[Destination] = EArdaRHIAccelStructBuildState::Compacted;
 		}
 		return Status;
 	}
@@ -249,28 +236,16 @@ namespace arda::detail
 		{
 			return {{}, WrongDevice()};
 		}
-		FArdaAccelStructTracking Tracking;
-		const auto Existing = mFacadeOpacityMicromapStates.find(Micromap);
-		if (Existing != mFacadeOpacityMicromapStates.end())
-		{
-			Tracking = Existing->second;
-		}
-		else
-		{
-			std::lock_guard<std::mutex> Lock(Micromap->mStateMutex);
-			Tracking.mState = Micromap->mFacadeState;
-			Tracking.mBuildState = Micromap->mBuildState;
-		}
 		auto Native = mNative->QueryOpacityMicromapState(Micromap->mNative);
 		if (!Native)
 		{
 			return {{}, eastl::move(Native.mStatus)};
 		}
 		FArdaRHIResourceStateSnapshot Snapshot;
-		Snapshot.mFacadeState = Tracking.mState;
+		Snapshot.mFacadeState = Native.mValue.mState;
 		Snapshot.mQueue = mQueue;
+		Snapshot.mbFacadeKnown = Native.mValue.mbKnown;
 		Snapshot.mNative = eastl::move(Native.mValue);
-		Snapshot.mbFacadeKnown = true;
 		return {eastl::move(Snapshot), {}};
 	}
 }

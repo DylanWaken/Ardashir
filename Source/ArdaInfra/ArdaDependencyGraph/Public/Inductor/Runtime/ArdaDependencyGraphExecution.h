@@ -119,7 +119,6 @@ namespace arda
 		/** Execution dependencies, including physical ownership and memory aliasing edges. */
 		eastl::vector<FArdaGraphQueueDependency> mQueueDependencies;
 
-
 		/** Number of placed resources activated over a previously occupied range. */
 		uint32_t mAliasingBarrierCount = 0;
 

@@ -3,9 +3,12 @@
  */
 #pragma once
 
+#include "RHI/Config/ArdaRHIStatus.h"
 #include "RHI/Resources/ArdaRHIRef.h"
 #include "RHI/Resources/ArdaRHIResource.h"
-#include "RHI/Scheduling/ArdaCudaTiming.h"
+#include <EASTL/shared_ptr.h>
+#include <EASTL/vector.h>
+#include <mutex>
 
 namespace arda
 {
@@ -56,14 +59,10 @@ namespace arda
 		eastl::shared_ptr<void> mNativeState;
 	};
 
-	/** Provider metadata shared by every operation in one captured sequence recording.
-	 * FArdaCudaSequence supplies this automatically; resources include unpatched scratch bindings.
-	 */
+	/** Provider metadata shared by every operation in one captured batch recording. */
 	struct FArdaCudaGraphBatch
 	{
 		eastl::shared_ptr<FArdaCudaGraphCache> mCache;
 		eastl::vector<FArdaRHIResourceRef> mResources;
-		eastl::shared_ptr<FArdaCudaTimingQuery> mTimingQuery;
-		eastl::vector<FArdaCudaTimingRegion> mTimingRegions;
 	};
 }

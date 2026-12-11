@@ -1,7 +1,6 @@
 /** Imported graphics synchronization retained through CUDA completion. */
 #pragma once
 
-
 namespace arda
 {
 	/** Imported graphics synchronization primitive; retained until the CUDA stream completes. */

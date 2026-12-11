@@ -4,9 +4,9 @@
 
 #include <gtest/gtest.h>
 
+#include <EASTL/string.h>
 #include <filesystem>
 #include <fstream>
-#include <EASTL/string.h>
 #include <thread>
 
 namespace
@@ -17,13 +17,14 @@ namespace
 	}
 }
 
-TEST(ArdaTrace, RecordsNestedScopesCountersAndMarkers)
+TEST(ArdaTrace, RecordsUTraceScopesCountersBookmarksAndFrames)
 {
 	using namespace arda;
 
-	const std::filesystem::path CapturePath = MakeCapturePath("ArdaTraceRoundTrip.ardatrace");
+	const std::filesystem::path CapturePath = MakeCapturePath("ArdaTraceRoundTrip.utrace");
 	ASSERT_TRUE(StartTraceCapture(CapturePath)) << GetTraceError().c_str();
 	SetCurrentTraceThreadName("Test Thread");
+	ARDA_TRACE_FRAME_BEGIN(EArdaTraceFrameType::Game);
 	{
 		ARDA_NAMED_SCOPE_TIMER("Rendering");
 		ARDA_TRACE_COUNTER("Visible Objects", 42);
@@ -32,14 +33,19 @@ TEST(ArdaTrace, RecordsNestedScopesCountersAndMarkers)
 			ARDA_TRACE_MARKER("Dispatch");
 		}
 	}
+	ARDA_TRACE_FRAME_END(EArdaTraceFrameType::Game);
 	ASSERT_TRUE(StopTraceCapture()) << GetTraceError().c_str();
 
 	FArdaTraceSession Session;
 	eastl::string Error;
 	ASSERT_TRUE(ReadTraceCapture(CapturePath, Session, Error)) << Error.c_str();
+	EXPECT_EQ(Session.mTransportVersion, 4u);
+	EXPECT_EQ(Session.mProtocolVersion, 7u);
+	EXPECT_EQ(Session.mCycleFrequency, 1000000000ull);
 	ASSERT_EQ(Session.mScopes.size(), 2u);
 	ASSERT_EQ(Session.mCounters.size(), 1u);
 	ASSERT_EQ(Session.mMarkers.size(), 1u);
+	ASSERT_EQ(Session.mFrames.size(), 1u);
 	EXPECT_STREQ(Session.mThreads.at(Session.mScopes.front().mThreadId).c_str(), "Test Thread");
 
 	const FArdaTraceScope* RenderingScope = nullptr;
@@ -65,6 +71,7 @@ TEST(ArdaTrace, RecordsNestedScopesCountersAndMarkers)
 	EXPECT_STREQ(Session.mNames.at(Session.mCounters.front().mNameId).c_str(), "Visible Objects");
 	EXPECT_DOUBLE_EQ(Session.mCounters.front().mValue, 42.0);
 	EXPECT_STREQ(Session.mNames.at(Session.mMarkers.front().mNameId).c_str(), "Dispatch");
+	EXPECT_GE(Session.mFrames.front().mEndNanoseconds, Session.mFrames.front().mStartNanoseconds);
 
 	std::filesystem::remove(CapturePath);
 }
@@ -73,10 +80,10 @@ TEST(ArdaTrace, RejectsTruncatedCapture)
 {
 	using namespace arda;
 
-	const std::filesystem::path CapturePath = MakeCapturePath("ArdaTraceTruncated.ardatrace");
+	const std::filesystem::path CapturePath = MakeCapturePath("ArdaTraceTruncated.utrace");
 	{
 		std::ofstream Stream(CapturePath, std::ios::binary | std::ios::trunc);
-		Stream.write("ARDATRC1", 8);
+		Stream.write("2CRT", 4);
 	}
 
 	FArdaTraceSession Session;
@@ -86,11 +93,11 @@ TEST(ArdaTrace, RejectsTruncatedCapture)
 	std::filesystem::remove(CapturePath);
 }
 
-TEST(ArdaTrace, StreamsFullChunksFromIndependentThreads)
+TEST(ArdaTrace, StreamsCpuBatchesFromIndependentThreads)
 {
 	using namespace arda;
 
-	const std::filesystem::path CapturePath = MakeCapturePath("ArdaTraceThreads.ardatrace");
+	const std::filesystem::path CapturePath = MakeCapturePath("ArdaTraceThreads.utrace");
 	ASSERT_TRUE(StartTraceCapture(CapturePath)) << GetTraceError().c_str();
 
 	const auto RecordScopes = [](const char* ThreadName)

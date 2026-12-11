@@ -58,7 +58,8 @@ namespace arda
 	 * a null source and no native states. Return Unsupported to continue selection.
 	 */
 	using FArdaNativeRouteCheck = eastl::function<FArdaRHIStatus(EArdaNativeComputeRoute,
-	    const IArdaNativeKernelSource*, const eastl::vector<EArdaRHIResourceState>&)>;
+	    const IArdaNativeKernelSource*,
+	    const eastl::vector<EArdaRHIResourceState>&)>;
 
 	// ================================
 	// Native compute provider interface
@@ -72,35 +73,56 @@ namespace arda
 		virtual ~IArdaNativeComputeProvider() = default;
 		/** Return the provider metadata, valid for the lifetime of the provider. */
 		virtual const FArdaNativeProviderDesc& GetDesc() const noexcept = 0;
+
 		/** Called once per provider/device pair. A failed probe disables this route on this device. */
-		virtual TArdaRHIResult<FArdaNativeProviderSupport> ProbeDevice(const IArdaRHIDevice&) const { return {}; }
+		virtual TArdaRHIResult<FArdaNativeProviderSupport> ProbeDevice(const IArdaRHIDevice&) const
+		{
+			return {};
+		}
+
 		/** Decode provider-owned artifact metadata. Shader fallback remains eligible for unsupported artifacts. */
 		virtual TArdaRHIResult<eastl::shared_ptr<const IArdaNativeKernelSource>> LoadKernel(
-		    const FArdaNativeKernelBinary&, const FArdaNativeKernelLayout&) const
+		    const FArdaNativeKernelBinary&,
+		    const FArdaNativeKernelLayout&) const
 		{
 			return {{}, FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Provider cannot load packaged kernels.")};
 		}
-		virtual void ConfigureBuffer(FArdaRHIBufferDesc&) const {}
-		virtual void ConfigureTexture(FArdaRHITextureDesc&) const {}
+
+		virtual void ConfigureBuffer(FArdaRHIBufferDesc&) const
+		{
+		}
+
+		virtual void ConfigureTexture(FArdaRHITextureDesc&) const
+		{
+		}
+
 		/** Submit this sequence with one graphics/compute handoff. Required for context-switching providers. */
 		virtual FArdaRHIStatus RecordBatch(IArdaRHICommandList&, const eastl::vector<FArdaNativeWorkRef>&) const
 		{
 			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Provider cannot record a native session.");
 		}
+
 		/** Check architecture, source ABI, queue and schema without allocating or recording work. */
-		virtual FArdaRHIStatus CheckSupport(const FArdaNativeComputeContext&, const FArdaNativeOperand&,
+		virtual FArdaRHIStatus CheckSupport(const FArdaNativeComputeContext&,
+		    const FArdaNativeOperand&,
 		    const IArdaNativeKernelSource&) const = 0;
+
 		/** Unknown defers resource state qualification to the physical view at preparation. */
 		virtual EArdaRHIResourceState GetRequiredState(const FArdaNativeResourceSlot&) const
 		{
 			return EArdaRHIResourceState::Unknown;
 		}
+
 		/** Inspect the physical view and report whether the caller must add a conversion pass. */
 		virtual TArdaRHIResult<FArdaNativeResourceHandoff> QueryHandoff(const FArdaNativeComputeContext&,
-		    const FArdaNativeResourceSlot&, const FArdaNativeResourceView&) const = 0;
+		    const FArdaNativeResourceSlot&,
+		    const FArdaNativeResourceView&) const = 0;
 		/** Freeze arguments and resolve the source. Preparation must never enqueue work. */
-		virtual TArdaRHIResult<FArdaNativeWorkRef> Prepare(const FArdaNativeComputeContext&, const FArdaNativeOperand&,
-		    const IArdaNativeKernelSource&, const FArdaNativeInvocation&, const FArdaNativeLaunch&) const = 0;
+		virtual TArdaRHIResult<FArdaNativeWorkRef> Prepare(const FArdaNativeComputeContext&,
+		    const FArdaNativeOperand&,
+		    const IArdaNativeKernelSource&,
+		    const FArdaNativeInvocation&,
+		    const FArdaNativeLaunch&) const = 0;
 	};
 
 	// ================================
@@ -112,22 +134,49 @@ namespace arda
 	{
 	public:
 		/** Return the selected native, compute shader, or graphics shader route. */
-		[[nodiscard]] EArdaNativeComputeRoute GetRoute() const noexcept { return mRoute; }
+		[[nodiscard]] EArdaNativeComputeRoute GetRoute() const noexcept
+		{
+			return mRoute;
+		}
+
 		/** Return the chosen native variant name, or an empty string for a shader route. */
-		[[nodiscard]] const eastl::string& GetVariantName() const noexcept { return mVariantName; }
-		[[nodiscard]] EArdaNativeExecutionMode GetExecutionMode() const noexcept { return mMode; }
-		[[nodiscard]] const eastl::string& GetProviderId() const noexcept { return mProviderId; }
+		[[nodiscard]] const eastl::string& GetVariantName() const noexcept
+		{
+			return mVariantName;
+		}
+
+		[[nodiscard]] EArdaNativeExecutionMode GetExecutionMode() const noexcept
+		{
+			return mMode;
+		}
+
+		[[nodiscard]] const eastl::string& GetProviderId() const noexcept
+		{
+			return mProviderId;
+		}
+
 		/** True when recording needs graphics commands before or after the native dispatch. */
-		[[nodiscard]] bool HasBoundaryWork() const noexcept { return !mBeforeNative.empty() || !mAfterNative.empty(); }
+		[[nodiscard]] bool HasBoundaryWork() const noexcept
+		{
+			return !mBeforeNative.empty() || !mAfterNative.empty();
+		}
+
 		/** Borrow the provider work for typed integration. Use Record or a session for plans with boundary work. */
-		[[nodiscard]] const FArdaNativeWorkRef& GetWork() const noexcept { return mWork; }
+		[[nodiscard]] const FArdaNativeWorkRef& GetWork() const noexcept
+		{
+			return mWork;
+		}
+
 		/**
 		 * Record the frozen work without submitting it.
 		 * @param Commands Open command list on the preparation device and queue.
 		 * @return Recording status.
 		 * @errors An empty plan returns InvalidState. Another device returns WrongDevice. A different queue returns InvalidArgument.
 		 */
-		[[nodiscard]] FArdaRHIStatus Record(IArdaRHICommandList& Commands) const { return Commands.RecordNativeCompute(*this); }
+		[[nodiscard]] FArdaRHIStatus Record(IArdaRHICommandList& Commands) const
+		{
+			return Commands.RecordNativeCompute(*this);
+		}
 
 	private:
 		friend class FArdaNativeComputeRegistry;
@@ -149,6 +198,7 @@ namespace arda
 	public:
 		[[nodiscard]] FArdaRHIStatus Append(FArdaNativeComputePlan Plan, IArdaRHICommandList& Commands);
 		[[nodiscard]] FArdaRHIStatus Flush(IArdaRHICommandList& Commands);
+
 	private:
 		IArdaRHICommandList* mCommands = nullptr;
 		eastl::shared_ptr<const IArdaNativeComputeProvider> mProvider;
@@ -167,7 +217,10 @@ namespace arda
 	{
 	public:
 		/** A graph-local operand registry can resolve providers installed in the backend, including later registrations. */
-		explicit FArdaNativeComputeRegistry(bool UseGlobalProviders = false) : mbUseGlobalProviders(UseGlobalProviders) {}
+		explicit FArdaNativeComputeRegistry(bool UseGlobalProviders = false)
+		    : mbUseGlobalProviders(UseGlobalProviders)
+		{
+		}
 
 		/**
 		 * Register a provider with a unique ID and nonempty, distinct compatibility names.
@@ -177,16 +230,17 @@ namespace arda
 		 */
 		[[nodiscard]] FArdaRHIStatus RegisterProvider(eastl::shared_ptr<const IArdaNativeComputeProvider> Provider);
 		/** Look up a provider's native representation and its RHI resource kind. */
-		[[nodiscard]] TArdaRHIResult<FArdaNativeResourceCategory> FindResourceCategory(
-		    const char* ProviderId, const char* CategoryId) const;
+		[[nodiscard]] TArdaRHIResult<FArdaNativeResourceCategory> FindResourceCategory(const char* ProviderId,
+		    const char* CategoryId) const;
 		/** Single authoritative device/driver probe, including negative results and JIT availability. */
-		[[nodiscard]] TArdaRHIResult<FArdaNativeProviderSupport> QueryProviderSupport(
-		    const char* ProviderId, const FArdaNativeComputeContext& Context) const;
+		[[nodiscard]] TArdaRHIResult<FArdaNativeProviderSupport> QueryProviderSupport(const char* ProviderId,
+		    const FArdaNativeComputeContext& Context) const;
 		/** Probe all registered modules at device startup; individual failures leave other routes available. */
 		void ProbeDeviceProviders(const FArdaRHIDeviceRef& Device) const;
 		[[nodiscard]] eastl::vector<eastl::string> GetProviderIds() const;
-		[[nodiscard]] TArdaRHIResult<EArdaNativeExecutionMode> QueryExecutionMode(
-		    const char* Id, const FArdaNativeComputeContext& Context, eastl::string* OutProviderId = nullptr,
+		[[nodiscard]] TArdaRHIResult<EArdaNativeExecutionMode> QueryExecutionMode(const char* Id,
+		    const FArdaNativeComputeContext& Context,
+		    eastl::string* OutProviderId = nullptr,
 		    const FArdaNativeRouteCheck& CheckRoute = {}) const;
 		/**
 		 * Publish an operand with at least one native variant or shader implementation.
@@ -232,14 +286,18 @@ namespace arda
 		 * @return Prepared plan or failure status.
 		 */
 		[[nodiscard]] TArdaRHIResult<FArdaNativeComputePlan> Prepare(const char* Id,
-		    const FArdaNativeComputeContext& Context, const FArdaNativeInvocation& Invocation,
+		    const FArdaNativeComputeContext& Context,
+		    const FArdaNativeInvocation& Invocation,
 		    const FArdaNativeRouteCheck& CheckRoute = {}) const;
 
 	private:
-		TArdaRHIResult<FArdaNativeProviderSupport> ProbeProvider(const eastl::shared_ptr<const IArdaNativeComputeProvider>&,
+		TArdaRHIResult<FArdaNativeProviderSupport> ProbeProvider(
+		    const eastl::shared_ptr<const IArdaNativeComputeProvider>&,
 		    const FArdaNativeComputeContext&) const;
-		TArdaRHIResult<FArdaNativeComputePlan> Resolve(const char* Id, const FArdaNativeComputeContext& Context,
-		    const FArdaNativeInvocation* Invocation, const FArdaNativeRouteCheck& CheckRoute) const;
+		TArdaRHIResult<FArdaNativeComputePlan> Resolve(const char* Id,
+		    const FArdaNativeComputeContext& Context,
+		    const FArdaNativeInvocation* Invocation,
+		    const FArdaNativeRouteCheck& CheckRoute) const;
 		friend FArdaRHIStatus RegisterLinkedArdaNativeComputeProviders(FArdaNativeComputeRegistry&);
 		const bool mbUseGlobalProviders;
 		mutable std::shared_mutex mMutex;
@@ -258,7 +316,8 @@ namespace arda
 	[[nodiscard]] FArdaRHIStatus GetArdaNativeComputeModuleStatus();
 
 	/** Resolve the artifact lazily, allowing a matching registered shader even when the provider is unavailable. */
-	[[nodiscard]] TArdaRHIResult<FArdaNativeOperand> MakeArdaPackagedNativeOperand(
-	    const FArdaNativeKernelKey&, const FArdaNativeKernelLayout&, FArdaNativeOperand Operand);
+	[[nodiscard]] TArdaRHIResult<FArdaNativeOperand> MakeArdaPackagedNativeOperand(const FArdaNativeKernelKey&,
+	    const FArdaNativeKernelLayout&,
+	    FArdaNativeOperand Operand);
 
 }

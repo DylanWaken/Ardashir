@@ -24,13 +24,22 @@ namespace arda
 		// PSVResourceBindInfo0 contains type, space, lower register and upper register.
 		bool HasNvapiBinding(const uint8_t* Data, size_t Size, uint32_t Slot, uint32_t Space)
 		{
-			if (Size < 12) return false;
+			if (Size < 12)
+			{
+				return false;
+			}
 			const size_t RuntimeSize = DxilWord(Data);
-			if (RuntimeSize > Size - 12) return false;
+			if (RuntimeSize > Size - 12)
+			{
+				return false;
+			}
 			const uint32_t Count = DxilWord(Data + 4 + RuntimeSize);
 			const uint32_t Stride = DxilWord(Data + 8 + RuntimeSize);
 			const size_t Start = 12 + RuntimeSize;
-			if (Stride < 16 || Count > (Size - Start) / Stride) return false;
+			if (Stride < 16 || Count > (Size - Start) / Stride)
+			{
+				return false;
+			}
 			for (size_t Index = 0; Index < Count; ++Index)
 			{
 				const uint8_t* Binding = Data + Start + Index * Stride;
@@ -48,17 +57,29 @@ namespace arda
 		{
 			const auto& Bytes = Desc.mDxil;
 			if (Bytes.size() < 32 || std::memcmp(Bytes.data(), "DXBC", 4) != 0 ||
-			    DxilWord(Bytes.data() + 24) != Bytes.size()) return false;
+			    DxilWord(Bytes.data() + 24) != Bytes.size())
+			{
+				return false;
+			}
 			const uint32_t Count = DxilWord(Bytes.data() + 28);
-			if (Count > (Bytes.size() - 32) / 4) return false;
+			if (Count > (Bytes.size() - 32) / 4)
+			{
+				return false;
+			}
 			bool bCompute = false, bExtensionUav = false;
 			for (size_t Index = 0; Index < Count; ++Index)
 			{
 				const size_t Offset = DxilWord(Bytes.data() + 32 + Index * 4);
-				if (Offset < 32 + size_t(Count) * 4 || Offset > Bytes.size() - 8) return false;
+				if (Offset < 32 + size_t(Count) * 4 || Offset > Bytes.size() - 8)
+				{
+					return false;
+				}
 				const auto* Part = Bytes.data() + Offset;
 				const size_t Size = DxilWord(Part + 4);
-				if (Size > Bytes.size() - Offset - 8) return false;
+				if (Size > Bytes.size() - Offset - 8)
+				{
+					return false;
+				}
 				if (std::memcmp(Part, "DXIL", 4) == 0 && Size >= 24)
 				{
 					// DXIL program header encodes ShaderKind::Compute (5) in the upper 16 bits.
@@ -66,7 +87,8 @@ namespace arda
 				}
 				if (std::memcmp(Part, "PSV0", 4) == 0)
 				{
-					bExtensionUav = HasNvapiBinding(Part + 8, Size, Desc.mExtensionUavSlot, Desc.mExtensionRegisterSpace);
+					bExtensionUav =
+					    HasNvapiBinding(Part + 8, Size, Desc.mExtensionUavSlot, Desc.mExtensionRegisterSpace);
 				}
 			}
 			return bCompute && bExtensionUav;
@@ -75,14 +97,26 @@ namespace arda
 		class FArdaNativeNvapiSource final : public IArdaNativeKernelSource
 		{
 		public:
-			explicit FArdaNativeNvapiSource(FArdaNativeNvapiSourceDesc Desc) : mDxil(eastl::move(Desc.mDxil))
+			explicit FArdaNativeNvapiSource(FArdaNativeNvapiSourceDesc Desc)
+			    : mDxil(eastl::move(Desc.mDxil))
 			{
 				mExtension.mId = ArdaNvapiShaderExtensionId;
 				mExtension.mArguments = {Desc.mExtensionUavSlot, Desc.mExtensionRegisterSpace};
-				mExtension.mArguments.insert(mExtension.mArguments.end(), Desc.mRequiredOpcodes.begin(), Desc.mRequiredOpcodes.end());
+				mExtension.mArguments.insert(mExtension.mArguments.end(),
+				    Desc.mRequiredOpcodes.begin(),
+				    Desc.mRequiredOpcodes.end());
 			}
-			const char* GetProviderId() const noexcept override { return ArdaNativeNvapiProviderId; }
-			const char* GetFormat() const noexcept override { return "nvapi-dxil"; }
+
+			const char* GetProviderId() const noexcept override
+			{
+				return ArdaNativeNvapiProviderId;
+			}
+
+			const char* GetFormat() const noexcept override
+			{
+				return "nvapi-dxil";
+			}
+
 			eastl::vector<uint8_t> mDxil;
 			FArdaRHIComputePipelineExtension mExtension;
 		};
@@ -100,7 +134,10 @@ namespace arda
 		class FArdaNativeNvapiProvider final : public IArdaNativeComputeProvider
 		{
 		public:
-			const FArdaNativeProviderDesc& GetDesc() const noexcept override { return mDesc; }
+			const FArdaNativeProviderDesc& GetDesc() const noexcept override
+			{
+				return mDesc;
+			}
 
 			void ConfigureBuffer(FArdaRHIBufferDesc& Desc) const override
 			{
@@ -119,7 +156,8 @@ namespace arda
 			}
 
 			TArdaRHIResult<eastl::shared_ptr<const IArdaNativeKernelSource>> LoadKernel(
-			    const FArdaNativeKernelBinary& Binary, const FArdaNativeKernelLayout& Layout) const override
+			    const FArdaNativeKernelBinary& Binary,
+			    const FArdaNativeKernelLayout& Layout) const override
 			{
 				if (Binary.mFormat != "nvapi-dxil")
 				{
@@ -127,8 +165,9 @@ namespace arda
 				}
 				if (Binary.mAttributes.size() < 3 || Layout.mParameterSize % 4 || Layout.mParameterSize > 252)
 				{
-					return {{}, FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
-					    "NVAPI kernels require DWORD constants, an extension UAV slot and space, and shader opcodes.")};
+					return {{},
+					    FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
+					        "NVAPI kernels require DWORD constants, an extension UAV slot and space, and shader opcodes.")};
 				}
 				FArdaNativeNvapiSourceDesc Desc;
 				Desc.mDxil = Binary.mBytes;
@@ -138,7 +177,8 @@ namespace arda
 				return CreateArdaNativeNvapiSource(eastl::move(Desc));
 			}
 
-			FArdaRHIStatus CheckSupport(const FArdaNativeComputeContext& Context, const FArdaNativeOperandDesc& Operand,
+			FArdaRHIStatus CheckSupport(const FArdaNativeComputeContext& Context,
+			    const FArdaNativeOperandDesc& Operand,
 			    const IArdaNativeKernelSource& Source) const override
 			{
 				const auto* Kernel = dynamic_cast<const FArdaNativeNvapiSource*>(&Source);
@@ -151,7 +191,8 @@ namespace arda
 				if (Operand.mParameterSize % 4 || Operand.mParameterSize > 252 ||
 				    Operand.mResources.size() + Operand.mParameterSize / 4 > 63)
 				{
-					return UnsupportedNvapi("NVAPI requires whole DWORD constants and a layout within the D3D12 root signature limit.");
+					return UnsupportedNvapi(
+					    "NVAPI requires whole DWORD constants and a layout within the D3D12 root signature limit.");
 				}
 				for (const auto& Slot : Operand.mResources)
 				{
@@ -166,17 +207,20 @@ namespace arda
 			EArdaRHIResourceState GetRequiredState(const FArdaNativeResourceSlot& Slot) const override
 			{
 				return Slot.mAccess == EArdaComputeAccess::Read ? EArdaRHIResourceState::NonPixelShaderResource
-				                                              : EArdaRHIResourceState::UnorderedAccess;
+				                                                : EArdaRHIResourceState::UnorderedAccess;
 			}
 
 			TArdaRHIResult<FArdaNativeResourceHandoff> QueryHandoff(const FArdaNativeComputeContext& Context,
-			    const FArdaNativeResourceSlot& Slot, const FArdaNativeResourceView& View) const override
+			    const FArdaNativeResourceSlot& Slot,
+			    const FArdaNativeResourceView& View) const override
 			{
 				const bool bRead = Slot.mAccess == EArdaComputeAccess::Read;
 				bool bDirect = false;
 				if (!Context.mDevice || !View.mResource || View.mResource->GetResourceType() != Slot.mType)
 				{
-					return {{}, FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "NVAPI handoff needs the declared resource type.")};
+					return {{},
+					    FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
+					        "NVAPI handoff needs the declared resource type.")};
 				}
 				if (const auto* Buffer = dynamic_cast<const IArdaRHIBuffer*>(View.mResource.Get()))
 				{
@@ -185,14 +229,18 @@ namespace arda
 					    (View.mBufferRange.mByteSize != ArdaRHIWholeBuffer &&
 					        View.mBufferRange.mByteSize > Desc.mByteSize - View.mBufferRange.mByteOffset))
 					{
-						return {{}, FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "NVAPI buffer view exceeds the resource.")};
+						return {{},
+						    FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
+						        "NVAPI buffer view exceeds the resource.")};
 					}
 					const auto Range = View.mBufferRange.Resolve(Desc);
 					const auto& Limits = Context.mDevice->GetLimits();
 					const uint64_t Alignment = eastl::max<uint64_t>(4, Limits.mMinStorageBufferOffsetAlignment);
 					bDirect = HasAnyFlags(Desc.mUsage, EArdaRHIBufferUsage::Raw) &&
-					    HasAnyFlags(Desc.mUsage, bRead ? EArdaRHIBufferUsage::ShaderResource : EArdaRHIBufferUsage::UnorderedAccess) &&
-					    Range.mByteOffset % Alignment == 0 && Range.mByteSize % 4 == 0 && Range.mByteSize / 4 <= UINT32_MAX &&
+					    HasAnyFlags(Desc.mUsage,
+					        bRead ? EArdaRHIBufferUsage::ShaderResource : EArdaRHIBufferUsage::UnorderedAccess) &&
+					    Range.mByteOffset % Alignment == 0 && Range.mByteSize % 4 == 0 &&
+					    Range.mByteSize / 4 <= UINT32_MAX &&
 					    (!Limits.mMaxStorageBufferRange || Range.mByteSize <= Limits.mMaxStorageBufferRange);
 				}
 				else if (const auto* Texture = dynamic_cast<const IArdaRHITexture*>(View.mResource.Get()))
@@ -200,30 +248,39 @@ namespace arda
 					const auto& Desc = Texture->GetDesc();
 					if (View.mMipLevel >= Desc.mMipLevels)
 					{
-						return {{}, FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "NVAPI texture mip is out of range.")};
+						return {{},
+						    FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
+						        "NVAPI texture mip is out of range.")};
 					}
 					bDirect = (Slot.mFormat == EArdaRHIFormat::Unknown || Slot.mFormat == Desc.mFormat) &&
-					    HasAnyFlags(Desc.mUsage, bRead ? EArdaRHITextureUsage::ShaderResource : EArdaRHITextureUsage::UnorderedAccess);
+					    HasAnyFlags(Desc.mUsage,
+					        bRead ? EArdaRHITextureUsage::ShaderResource : EArdaRHITextureUsage::UnorderedAccess);
 				}
 				return {{bDirect ? EArdaNativeHandoff::Direct : EArdaNativeHandoff::ConversionRequired,
-				    GetRequiredState(Slot)}, {}};
+				            GetRequiredState(Slot)},
+				    {}};
 			}
 
 			TArdaRHIResult<FArdaNativeWorkRef> Prepare(const FArdaNativeComputeContext& Context,
-			    const FArdaNativeOperandDesc& Operand, const IArdaNativeKernelSource& Source,
-			    const FArdaNativeInvocation& Invocation, const FArdaNativeLaunch& Launch) const override
+			    const FArdaNativeOperandDesc& Operand,
+			    const IArdaNativeKernelSource& Source,
+			    const FArdaNativeInvocation& Invocation,
+			    const FArdaNativeLaunch& Launch) const override
 			{
 				const auto* Kernel = dynamic_cast<const FArdaNativeNvapiSource*>(&Source);
 				if (!Kernel || !Context.mDevice || Operand.mResources.size() != Invocation.mResources.size())
 				{
-					return {{}, FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "Invalid NVAPI preparation inputs.")};
+					return {{},
+					    FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "Invalid NVAPI preparation inputs.")};
 				}
 				for (size_t Axis = 0; Axis < 3; ++Axis)
 				{
-					if (!Launch.mGridSize[Axis] || Launch.mGridSize[Axis] > 65535 ||
-					    Launch.mBlockSize[Axis] != 1 || Launch.mSharedMemoryBytes)
+					if (!Launch.mGridSize[Axis] || Launch.mGridSize[Axis] > 65535 || Launch.mBlockSize[Axis] != 1 ||
+					    Launch.mSharedMemoryBytes)
 					{
-						return {{}, UnsupportedNvapi("NVAPI uses DXIL numthreads and shared memory. Specify only D3D12 dispatch group counts.")};
+						return {{},
+						    UnsupportedNvapi(
+						        "NVAPI uses DXIL numthreads and shared memory. Specify only D3D12 dispatch group counts.")};
 					}
 				}
 				FArdaRHIBindingLayoutDesc LayoutDesc;
@@ -246,7 +303,8 @@ namespace arda
 				}
 				if (Operand.mParameterSize)
 				{
-					LayoutDesc.mItems.push_back({0, static_cast<uint32_t>(Operand.mParameterSize), EArdaRHIBindingType::PushConstants});
+					LayoutDesc.mItems.push_back(
+					    {0, static_cast<uint32_t>(Operand.mParameterSize), EArdaRHIBindingType::PushConstants});
 				}
 				FArdaRHIShaderDesc ShaderDesc;
 				ShaderDesc.mStage = EArdaRHIShaderStage::Compute;
@@ -254,7 +312,10 @@ namespace arda
 				ShaderDesc.mBytecodeSize = Kernel->mDxil.size();
 				ShaderDesc.mDebugName = Operand.mId;
 				auto Shader = Context.mDevice->CreateShader(ShaderDesc);
-				if (!Shader) return {{}, eastl::move(Shader.mStatus)};
+				if (!Shader)
+				{
+					return {{}, eastl::move(Shader.mStatus)};
+				}
 				FArdaRHIComputePipelineDesc PipelineDesc;
 				PipelineDesc.mComputeShader = eastl::move(Shader.mValue);
 				PipelineDesc.mExtension = Kernel->mExtension;
@@ -262,27 +323,49 @@ namespace arda
 				if (!LayoutDesc.mItems.empty())
 				{
 					auto Layout = Context.mDevice->CreateBindingLayout(LayoutDesc);
-					if (!Layout) return {{}, eastl::move(Layout.mStatus)};
+					if (!Layout)
+					{
+						return {{}, eastl::move(Layout.mStatus)};
+					}
 					Bindings.mLayout = Layout.mValue;
 					auto Set = Context.mDevice->CreateBindingSet(Bindings);
-					if (!Set) return {{}, eastl::move(Set.mStatus)};
+					if (!Set)
+					{
+						return {{}, eastl::move(Set.mStatus)};
+					}
 					PipelineDesc.mBindingLayouts.push_back(eastl::move(Layout.mValue));
 					State.mBindings.push_back(eastl::move(Set.mValue));
 				}
 				auto Pipeline = Context.mDevice->CreateComputePipeline(PipelineDesc);
-				if (!Pipeline) return {{}, eastl::move(Pipeline.mStatus)};
-				State.mPipeline = eastl::move(Pipeline.mValue);
-				return {MakeArdaNativeWork([State = eastl::move(State), Constants = Invocation.mParameters, Launch](IArdaRHICommandList& Commands)
+				if (!Pipeline)
 				{
-					auto Status = Commands.SetComputeState(State);
-					if (!Status) return Status;
-					if (!Constants.empty()) Commands.SetPushConstants(Constants.data(), Constants.size());
-					Commands.Dispatch(Launch.mGridSize[0], Launch.mGridSize[1], Launch.mGridSize[2]);
-					return FArdaRHIStatus{};
-				}), {}};
+					return {{}, eastl::move(Pipeline.mStatus)};
+				}
+				State.mPipeline = eastl::move(Pipeline.mValue);
+				return {MakeArdaNativeWork(
+				            [State = eastl::move(State), Constants = Invocation.mParameters, Launch](
+				                IArdaRHICommandList& Commands)
+				            {
+					            auto Status = Commands.SetComputeState(State);
+					            if (!Status)
+					            {
+						            return Status;
+					            }
+					            if (!Constants.empty())
+					            {
+						            Commands.SetPushConstants(Constants.data(), Constants.size());
+					            }
+					            Commands.Dispatch(Launch.mGridSize[0], Launch.mGridSize[1], Launch.mGridSize[2]);
+					            return FArdaRHIStatus{};
+				            }),
+				    {}};
 			}
+
 		private:
-			FArdaNativeProviderDesc mDesc{ArdaNativeNvapiProviderId, {"native-d3d12"}, {"nvapi-dxil"}, ArdaNativeComputeProviderInterfaceVersion,
+			FArdaNativeProviderDesc mDesc{ArdaNativeNvapiProviderId,
+			    {"native-d3d12"},
+			    {"nvapi-dxil"},
+			    ArdaNativeComputeProviderInterfaceVersion,
 			    {{ArdaNativeNvapiRawBufferCategory, EArdaRHIResourceType::Buffer},
 			        {ArdaNativeNvapiTextureCategory, EArdaRHIResourceType::Texture}}};
 		};
@@ -295,8 +378,11 @@ namespace arda
 			const bool bRead = Slot.mAccess == EArdaComputeAccess::Read;
 			if (Slot.mType == EArdaRHIResourceType::Texture)
 			{
-				return CreateStagingTexture(Device, Graphics, Slot,
-				    bRead ? EArdaRHITextureUsage::ShaderResource : EArdaRHITextureUsage::UnorderedAccess, false);
+				return CreateStagingTexture(Device,
+				    Graphics,
+				    Slot,
+				    bRead ? EArdaRHITextureUsage::ShaderResource : EArdaRHITextureUsage::UnorderedAccess,
+				    false);
 			}
 			const auto* Buffer = dynamic_cast<const IArdaRHIBuffer*>(Graphics.mResource.Get());
 			if (Slot.mType != EArdaRHIResourceType::Buffer || !Buffer)
@@ -309,13 +395,17 @@ namespace arda
 			{
 				return {{}, UnsupportedNvapi("NVAPI staging needs a raw buffer range with a supported DWORD count.")};
 			}
-			return CreateStagingBuffer(Device, Graphics, EArdaRHIBufferUsage::Raw |
-			    (bRead ? EArdaRHIBufferUsage::ShaderResource : EArdaRHIBufferUsage::UnorderedAccess), false);
+			return CreateStagingBuffer(Device,
+			    Graphics,
+			    EArdaRHIBufferUsage::Raw |
+			        (bRead ? EArdaRHIBufferUsage::ShaderResource : EArdaRHIBufferUsage::UnorderedAccess),
+			    false);
 		}
 
 		FArdaRHIStatus CheckNvapiConversionProvider(const FArdaNativeConversionContext& Context)
 		{
-			return Context.mProvider.GetDesc().mId == ArdaNativeNvapiProviderId ? FArdaRHIStatus{}
+			return Context.mProvider.GetDesc().mId == ArdaNativeNvapiProviderId
+			    ? FArdaRHIStatus{}
 			    : UnsupportedNvapi("NVAPI conversion helpers require the NVAPI provider.");
 		}
 	}
@@ -324,7 +414,8 @@ namespace arda
 	    FArdaNativeConversion& Conversion)
 	{
 		auto Status = CheckNvapiConversionProvider(Context);
-		return Status ? native_provider_detail::StageGraphicsToNative(Context, Conversion, &AllocateNvapiStage) : Status;
+		return Status ? native_provider_detail::StageGraphicsToNative(Context, Conversion, &AllocateNvapiStage)
+		              : Status;
 	}
 
 	FArdaRHIStatus PrepareArdaNvapiNativeToGraphics(const FArdaNativeConversionContext& Context,
@@ -340,13 +431,15 @@ namespace arda
 		Operand.mNativeToGraphics = PrepareArdaNvapiNativeToGraphics;
 	}
 
-	TArdaRHIResult<eastl::shared_ptr<const IArdaNativeKernelSource>> CreateArdaNativeNvapiSource(FArdaNativeNvapiSourceDesc Desc)
+	TArdaRHIResult<eastl::shared_ptr<const IArdaNativeKernelSource>> CreateArdaNativeNvapiSource(
+	    FArdaNativeNvapiSourceDesc Desc)
 	{
 		if (Desc.mRequiredOpcodes.empty() || Desc.mExtensionUavSlot == UINT32_MAX || !Desc.mExtensionRegisterSpace ||
 		    Desc.mExtensionRegisterSpace >= 0xfffffff0u || !HasNvapiComputeShader(Desc))
 		{
-			return {{}, FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
-			    "NVAPI requires compute DXIL declaring the extension counter UAV at the specified slot and space, and the required opcodes.")};
+			return {{},
+			    FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
+			        "NVAPI requires compute DXIL declaring the extension counter UAV at the specified slot and space, and the required opcodes.")};
 		}
 		return {eastl::make_shared<FArdaNativeNvapiSource>(eastl::move(Desc)), {}};
 	}

@@ -1,40 +1,91 @@
 #include "RHI/Scheduling/ArdaRHICommandListImpl.h"
-#include "RHI/Scheduling/ArdaRHITextureStates.h"
-#include <mutex>
 #include "RHI/Device/ArdaRHIDeviceImpl.h"
+
+#include <mutex>
 
 namespace arda::detail
 {
+	namespace
+	{
+		FArdaRHIResourceStateSnapshot BuildSnapshot(EArdaRHIQueueType Queue, FArdaRHINativeResourceState Native)
+		{
+			FArdaRHIResourceStateSnapshot Snapshot;
+			Snapshot.mFacadeState = Native.mState;
+			Snapshot.mQueue = Queue;
+			Snapshot.mbFacadeKnown = Native.mbKnown;
+			Snapshot.mNative = eastl::move(Native);
+			return Snapshot;
+		}
+
+		template <typename ResourceType, typename MapType>
+		void PopulateQueueOwner(FArdaRHIResourceStateSnapshot& Snapshot,
+		    ResourceType* Resource,
+		    const MapType& LocalOwners)
+		{
+			const auto Found = LocalOwners.find(Resource);
+			if (Found != LocalOwners.end())
+			{
+				Snapshot.mFacadeQueueOwner = Found->second;
+				Snapshot.mbFacadeQueueOwnerKnown = true;
+				return;
+			}
+			std::lock_guard<std::mutex> Lock(Resource->mQueueOwnerMutex);
+			Snapshot.mFacadeQueueOwner = Resource->mFacadeQueueOwner;
+			Snapshot.mbFacadeQueueOwnerKnown = Resource->mbFacadeQueueOwnerKnown;
+		}
+
+		template <typename TTransition, typename TQueryFn, typename TTransitionFn, typename TResource, typename TMap>
+		FArdaRHIStatus ExecuteTransition(TResource* Native,
+		    const TTransition& Transition,
+		    const char* MismatchError,
+		    TQueryFn QueryState,
+		    TTransitionFn DoTransition,
+		    TMap& QueueOwners)
+		{
+			if (HasAnyFlags(Transition.mFlags, EArdaRHITransitionFlags::BeginOnly) &&
+			    HasAnyFlags(Transition.mFlags, EArdaRHITransitionFlags::EndOnly))
+			{
+				return Invalid("A transition cannot be both begin-only and end-only.");
+			}
+			if (!HasAnyFlags(Transition.mFlags, EArdaRHITransitionFlags::Discard) &&
+			    Transition.mStateBefore != EArdaRHIResourceState::Unknown)
+			{
+				const auto Current = QueryState();
+				if (Current)
+				{
+					if (Current.mValue.mbKnown && Current.mValue.mState != Transition.mStateBefore)
+					{
+						return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState, MismatchError);
+					}
+				}
+				else if (Current.mStatus.mCode != EArdaRHIResult::Unsupported)
+				{
+					return Current.mStatus;
+				}
+			}
+			const FArdaRHIStatus Status = DoTransition();
+			if (Status && Transition.mbQueueOwnershipTransfer)
+			{
+				QueueOwners[Native] = Transition.mDestinationQueue;
+			}
+			return Status;
+		}
+	}
+
 	FArdaRHIStatus FArdaCommandList::SetTextureState(IArdaRHITexture& Texture,
 	    const FArdaRHITextureSubresourceRange& Range,
 	    EArdaRHIResourceState State)
 	{
 		auto* Native = Cast<FArdaTexture>(&Texture);
-		if (!Native || !RetainOwned(Native))
-		{
-			return WrongDevice();
-		}
-		const FArdaRHIStatus Status = mNative->SetTextureState(Native->mNative, Native->mDesc, Range, State);
-		if (Status)
-		{
-			StoreTextureState(*Native, Range, State);
-		}
-		return Status;
+		return (Native && RetainOwned(Native)) ? mNative->SetTextureState(Native->mNative, Native->mDesc, Range, State)
+		                                       : WrongDevice();
 	}
 
 	FArdaRHIStatus FArdaCommandList::SetBufferState(IArdaRHIBuffer& Buffer, EArdaRHIResourceState State)
 	{
 		auto* Native = Cast<FArdaBuffer>(&Buffer);
-		if (!Native || !RetainOwned(Native))
-		{
-			return WrongDevice();
-		}
-		const FArdaRHIStatus Status = mNative->SetBufferState(Native->mNative, Native->mDesc, State);
-		if (Status)
-		{
-			mFacadeBufferStates[Native] = State;
-		}
-		return Status;
+		return (Native && RetainOwned(Native)) ? mNative->SetBufferState(Native->mNative, Native->mDesc, State)
+		                                       : WrongDevice();
 	}
 
 	FArdaRHIStatus FArdaCommandList::TransitionTexture(IArdaRHITexture& Texture,
@@ -45,28 +96,19 @@ namespace arda::detail
 		{
 			return WrongDevice();
 		}
-		const auto Current =
-		    LoadFacadeTextureState(GetFacadeTextureStates(*Native), Native->mDesc, Transition.mSubresources);
-		if (!Current)
-		{
-			return Current.mStatus;
-		}
-		if (!HasAnyFlags(Transition.mFlags, EArdaRHITransitionFlags::Discard) &&
-		    Transition.mStateBefore != EArdaRHIResourceState::Unknown && Current.mValue != Transition.mStateBefore)
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState,
-			    "Texture transition before-state differs from the facade state.");
-		}
-		const FArdaRHIStatus Status = mNative->TransitionTexture(Native->mNative, Native->mDesc, Transition);
-		if (Status && Transition.mbQueueOwnershipTransfer)
-		{
-			mFacadeTextureQueueOwners[Native] = Transition.mDestinationQueue;
-		}
-		if (Status && !HasAnyFlags(Transition.mFlags, EArdaRHITransitionFlags::BeginOnly))
-		{
-			StoreTextureState(*Native, Transition.mSubresources, Transition.mStateAfter);
-		}
-		return Status;
+		return ExecuteTransition(
+		    Native,
+		    Transition,
+		    "Texture transition before-state differs from the tracked state.",
+		    [&]
+		    {
+			    return mNative->QueryTextureState(Native->mNative, Native->mDesc, Transition.mSubresources);
+		    },
+		    [&]
+		    {
+			    return mNative->TransitionTexture(Native->mNative, Native->mDesc, Transition);
+		    },
+		    mFacadeTextureQueueOwners);
 	}
 
 	FArdaRHIStatus FArdaCommandList::TransitionBuffer(IArdaRHIBuffer& Buffer,
@@ -77,36 +119,19 @@ namespace arda::detail
 		{
 			return WrongDevice();
 		}
-		auto Existing = mFacadeBufferStates.find(Native);
-		EArdaRHIResourceState Current = Native->mDesc.mInitialState;
-		if (Existing != mFacadeBufferStates.end())
-		{
-			Current = Existing->second;
-		}
-		else
-		{
-			std::lock_guard<std::mutex> Lock(Native->mFacadeStateMutex);
-			if (Native->mbFacadeStateKnown)
-			{
-				Current = Native->mFacadeState;
-			}
-		}
-		if (!HasAnyFlags(Transition.mFlags, EArdaRHITransitionFlags::Discard) &&
-		    Transition.mStateBefore != EArdaRHIResourceState::Unknown && Current != Transition.mStateBefore)
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState,
-			    "Buffer transition before-state differs from the facade state.");
-		}
-		const FArdaRHIStatus Status = mNative->TransitionBuffer(Native->mNative, Native->mDesc, Transition);
-		if (Status && Transition.mbQueueOwnershipTransfer)
-		{
-			mFacadeBufferQueueOwners[Native] = Transition.mDestinationQueue;
-		}
-		if (Status && !HasAnyFlags(Transition.mFlags, EArdaRHITransitionFlags::BeginOnly))
-		{
-			mFacadeBufferStates[Native] = Transition.mStateAfter;
-		}
-		return Status;
+		return ExecuteTransition(
+		    Native,
+		    Transition,
+		    "Buffer transition before-state differs from the tracked state.",
+		    [&]
+		    {
+			    return mNative->QueryBufferState(Native->mNative, Native->mDesc);
+		    },
+		    [&]
+		    {
+			    return mNative->TransitionBuffer(Native->mNative, Native->mDesc, Transition);
+		    },
+		    mFacadeBufferQueueOwners);
 	}
 
 	FArdaRHIStatus FArdaCommandList::SetAccelStructState(IArdaRHIAccelStruct& Resource, EArdaRHIResourceState State)
@@ -121,23 +146,7 @@ namespace arda::detail
 		{
 			return Invalid("Acceleration structures require a read or write state.");
 		}
-		const FArdaRHIStatus Status = mNative->SetAccelStructState(AccelStruct->mNative, State);
-		if (Status)
-		{
-			auto Existing = mFacadeAccelStructStates.find(AccelStruct);
-			if (Existing == mFacadeAccelStructStates.end())
-			{
-				std::lock_guard<std::mutex> Lock(AccelStruct->mStateMutex);
-				Existing = mFacadeAccelStructStates
-				               .emplace(AccelStruct, FArdaAccelStructTracking{State, AccelStruct->mBuildState})
-				               .first;
-			}
-			else
-			{
-				Existing->second.mState = State;
-			}
-		}
-		return Status;
+		return mNative->SetAccelStructState(AccelStruct->mNative, State);
 	}
 
 	TArdaRHIResult<FArdaRHIResourceStateSnapshot> FArdaCommandList::QueryAccelStructState(
@@ -148,29 +157,12 @@ namespace arda::detail
 		{
 			return {{}, WrongDevice()};
 		}
-		FArdaAccelStructTracking Tracking;
-		const auto Existing = mFacadeAccelStructStates.find(AccelStruct);
-		if (Existing != mFacadeAccelStructStates.end())
-		{
-			Tracking = Existing->second;
-		}
-		else
-		{
-			std::lock_guard<std::mutex> Lock(AccelStruct->mStateMutex);
-			Tracking.mState = AccelStruct->mFacadeState;
-			Tracking.mBuildState = AccelStruct->mBuildState;
-		}
 		auto Native = mNative->QueryAccelStructState(AccelStruct->mNative);
 		if (!Native)
 		{
 			return {{}, eastl::move(Native.mStatus)};
 		}
-		FArdaRHIResourceStateSnapshot Snapshot;
-		Snapshot.mFacadeState = Tracking.mState;
-		Snapshot.mQueue = mQueue;
-		Snapshot.mNative = eastl::move(Native.mValue);
-		Snapshot.mbFacadeKnown = true;
-		return {eastl::move(Snapshot), {}};
+		return {BuildSnapshot(mQueue, eastl::move(Native.mValue)), {}};
 	}
 
 	FArdaRHIStatus FArdaCommandList::BeginTrackingTextureState(IArdaRHITexture& Texture,
@@ -182,21 +174,7 @@ namespace arda::detail
 		{
 			return WrongDevice();
 		}
-		const FArdaRHIStatus Status =
-		    mNative->BeginTrackingTextureState(Native->mNative, Native->mDesc, Range, State);
-		if (Status)
-		{
-			auto& Expected = mExpectedTextureStartStates[Native];
-			if (Expected.empty())
-			{
-				Expected.assign(static_cast<size_t>(Native->mDesc.mMipLevels) * Native->mDesc.mArraySize *
-				        GetArdaRHIFormatPlaneCount(Native->mDesc.mFormat),
-				    EArdaRHIResourceState::Unknown);
-			}
-			StoreFacadeTextureState(Expected, Native->mDesc, Range, State);
-			StoreTextureState(*Native, Range, State);
-		}
-		return Status;
+		return mNative->BeginTrackingTextureState(Native->mNative, Native->mDesc, Range, State);
 	}
 
 	FArdaRHIStatus FArdaCommandList::BeginTrackingBufferState(IArdaRHIBuffer& Buffer, EArdaRHIResourceState State)
@@ -206,13 +184,7 @@ namespace arda::detail
 		{
 			return WrongDevice();
 		}
-		const FArdaRHIStatus Status = mNative->BeginTrackingBufferState(Native->mNative, Native->mDesc, State);
-		if (Status)
-		{
-			mExpectedBufferStartStates[Native] = State;
-			mFacadeBufferStates[Native] = State;
-		}
-		return Status;
+		return mNative->BeginTrackingBufferState(Native->mNative, Native->mDesc, State);
 	}
 
 	TArdaRHIResult<FArdaRHIResourceStateSnapshot> FArdaCommandList::QueryTextureState(IArdaRHITexture& Texture,
@@ -223,33 +195,13 @@ namespace arda::detail
 		{
 			return {{}, WrongDevice()};
 		}
-		auto Facade = LoadFacadeTextureState(GetFacadeTextureStates(*Native), Native->mDesc, Range);
-		if (!Facade)
-		{
-			return {{}, eastl::move(Facade.mStatus)};
-		}
 		auto Backend = mNative->QueryTextureState(Native->mNative, Native->mDesc, Range);
 		if (!Backend)
 		{
 			return {{}, eastl::move(Backend.mStatus)};
 		}
-		FArdaRHIResourceStateSnapshot Snapshot;
-		Snapshot.mFacadeState = Facade.mValue;
-		Snapshot.mQueue = mQueue;
-		auto QueueOwner = mFacadeTextureQueueOwners.find(Native);
-		if (QueueOwner != mFacadeTextureQueueOwners.end())
-		{
-			Snapshot.mFacadeQueueOwner = QueueOwner->second;
-			Snapshot.mbFacadeQueueOwnerKnown = true;
-		}
-		else
-		{
-			std::lock_guard<std::mutex> Lock(Native->mFacadeStateMutex);
-			Snapshot.mFacadeQueueOwner = Native->mFacadeQueueOwner;
-			Snapshot.mbFacadeQueueOwnerKnown = Native->mbFacadeQueueOwnerKnown;
-		}
-		Snapshot.mNative = eastl::move(Backend.mValue);
-		Snapshot.mbFacadeKnown = true;
+		auto Snapshot = BuildSnapshot(mQueue, eastl::move(Backend.mValue));
+		PopulateQueueOwner(Snapshot, Native, mFacadeTextureQueueOwners);
 		return {eastl::move(Snapshot), {}};
 	}
 
@@ -260,41 +212,13 @@ namespace arda::detail
 		{
 			return {{}, WrongDevice()};
 		}
-		FArdaRHIResourceStateSnapshot Snapshot;
-		Snapshot.mQueue = mQueue;
-		auto Existing = mFacadeBufferStates.find(Native);
-		if (Existing == mFacadeBufferStates.end())
-		{
-			EArdaRHIResourceState State = Native->mDesc.mInitialState;
-			{
-				std::lock_guard<std::mutex> Lock(Native->mFacadeStateMutex);
-				if (Native->mbFacadeStateKnown)
-				{
-					State = Native->mFacadeState;
-				}
-			}
-			Existing = mFacadeBufferStates.emplace(Native, State).first;
-		}
-		Snapshot.mFacadeState = Existing->second;
-		Snapshot.mbFacadeKnown = true;
-		auto QueueOwner = mFacadeBufferQueueOwners.find(Native);
-		if (QueueOwner != mFacadeBufferQueueOwners.end())
-		{
-			Snapshot.mFacadeQueueOwner = QueueOwner->second;
-			Snapshot.mbFacadeQueueOwnerKnown = true;
-		}
-		else
-		{
-			std::lock_guard<std::mutex> Lock(Native->mFacadeStateMutex);
-			Snapshot.mFacadeQueueOwner = Native->mFacadeQueueOwner;
-			Snapshot.mbFacadeQueueOwnerKnown = Native->mbFacadeQueueOwnerKnown;
-		}
 		auto Backend = mNative->QueryBufferState(Native->mNative, Native->mDesc);
 		if (!Backend)
 		{
 			return {{}, eastl::move(Backend.mStatus)};
 		}
-		Snapshot.mNative = eastl::move(Backend.mValue);
+		auto Snapshot = BuildSnapshot(mQueue, eastl::move(Backend.mValue));
+		PopulateQueueOwner(Snapshot, Native, mFacadeBufferQueueOwners);
 		return {eastl::move(Snapshot), {}};
 	}
 
@@ -306,30 +230,12 @@ namespace arda::detail
 		{
 			return {{}, WrongDevice()};
 		}
-		auto Existing = mFacadeSamplerFeedbackStates.find(Native);
-		if (Existing == mFacadeSamplerFeedbackStates.end())
-		{
-			EArdaRHIResourceState State = Native->mDesc.mInitialState;
-			{
-				std::lock_guard<std::mutex> Lock(Native->mStateMutex);
-				if (Native->mbFacadeStateKnown)
-				{
-					State = Native->mFacadeState;
-				}
-			}
-			Existing = mFacadeSamplerFeedbackStates.emplace(Native, State).first;
-		}
 		auto Backend = mNative->QuerySamplerFeedbackTextureState(Native->mNative);
 		if (!Backend)
 		{
 			return {{}, eastl::move(Backend.mStatus)};
 		}
-		FArdaRHIResourceStateSnapshot Snapshot;
-		Snapshot.mFacadeState = Existing->second;
-		Snapshot.mQueue = mQueue;
-		Snapshot.mNative = eastl::move(Backend.mValue);
-		Snapshot.mbFacadeKnown = true;
-		return {eastl::move(Snapshot), {}};
+		return {BuildSnapshot(mQueue, eastl::move(Backend.mValue)), {}};
 	}
 
 	FArdaRHIStatus FArdaCommandList::SetUAVBarriersForTexture(IArdaRHITexture& Texture, bool bEnabled)
@@ -352,8 +258,7 @@ namespace arda::detail
 		return mNative->SetUAVBarriersForBuffer(Native->mNative, bEnabled);
 	}
 
-	FArdaRHIStatus FArdaCommandList::AliasingBarrier(IArdaRHIResource* ResourceBefore,
-	    IArdaRHIResource* ResourceAfter)
+	FArdaRHIStatus FArdaCommandList::AliasingBarrier(IArdaRHIResource* ResourceBefore, IArdaRHIResource* ResourceAfter)
 	{
 		auto* Before = Cast<FArdaResource>(ResourceBefore);
 		auto* After = Cast<FArdaResource>(ResourceAfter);
@@ -365,6 +270,16 @@ namespace arda::detail
 		{
 			return Invalid("An aliasing barrier requires at least one resource.");
 		}
-		return mNative->AliasingBarrier(GetNativeObject(ResourceBefore), GetNativeObject(ResourceAfter));
+		const auto IsAliasable = [](const FArdaResource* Resource)
+		{
+			return !Resource || Resource->GetResourceType() == EArdaRHIResourceType::Texture ||
+			    Resource->GetResourceType() == EArdaRHIResourceType::Buffer;
+		};
+		if (!IsAliasable(Before) || !IsAliasable(After))
+		{
+			return Invalid("An aliasing barrier requires texture or buffer resources.");
+		}
+		return mNative->AliasingBarrier(Before ? Before->GetProviderObject() : FArdaProviderObjectRef{},
+		    After ? After->GetProviderObject() : FArdaProviderObjectRef{});
 	}
 }

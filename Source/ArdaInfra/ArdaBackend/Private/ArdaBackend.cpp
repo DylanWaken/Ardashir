@@ -1,6 +1,5 @@
 #include "ArdaBackend.h"
 #include "RHI/Config/ArdaDefaultMessageCallback.h"
-#include "RHI/Context/ArdaExternalResourceContext.h"
 #include "RHI/Device/ArdaRHIDevicePrivate.h"
 #include "RHI/Shaders/ArdaShaderDirectoriesPrivate.h"
 
@@ -581,7 +580,8 @@ namespace arda
 	{
 		auto& State = BackendState();
 		std::lock_guard<std::mutex> Lock(State.mRegistryMutex);
-		return State.mDevices.empty() ? nullptr : State.mDevices[State.mConfiguration.mDefaultDeviceIndex].mPublic.mFeatures;
+		return State.mDevices.empty() ? nullptr
+		                              : State.mDevices[State.mConfiguration.mDefaultDeviceIndex].mPublic.mFeatures;
 	}
 
 	FArdaBackendFeatureListRef GetBackendFeatures(uint32_t DeviceIndex) noexcept

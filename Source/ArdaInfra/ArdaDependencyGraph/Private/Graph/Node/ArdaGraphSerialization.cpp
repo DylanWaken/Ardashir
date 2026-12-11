@@ -3,10 +3,7 @@
 #include "Graph/Node/ArdaDependencyGraphImpl.h"
 #include "Graph/Node/ArdaGraphAccess.h"
 #include "Graph/Node/ArdaGraphArchive.h"
-#include "Graph/Node/ArdaGraphExternalValues.h"
 #include "Graph/Node/ArdaGraphDescriptionArchive.h"
-#include "Graph/Node/ArdaGraphClone.h"
-#include "Graph/Node/ArdaGraphEditOrdering.h"
 #include "Graph/Node/ArdaGraphRevisionState.h"
 #include "Graph/Node/ArdaGraphRecordingScope.h"
 #include "Graph/Node/ArdaRuntimeNodeDefinition.h"
@@ -330,7 +327,7 @@ namespace arda
 		{
 			return {{}, Archive.GetStatus()};
 		}
-		if (Magic != ArdaGraphArchiveMagic || Version < 2 || Version > ArdaGraphArchiveVersion)
+		if (Magic != ArdaGraphArchiveMagic || Version != ArdaGraphArchiveVersion)
 		{
 			return {{}, ArchiveInvalid("Unrecognized graph archive format or version.")};
 		}
@@ -340,7 +337,7 @@ namespace arda
 		ReadArdaGraphOptions(Archive, Options);
 		eastl::vector<eastl::shared_ptr<const FArdaDependencyNodeExecutable>> PortableDefinitions;
 		eastl::unordered_map<eastl::string, eastl::shared_ptr<const FArdaDependencyNodeExecutable>> LocalDefinitions;
-		const auto DefinitionCount = Version >= 3 ? Archive.ReadCount() : 0;
+		const auto DefinitionCount = Archive.ReadCount();
 		for (size_t Index = 0; Index < DefinitionCount && Archive.GetStatus(); ++Index)
 		{
 			eastl::string Bytes;
@@ -413,11 +410,8 @@ namespace arda
 			    Resource.mbTexture,
 			    Resource.mbPersistent,
 			    Resource.mbOutput,
-			    Resource.mExternalKind);
-			if (Version >= 4)
-			{
-				Archive.Read(Resource.mbRevisionOrdered);
-			}
+			    Resource.mExternalKind,
+			    Resource.mbRevisionOrdered);
 			if (Resource.mExternalKind == EArdaGraphExternalResourceKind::AccelerationStructure)
 			{
 				Archive.Read(Resource.mAccelerationStructure);
@@ -430,22 +424,19 @@ namespace arda
 			{
 				Archive.Read(Resource.mBuffer);
 			}
-			if (Version >= 3)
+			const uint64_t ByteCount = Archive.ReadInteger(8);
+			if (ByteCount > FArdaGraphArchiveWriter::mMaximumBytes)
 			{
-				const uint64_t ByteCount = Archive.ReadInteger(8);
-				if (ByteCount > FArdaGraphArchiveWriter::mMaximumBytes)
+				Archive.Fail("Buffer initializer exceeds the graph archive byte limit.");
+			}
+			else
+			{
+				eastl::string Bytes;
+				Archive.ReadBytes(Bytes, static_cast<size_t>(ByteCount));
+				if (Archive.GetStatus() && !Bytes.empty())
 				{
-					Archive.Fail("Buffer initializer exceeds the graph archive byte limit.");
-				}
-				else
-				{
-					eastl::string Bytes;
-					Archive.ReadBytes(Bytes, static_cast<size_t>(ByteCount));
-					if (Archive.GetStatus() && !Bytes.empty())
-					{
-						Resource.mBufferInitializer =
-						    FArdaGraphBufferInitializer(eastl::vector<uint8_t>(Bytes.begin(), Bytes.end()));
-					}
+					Resource.mBufferInitializer =
+					    FArdaGraphBufferInitializer(eastl::vector<uint8_t>(Bytes.begin(), Bytes.end()));
 				}
 			}
 			if (!Archive.GetStatus())
@@ -647,7 +638,7 @@ namespace arda
 					}
 					Node.mOutputs.push_back(eastl::move(Output));
 				}
-				ReadArdaGraphDescription(Archive, Node.mDesc, Version < 5);
+				ReadArdaGraphDescription(Archive, Node.mDesc);
 				const auto NodeIndex = SemanticNodeIndex++;
 				for (const auto& Output : Node.mOutputs)
 				{
@@ -677,7 +668,7 @@ namespace arda
 				if (bStageDeclaration)
 				{
 					auto Declaration = eastl::make_shared<FArdaDependencyNodeDesc>();
-					ReadArdaGraphDescription(Archive, *Declaration, Version < 5);
+					ReadArdaGraphDescription(Archive, *Declaration);
 					Node.mStageDeclaration = eastl::move(Declaration);
 				}
 				else
@@ -719,12 +710,12 @@ namespace arda
 		{
 			FArdaInductorSubgraphAdmission Admission;
 			eastl::string Type;
-		uint32_t NodeVersion = 0;
-		Archive.Fields(Admission.mName, Type, NodeVersion, Admission.mArchivedParameters);
+			uint32_t NodeVersion = 0;
+			Archive.Fields(Admission.mName, Type, NodeVersion, Admission.mArchivedParameters);
 			Admission.mDefinition = FindDefinition(Type);
 			if (Admission.mName.empty() || !AdmissionNames.insert(Admission.mName).second || !Admission.mDefinition ||
 			    !Admission.mDefinition->mExpand || !Admission.mDefinition->mDeserializeParameters ||
-		    Admission.mDefinition->mVersion != NodeVersion)
+			    Admission.mDefinition->mVersion != NodeVersion)
 			{
 				return {{},
 				    ArchiveInvalid(
@@ -747,43 +738,40 @@ namespace arda
 			}
 			Admission.mParameters = eastl::move(Decoded.mValue);
 			Admission.mbUnboundExternalParameters = Parameters.mbHasUnboundExternalReferences;
-			ReadArdaGraphRequirements(Archive, Admission.mRequirements, Version < 5);
+			ReadArdaGraphRequirements(Archive, Admission.mRequirements);
 			Recording.mImpl->mSubgraphAdmissions.push_back(eastl::move(Admission));
 		}
-		if (Version >= 4)
+		const auto EditCount = Archive.ReadCount();
+		eastl::unordered_set<uint32_t> ClaimedNodes;
+		for (size_t Index = 0; Index < EditCount && Archive.GetStatus(); ++Index)
 		{
-			const auto EditCount = Archive.ReadCount();
-			eastl::unordered_set<uint32_t> ClaimedNodes;
-			for (size_t Index = 0; Index < EditCount && Archive.GetStatus(); ++Index)
+			FArdaCommittedGraphEdit Committed;
+			const auto EditNodeCount = Archive.ReadCount();
+			for (size_t Entry = 0; Entry < EditNodeCount && Archive.GetStatus(); ++Entry)
 			{
-				FArdaCommittedGraphEdit Committed;
-				const auto EditNodeCount = Archive.ReadCount();
-				for (size_t Entry = 0; Entry < EditNodeCount && Archive.GetStatus(); ++Entry)
+				uint32_t Node = UINT32_MAX;
+				Archive.Read(Node);
+				if (Node >= Nodes.size() || !ClaimedNodes.insert(Node).second)
 				{
-					uint32_t Node = UINT32_MAX;
-					Archive.Read(Node);
-					if (Node >= Nodes.size() || !ClaimedNodes.insert(Node).second)
-					{
-						return {{}, ArchiveInvalid("Graph archive edit contains an invalid or multiply-owned node.")};
-					}
-					Committed.mNodes.push_back(Nodes[Node]);
+					return {{}, ArchiveInvalid("Graph archive edit contains an invalid or multiply-owned node.")};
 				}
-				const auto RevisionCount = Archive.ReadCount();
-				eastl::unordered_set<uint32_t> ClaimedResources;
-				for (size_t Entry = 0; Entry < RevisionCount && Archive.GetStatus(); ++Entry)
-				{
-					uint32_t Resource = UINT32_MAX;
-					uint64_t Revision = 0;
-					Archive.Fields(Resource, Revision);
-					if (Resource >= Resources.size() || !ClaimedResources.insert(Aliases[Resource]).second ||
-					    !Recording.mImpl->mResources[Aliases[Resource]].mbRevisionOrdered)
-					{
-						return {{}, ArchiveInvalid("Graph archive edit contains an invalid resource revision.")};
-					}
-					Committed.mResources.push_back({Resources[Aliases[Resource]], Revision});
-				}
-				Recording.mImpl->mCommittedEdits.push_back(eastl::move(Committed));
+				Committed.mNodes.push_back(Nodes[Node]);
 			}
+			const auto RevisionCount = Archive.ReadCount();
+			eastl::unordered_set<uint32_t> ClaimedResources;
+			for (size_t Entry = 0; Entry < RevisionCount && Archive.GetStatus(); ++Entry)
+			{
+				uint32_t Resource = UINT32_MAX;
+				uint64_t Revision = 0;
+				Archive.Fields(Resource, Revision);
+				if (Resource >= Resources.size() || !ClaimedResources.insert(Aliases[Resource]).second ||
+				    !Recording.mImpl->mResources[Aliases[Resource]].mbRevisionOrdered)
+				{
+					return {{}, ArchiveInvalid("Graph archive edit contains an invalid resource revision.")};
+				}
+				Committed.mResources.push_back({Resources[Aliases[Resource]], Revision});
+			}
+			Recording.mImpl->mCommittedEdits.push_back(eastl::move(Committed));
 		}
 		if (auto Status = Archive.Finish(); !Status)
 		{

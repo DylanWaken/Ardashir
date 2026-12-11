@@ -52,16 +52,8 @@ namespace arda
 	class IArdaRHISamplerFeedbackTexture : public virtual IArdaRHIResource
 	{
 	public:
-		/**
-         * Returns the desc.
-         * @return A reference to the requested value.
-         */
 		[[nodiscard]] virtual const FArdaRHISamplerFeedbackTextureDesc& GetDesc() const noexcept = 0;
 
-		/**
-         * Returns the paired texture.
-         * @return A reference to the requested value.
-         */
 		[[nodiscard]] virtual const FArdaRHITextureRef& GetPairedTexture() const noexcept = 0;
 
 		/** Native feedback-map identity used by state-conformance diagnostics. */

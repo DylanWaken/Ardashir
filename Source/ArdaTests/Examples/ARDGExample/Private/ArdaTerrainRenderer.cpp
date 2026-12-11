@@ -28,29 +28,8 @@ namespace arda
 
 	void FArdaTerrainRenderer::UpdateCamera(float forward, float right, float lookX, float lookY, float deltaSeconds)
 	{
-
-		// Integrate mouse orientation and normalize movement so diagonal input preserves speed.
-		constexpr float LookSensitivity = 0.0025f;
-		constexpr float MoveSpeed = 1.1f;
-		constexpr float PitchLimit = 1.50f;
 		mElapsedSeconds += eastl::min(deltaSeconds, 0.1f);
-		mCameraYaw += lookX * LookSensitivity;
-		mCameraPitch = eastl::clamp(mCameraPitch - lookY * LookSensitivity, -PitchLimit, PitchLimit);
-
-		// Build the camera basis from the current view orientation.
-		const float cosPitch = std::cos(mCameraPitch);
-		const FArdaVector3f forwardVector = {std::cos(mCameraYaw) * cosPitch,
-		    std::sin(mCameraYaw) * cosPitch,
-		    std::sin(mCameraPitch)};
-		const FArdaVector3f rightVector = {-std::sin(mCameraYaw), std::cos(mCameraYaw), 0.0f};
-		const float inputLength = FArdaVector2f(forward, right).norm();
-		if (inputLength > 1.0f)
-		{
-			forward /= inputLength;
-			right /= inputLength;
-		}
-		const float distance = MoveSpeed * eastl::min(deltaSeconds, 0.1f);
-		mCameraPosition += (forwardVector * forward + rightVector * right) * distance;
+		mCamera.Update(forward, right, lookX, lookY, deltaSeconds);
 	}
 
 	struct FArdaTerrainRenderer::FArdaFrameGraph
@@ -127,8 +106,8 @@ namespace arda
 		TerrainOverlay(Edit, {Scene.GetTexture("Color"), ColorTarget, Width, Height}, "Composite overlay");
 		if (mbVerifyTerrain && !mbTerrainReadbackValidated)
 		{
-			ReadbackNode(Edit, {Vertices, Frame->mInputs->mVertexReadback}, "Validate vertices");
-			ReadbackNode(Edit, {Indices, Frame->mInputs->mIndexReadback}, "Validate indices");
+			ReadbackBuffer(Edit, {Vertices, Frame->mInputs->mVertexReadback}, "Validate vertices");
+			ReadbackBuffer(Edit, {Indices, Frame->mInputs->mIndexReadback}, "Validate indices");
 			Frame->mColorReadback = Readback(Edit, Scene.GetTexture("Color"));
 		}
 		if (bCaptureStages)
@@ -143,7 +122,7 @@ namespace arda
 		Status = Edit.Commit();
 		if (Status)
 		{
-			Status = Graph.CompileAndWait();
+			Status = Graph.Compile();
 		}
 		if (!Status)
 		{
@@ -174,7 +153,7 @@ namespace arda
 			mError = eastl::move(Report);
 			return;
 		}
-		if (const auto Execution = Frame.mGraph.ExecuteAndWait(); !Execution.mStatus)
+		if (const auto Execution = Frame.mGraph.Execute(); !Execution.mStatus)
 		{
 			Report += "\nStage diagnostic execution failed: " + Execution.mStatus.mMessage;
 			mError = eastl::move(Report);
@@ -236,10 +215,7 @@ namespace arda
 		}
 
 		// Build the camera basis from the current view orientation.
-		const float cosPitch = std::cos(mCameraPitch);
-		const FArdaVector3f forward = {std::cos(mCameraYaw) * cosPitch,
-		    std::sin(mCameraYaw) * cosPitch,
-		    std::sin(mCameraPitch)};
+		const FArdaVector3f forward = mCamera.GetForwardVector();
 
 		// Preserve the horizontal field of view and infinite reverse-depth projection.
 		constexpr float NearPlane = 0.05f;
@@ -247,14 +223,14 @@ namespace arda
 		const float Aspect = static_cast<float>(width) / static_cast<float>(height);
 		const float VerticalFov = 2.0f * std::atan(std::tan(HorizontalHalfFov) / Aspect);
 		FArdaCameraMatrices cameraSettings;
-		cameraSettings.mWorldToView = MakeArdaViewMatrix(mCameraPosition, forward, FArdaVector3f::UnitZ());
+		cameraSettings.mWorldToView = MakeArdaViewMatrix(mCamera.mPosition, forward, FArdaVector3f::UnitZ());
 		cameraSettings.mViewToClip = MakeArdaInfinitePerspectiveProjection(VerticalFov, Aspect, NearPlane, true);
 
 		// Update retained frame inputs and execute the already-compiled operations.
 		Frame->mInputs->mSettings.mTime = mElapsedSeconds;
 		Frame->mInputs->mCamera = cameraSettings;
 		swapChain.PrepareSubmit();
-		const auto Result = Frame->mGraph.ExecuteAndWait();
+		const auto Result = Frame->mGraph.Execute();
 		if (!Result.mStatus)
 		{
 			mError = Result.mStatus.mMessage;

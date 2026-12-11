@@ -280,7 +280,8 @@ namespace arda
 	};
 
 	template <typename ShaderClass>
-	struct TArdaHasShouldCompilePermutation<ShaderClass, eastl::void_t<decltype(&ShaderClass::ShouldCompilePermutation)>>
+	struct TArdaHasShouldCompilePermutation<ShaderClass,
+	    eastl::void_t<decltype(&ShaderClass::ShouldCompilePermutation)>>
 	    : eastl::bool_constant<eastl::is_same_v<decltype(&ShaderClass::ShouldCompilePermutation),
 	          bool (*)(const FArdaShaderPermutationParameters&)>>
 	{

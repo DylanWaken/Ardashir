@@ -61,6 +61,7 @@ namespace arda
 			--mActiveEdits;
 			return !bPreserveConstruction && mActiveEdits == 0 && mEditKeys.empty();
 		}
+
 		eastl::shared_ptr<std::atomic<uint64_t>> mResourceGenerations = eastl::make_shared<std::atomic<uint64_t>>(1);
 		uint64_t mOptionsVersion = 0;
 		uint32_t mCacheCapacity = 4;

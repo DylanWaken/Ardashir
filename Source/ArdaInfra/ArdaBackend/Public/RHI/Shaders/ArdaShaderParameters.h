@@ -30,7 +30,6 @@ namespace arda
 		BufferSRV,
 		BufferUAV,
 		ConstantBuffer,
-		UniformBuffer,
 		Sampler,
 		PushConstants,
 		AccelerationStructure,
@@ -589,16 +588,6 @@ public:                                                                         
 	ARDA_INTERNAL_SHADER_PARAMETER_SCALAR(::arda::EArdaShaderParameterKind::ConstantBuffer,                            \
 	    ::arda::EArdaRHIBindingType::ConstantBuffer,                                                                   \
 	    ::arda::FArdaRHIBufferRef,                                                                                     \
-	    MemberName,                                                                                                    \
-	    Slot,                                                                                                          \
-	    Space,                                                                                                         \
-	    Visibility)
-
-/** Declares a typed uniform-buffer member with the specified binding. */
-#define ARDA_SHADER_UNIFORM_BUFFER(MemberName, Slot, Space, Visibility)                                                \
-	ARDA_INTERNAL_SHADER_PARAMETER_SCALAR(::arda::EArdaShaderParameterKind::UniformBuffer,                             \
-	    ::arda::EArdaRHIBindingType::ConstantBuffer,                                                                   \
-	    ::arda::FArdaRHIUniformBufferRef,                                                                              \
 	    MemberName,                                                                                                    \
 	    Slot,                                                                                                          \
 	    Space,                                                                                                         \

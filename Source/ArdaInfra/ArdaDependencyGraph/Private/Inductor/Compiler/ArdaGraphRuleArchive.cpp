@@ -1,4 +1,4 @@
-#include "Graph/Node/ArdaGraphSemanticFields.h"
+#include "Graph/Node/ArdaGraphDescriptionArchive.h"
 #include "Inductor/Compiler/ArdaGraphRuleArchive.h"
 #include <EASTL/unordered_map.h>
 #include <mutex>
@@ -103,7 +103,6 @@ namespace arda
 				    RegisterStateless<FArdaSearchOrderRule>();
 				    RegisterStateless<FArdaStableOrderRule>();
 				    RegisterStateless<FArdaGraphicsQueueRule>();
-				    RegisterStateless<FArdaBatchCudaRule>();
 				    RegisterStateless<FArdaBatchPipelinesRule>();
 				    RegisterStateless<FArdaMergeDrawInstancesRule>();
 				    RegisterStateless<FArdaFlattenDispatchesRule>();

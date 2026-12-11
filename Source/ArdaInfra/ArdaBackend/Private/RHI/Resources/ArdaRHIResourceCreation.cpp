@@ -1,8 +1,55 @@
 #include "CUDA/ArdaRHICuda.h"
 #include "RHI/Device/ArdaRHIDeviceImpl.h"
+#include "RHI/Resources/ArdaRHITextureBufferImpl.h"
+#include <mutex>
 
 namespace arda::detail
 {
+	namespace
+	{
+		template <typename TNativeWrapper, typename TPublicRef, typename TOutNative>
+		bool ResolveOwnedOptional(const FArdaRHIDeviceImpl& Device, const TPublicRef& Ref, TOutNative& Out)
+		{
+			if (!Ref)
+			{
+				return true;
+			}
+			auto* Obj = Cast<TNativeWrapper>(Ref.Get());
+			if (!Obj || !Device.Owns(Obj))
+			{
+				return false;
+			}
+			Out = Obj->mNative;
+			return true;
+		}
+
+		template <typename TViewImpl, typename TPublicRef>
+		TArdaRHIResult<TPublicRef> CreateResourceViewImpl(FArdaRHIDeviceImpl& Device,
+		    const TArdaRHIRef<IArdaRHIResource>& Resource,
+		    const FArdaRHIViewDesc& Desc,
+		    EArdaRHITextureUsage RequiredTextureUsage,
+		    const char* UsageError,
+		    eastl::shared_ptr<FArdaLifetimeTracker>& Tracker)
+		{
+			auto* Native = Cast<FArdaResource>(Resource.Get());
+			if (!Native || !Device.Owns(Native) ||
+			    (!Cast<FArdaTexture>(Resource.Get()) && !Cast<FArdaBuffer>(Resource.Get())))
+			{
+				return Failure<TPublicRef>(WrongDevice());
+			}
+			if (auto Status = Validate(Desc); !Status)
+			{
+				return Failure<TPublicRef>(eastl::move(Status));
+			}
+			if (const auto* Texture = Cast<FArdaTexture>(Resource.Get());
+			    Texture && !HasAnyFlags(Texture->mDesc.mUsage, RequiredTextureUsage))
+			{
+				return Failure<TPublicRef>(Invalid(UsageError));
+			}
+			return {TPublicRef(new TViewImpl(Resource, Desc, &Device, Tracker)), {}};
+		}
+	}
+
 	TArdaRHIResult<eastl::vector<FArdaProviderRayTracingGeometry>> ResolveRayTracingGeometries(
 	    FArdaRHIDeviceImpl& Device,
 	    const eastl::vector<FArdaRHIRayTracingGeometryDesc>& Geometries)
@@ -13,45 +60,21 @@ namespace arda::detail
 		{
 			FArdaProviderRayTracingGeometry Resolved;
 			Resolved.mDesc = Geometry;
-			if (Geometry.mIndexBuffer)
+			if (!ResolveOwnedOptional<FArdaBuffer>(Device, Geometry.mIndexBuffer, Resolved.mIndexBuffer) ||
+			    !ResolveOwnedOptional<FArdaBuffer>(Device,
+			        Geometry.mVertexOrAABBBuffer,
+			        Resolved.mVertexOrAABBBuffer) ||
+			    !ResolveOwnedOptional<FArdaBuffer>(Device,
+			        Geometry.mOpacityMicromapIndexBuffer,
+			        Resolved.mOpacityMicromapIndexBuffer) ||
+			    !ResolveOwnedOptional<FArdaOpacityMicromap>(Device,
+			        Geometry.mOpacityMicromap,
+			        Resolved.mOpacityMicromap))
 			{
-				auto* Buffer = Cast<FArdaBuffer>(Geometry.mIndexBuffer.Get());
-				if (!Buffer || !Device.Owns(Buffer))
-				{
-					return Failure<eastl::vector<FArdaProviderRayTracingGeometry>>(WrongDevice());
-				}
-				Resolved.mIndexBuffer = Buffer->mNative;
-			}
-			if (Geometry.mVertexOrAABBBuffer)
-			{
-				auto* Buffer = Cast<FArdaBuffer>(Geometry.mVertexOrAABBBuffer.Get());
-				if (!Buffer || !Device.Owns(Buffer))
-				{
-					return Failure<eastl::vector<FArdaProviderRayTracingGeometry>>(WrongDevice());
-				}
-				Resolved.mVertexOrAABBBuffer = Buffer->mNative;
-			}
-			if (Geometry.mOpacityMicromapIndexBuffer)
-			{
-				auto* Buffer = Cast<FArdaBuffer>(Geometry.mOpacityMicromapIndexBuffer.Get());
-				if (!Buffer || !Device.Owns(Buffer))
-				{
-					return Failure<eastl::vector<FArdaProviderRayTracingGeometry>>(WrongDevice());
-				}
-				Resolved.mOpacityMicromapIndexBuffer = Buffer->mNative;
-			}
-			if (Geometry.mOpacityMicromap)
-			{
-				auto* Micromap = Cast<FArdaOpacityMicromap>(Geometry.mOpacityMicromap.Get());
-				if (!Micromap || !Device.Owns(Micromap))
-				{
-					return Failure<eastl::vector<FArdaProviderRayTracingGeometry>>(WrongDevice());
-				}
-				Resolved.mOpacityMicromap = Micromap->mNative;
+				return Failure<eastl::vector<FArdaProviderRayTracingGeometry>>(WrongDevice());
 			}
 
-			// Facade references are intentionally stripped at the
-			// provider-neutral/native boundary.
+			// Strip facade references at the provider-neutral/native boundary.
 			Resolved.mDesc.mIndexBuffer = {};
 			Resolved.mDesc.mVertexOrAABBBuffer = {};
 			Resolved.mDesc.mOpacityMicromap = {};
@@ -61,40 +84,50 @@ namespace arda::detail
 		return {eastl::move(Native), {}};
 	}
 
+	FArdaRHIStatus FArdaRHIDeviceImpl::ValidateCudaTextureAccess(const FArdaRHITextureDesc& Desc) const
+	{
+		if (!Desc.mbCudaInterop)
+		{
+			return {};
+		}
+		const auto Cuda = GetCudaCapabilities();
+		if ((Desc.mDimension == EArdaRHITextureDimension::Texture1DArray ||
+		        Desc.mDimension == EArdaRHITextureDimension::Texture2DArray) &&
+		    !Cuda.mbLayeredSurfaceAccess)
+		{
+			return Unsupported("Layered CUDA surfaces are not qualified in this execution mode.");
+		}
+		if (!Cuda)
+		{
+			return Unsupported(Cuda.mUnavailableReason.c_str());
+		}
+		if (!Cuda.mbSurfaceAccess)
+		{
+			return Unsupported(Cuda.mSurfaceUnavailableReason.c_str());
+		}
+		return ValidateArdaCudaTexture(Desc);
+	}
+
+	FArdaRHIStatus FArdaRHIDeviceImpl::ValidateCudaBufferAccess(const FArdaRHIBufferDesc& Desc) const
+	{
+		if (!Desc.mbCudaInterop)
+		{
+			return {};
+		}
+		const auto Cuda = GetCudaCapabilities();
+		return Cuda ? ValidateArdaCudaBuffer(Desc) : Unsupported(Cuda.mUnavailableReason.c_str());
+	}
+
 	TArdaRHIResult<FArdaRHITextureRef> FArdaRHIDeviceImpl::CreateTexture(const FArdaRHITextureDesc& Desc)
 	{
-		if (Desc.mbCudaInterop)
+		if (auto Status = ValidateCudaTextureAccess(Desc); !Status)
 		{
-			if ((Desc.mDimension == EArdaRHITextureDimension::Texture1DArray ||
-			        Desc.mDimension == EArdaRHITextureDimension::Texture2DArray) &&
-			    !GetCudaCapabilities().mbLayeredSurfaceAccess)
-			{
-				return Failure<FArdaRHITextureRef>(
-				    Unsupported("Layered CUDA surfaces are not qualified in this execution mode."));
-			}
-			if (!GetCudaCapabilities())
-			{
-				return UnsupportedResult<FArdaRHITextureRef>(GetCudaCapabilities().mUnavailableReason.c_str());
-			}
-			if (!GetCudaCapabilities().mbSurfaceAccess)
-			{
-				return UnsupportedResult<FArdaRHITextureRef>(GetCudaCapabilities().mSurfaceUnavailableReason.c_str());
-			}
-			if (auto Status = ValidateArdaCudaTexture(Desc); !Status)
-			{
-				return Failure<FArdaRHITextureRef>(Status);
-			}
+			return Failure<FArdaRHITextureRef>(eastl::move(Status));
 		}
 		if (auto Status = ValidateResourceCapabilities(Desc, GetCapabilities(), QueryFormatSupport(Desc.mFormat));
 		    !Status)
 		{
 			return Failure<FArdaRHITextureRef>(eastl::move(Status));
-		}
-		if (Desc.mbTiled &&
-		    !(mDevice->GetCapabilities().mResidency.mbReservedTexture2D ||
-		        mDevice->GetCapabilities().mResidency.mbReservedTexture3D))
-		{
-			return UnsupportedResult<FArdaRHITextureRef>("Tiled textures are unsupported by the backend providers.");
 		}
 		auto Native = mAllocator.CreateTexture(Desc);
 		if (!Native)
@@ -104,49 +137,16 @@ namespace arda::detail
 		return {FArdaRHITextureRef(new FArdaTexture(Desc, eastl::move(Native.mValue), this, mLifetimeTracker)), {}};
 	}
 
-	TArdaRHIResult<FArdaRHITextureReferenceRef> FArdaRHIDeviceImpl::CreateTextureReference(
-	    const FArdaRHITextureRef& Texture)
-	{
-		if (!IsOwned(Texture))
-		{
-			return Failure<FArdaRHITextureReferenceRef>(WrongDevice());
-		}
-		return {FArdaRHITextureReferenceRef(new FArdaTextureReference(Texture, this, mLifetimeTracker)), {}};
-	}
-
-	FArdaRHIStatus FArdaRHIDeviceImpl::SetTextureReference(const FArdaRHITextureReferenceRef& Reference,
-	    const FArdaRHITextureRef& Texture)
-	{
-		auto* Native = Cast<FArdaTextureReference>(Reference.Get());
-		if (!Native || !Owns(Native) || !IsOwned(Texture))
-		{
-			return WrongDevice();
-		}
-		Native->mTexture = Texture;
-		return {};
-	}
-
 	TArdaRHIResult<FArdaRHIBufferRef> FArdaRHIDeviceImpl::CreateBuffer(const FArdaRHIBufferDesc& Desc)
 	{
-		if (Desc.mbCudaInterop)
+		if (auto Status = ValidateCudaBufferAccess(Desc); !Status)
 		{
-			if (!GetCudaCapabilities())
-			{
-				return UnsupportedResult<FArdaRHIBufferRef>(GetCudaCapabilities().mUnavailableReason.c_str());
-			}
-			if (auto Status = ValidateArdaCudaBuffer(Desc); !Status)
-			{
-				return Failure<FArdaRHIBufferRef>(Status);
-			}
+			return Failure<FArdaRHIBufferRef>(eastl::move(Status));
 		}
 		if (auto Status = ValidateResourceCapabilities(Desc, GetCapabilities(), QueryFormatSupport(Desc.mFormat));
 		    !Status)
 		{
 			return Failure<FArdaRHIBufferRef>(eastl::move(Status));
-		}
-		if (Desc.mbTiled && !mDevice->GetCapabilities().mResidency.mbReservedBuffers)
-		{
-			return UnsupportedResult<FArdaRHIBufferRef>("Sparse buffers are unsupported by this device.");
 		}
 		auto Native = mAllocator.CreateBuffer(Desc);
 		if (!Native)
@@ -156,52 +156,66 @@ namespace arda::detail
 		return {FArdaRHIBufferRef(new FArdaBuffer(Desc, eastl::move(Native.mValue), this, mLifetimeTracker)), {}};
 	}
 
-	TArdaRHIResult<FArdaRHIUniformBufferRef> FArdaRHIDeviceImpl::CreateUniformBuffer(
-	    const FArdaRHIUniformBufferDesc& Desc,
-	    const void* InitialData)
+	TArdaRHIResult<FArdaRHISamplerRef> FArdaRHIDeviceImpl::CreateSampler(const FArdaRHISamplerDesc& Desc)
 	{
-		if (Desc.mByteSize == 0)
+		if (auto Status = Validate(Desc); !Status)
 		{
-			return Failure<FArdaRHIUniformBufferRef>(Invalid("Uniform buffer size must be non-zero."));
+			return Failure<FArdaRHISamplerRef>(eastl::move(Status));
 		}
-		FArdaRHIBufferDesc BufferDesc;
-		BufferDesc.mByteSize = Desc.mByteSize;
-		BufferDesc.mMaxVersions = Desc.mMaxVersions;
-		BufferDesc.mUsage = EArdaRHIBufferUsage::Constant;
-		BufferDesc.mInitialState = EArdaRHIResourceState::ConstantBuffer;
-		BufferDesc.mbKeepInitialState = true;
-		BufferDesc.mDebugName = Desc.mDebugName;
-		auto Buffer = CreateBuffer(BufferDesc);
-		if (!Buffer)
+		std::lock_guard<std::mutex> Lock(mCacheMutex);
+		if (auto Existing = mSamplerCache.Find(Desc))
 		{
-			return Failure<FArdaRHIUniformBufferRef>(eastl::move(Buffer.mStatus));
+			return {Existing, {}};
 		}
-		if (InitialData)
+		auto Native = mDevice->CreateSampler(Desc);
+		if (!Native)
 		{
-			auto Commands = CreateCommandList(EArdaRHIQueueType::Graphics, true);
-			if (!Commands)
-			{
-				return Failure<FArdaRHIUniformBufferRef>(eastl::move(Commands.mStatus));
-			}
-			if (auto Status = Commands.mValue->Open(); !Status)
-			{
-				return Failure<FArdaRHIUniformBufferRef>(eastl::move(Status));
-			}
-			if (auto Status = Commands.mValue->WriteBuffer(*Buffer.mValue, InitialData, Desc.mByteSize); !Status)
-			{
-				return Failure<FArdaRHIUniformBufferRef>(eastl::move(Status));
-			}
-			if (auto Status = Commands.mValue->Close(); !Status)
-			{
-				return Failure<FArdaRHIUniformBufferRef>(eastl::move(Status));
-			}
-			auto Submitted = ExecuteCommandList(Commands.mValue);
-			if (!Submitted)
-			{
-				return Failure<FArdaRHIUniformBufferRef>(eastl::move(Submitted.mStatus));
-			}
+			return Failure<FArdaRHISamplerRef>(eastl::move(Native.mStatus));
 		}
-		return {FArdaRHIUniformBufferRef(new FArdaUniformBuffer(Desc, Buffer.mValue, this, mLifetimeTracker)), {}};
+		FArdaRHISamplerRef Result(new FArdaSampler(Desc, eastl::move(Native.mValue), this, mLifetimeTracker));
+		mSamplerCache.Insert(Desc, Result);
+		return {Result, {}};
+	}
+
+	TArdaRHIResult<FArdaRHIFramebufferRef> FArdaRHIDeviceImpl::CreateFramebuffer(const FArdaRHIFramebufferDesc& Desc)
+	{
+		if (auto Status = Validate(Desc); !Status)
+		{
+			return Failure<FArdaRHIFramebufferRef>(eastl::move(Status));
+		}
+		FArdaProviderFramebufferCreateInfo Info{Desc};
+		Info.mColors.reserve(Desc.mColorAttachments.size());
+		for (const auto& Target : Desc.mColorAttachments)
+		{
+			auto* Texture = Cast<FArdaTexture>(Target.mTexture.Get());
+			if (!Texture || !Owns(Texture))
+			{
+				return Failure<FArdaRHIFramebufferRef>(WrongDevice());
+			}
+			Info.mColors.push_back({Target, Texture->mNative});
+		}
+		if (Desc.mDepthAttachment.mTexture)
+		{
+			auto* Texture = Cast<FArdaTexture>(Desc.mDepthAttachment.mTexture.Get());
+			if (!Texture || !Owns(Texture))
+			{
+				return Failure<FArdaRHIFramebufferRef>(WrongDevice());
+			}
+			Info.mDepth = {Desc.mDepthAttachment, Texture->mNative};
+		}
+		const uint32_t MaxAttachments = GetCapabilities().mLimits.mMaxColorAttachments;
+		if (MaxAttachments && Desc.mColorAttachments.size() > MaxAttachments)
+		{
+			return Failure<FArdaRHIFramebufferRef>(
+			    Unsupported("Framebuffer exceeds the device color-attachment limit."));
+		}
+		auto Native = mDevice->CreateFramebuffer(Info);
+		if (!Native)
+		{
+			return Failure<FArdaRHIFramebufferRef>(eastl::move(Native.mStatus));
+		}
+		return {FArdaRHIFramebufferRef(new FArdaFramebuffer(Desc, eastl::move(Native.mValue), this, mLifetimeTracker)),
+		    {}};
 	}
 
 	TArdaRHIResult<FArdaRHIStagingTextureRef> FArdaRHIDeviceImpl::CreateStagingTexture(
@@ -257,43 +271,24 @@ namespace arda::detail
 	    const TArdaRHIRef<IArdaRHIResource>& Resource,
 	    const FArdaRHIViewDesc& Desc)
 	{
-		auto* Native = Cast<FArdaResource>(Resource.Get());
-		if (!Native || !Owns(Native) || (!Cast<FArdaTexture>(Resource.Get()) && !Cast<FArdaBuffer>(Resource.Get())))
-		{
-			return Failure<FArdaRHIShaderResourceViewRef>(WrongDevice());
-		}
-		if (auto Status = Validate(Desc); !Status)
-		{
-			return Failure<FArdaRHIShaderResourceViewRef>(eastl::move(Status));
-		}
-		if (const auto* Texture = Cast<FArdaTexture>(Resource.Get());
-		    Texture && !HasAnyFlags(Texture->mDesc.mUsage, EArdaRHITextureUsage::ShaderResource))
-		{
-			return Failure<FArdaRHIShaderResourceViewRef>(Invalid("Texture SRVs require ShaderResource usage."));
-		}
-		return {FArdaRHIShaderResourceViewRef(new FArdaShaderResourceView(Resource, Desc, this, mLifetimeTracker)), {}};
+		return CreateResourceViewImpl<FArdaShaderResourceView, FArdaRHIShaderResourceViewRef>(*this,
+		    Resource,
+		    Desc,
+		    EArdaRHITextureUsage::ShaderResource,
+		    "Texture SRVs require ShaderResource usage.",
+		    mLifetimeTracker);
 	}
 
 	TArdaRHIResult<FArdaRHIUnorderedAccessViewRef> FArdaRHIDeviceImpl::CreateUnorderedAccessView(
 	    const TArdaRHIRef<IArdaRHIResource>& Resource,
 	    const FArdaRHIViewDesc& Desc)
 	{
-		auto* Native = Cast<FArdaResource>(Resource.Get());
-		if (!Native || !Owns(Native) || (!Cast<FArdaTexture>(Resource.Get()) && !Cast<FArdaBuffer>(Resource.Get())))
-		{
-			return Failure<FArdaRHIUnorderedAccessViewRef>(WrongDevice());
-		}
-		if (auto Status = Validate(Desc); !Status)
-		{
-			return Failure<FArdaRHIUnorderedAccessViewRef>(eastl::move(Status));
-		}
-		if (const auto* Texture = Cast<FArdaTexture>(Resource.Get());
-		    Texture && !HasAnyFlags(Texture->mDesc.mUsage, EArdaRHITextureUsage::UnorderedAccess))
-		{
-			return Failure<FArdaRHIUnorderedAccessViewRef>(Invalid("Texture UAVs require UnorderedAccess usage."));
-		}
-		return {FArdaRHIUnorderedAccessViewRef(new FArdaUnorderedAccessView(Resource, Desc, this, mLifetimeTracker)),
-		    {}};
+		return CreateResourceViewImpl<FArdaUnorderedAccessView, FArdaRHIUnorderedAccessViewRef>(*this,
+		    Resource,
+		    Desc,
+		    EArdaRHITextureUsage::UnorderedAccess,
+		    "Texture UAVs require UnorderedAccess usage.",
+		    mLifetimeTracker);
 	}
 
 	TArdaRHIResult<FArdaRHISamplerFeedbackTextureRef> FArdaRHIDeviceImpl::CreateSamplerFeedbackTexture(
@@ -338,11 +333,12 @@ namespace arda::detail
 		{
 			return Failure<FArdaRHISamplerFeedbackTextureRef>(eastl::move(Native.mStatus));
 		}
-		auto* Feedback =
-		    new FArdaSamplerFeedbackTexture(Desc, PairedTextureRef, eastl::move(Native.mValue), this, mLifetimeTracker);
-		Feedback->mFacadeState = Desc.mInitialState;
-		Feedback->mbFacadeStateKnown = true;
-		return {FArdaRHISamplerFeedbackTextureRef(Feedback), {}};
+		return {FArdaRHISamplerFeedbackTextureRef(new FArdaSamplerFeedbackTexture(Desc,
+		            PairedTextureRef,
+		            eastl::move(Native.mValue),
+		            this,
+		            mLifetimeTracker)),
+		    {}};
 	}
 
 	TArdaRHIResult<FArdaRHIAccelStructMemoryRequirements> FArdaRHIDeviceImpl::GetAccelStructBuildMemoryRequirements(

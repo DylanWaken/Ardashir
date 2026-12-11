@@ -33,11 +33,6 @@ namespace arda
 		/** Stores the local binding layout. */
 		FArdaRHIBindingLayoutRef mLocalBindingLayout;
 
-		/**
-         * Compares two values for equality.
-         * @param O The o.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		bool operator==(const FArdaRHIRayTracingPipelineShaderDesc& O) const noexcept
 		{
 			return mExportName == O.mExportName && mShader == O.mShader && mLocalBindingLayout == O.mLocalBindingLayout;
@@ -60,11 +55,6 @@ namespace arda
 		/** Stores the procedural primitive. */
 		bool mbProceduralPrimitive = false;
 
-		/**
-         * Compares two values for equality.
-         * @param O The o.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		bool operator==(const FArdaRHIRayTracingHitGroupDesc& O) const noexcept
 		{
 			return mExportName == O.mExportName && mClosestHitShader == O.mClosestHitShader &&
@@ -100,11 +90,6 @@ namespace arda
 		/** Stores the debug name. */
 		eastl::string mDebugName;
 
-		/**
-         * Compares two values for equality.
-         * @param O The o.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		bool operator==(const FArdaRHIRayTracingPipelineDesc& O) const noexcept
 		{
 			return mShaders == O.mShaders && mHitGroups == O.mHitGroups &&
@@ -122,10 +107,6 @@ namespace arda
 	class IArdaRHIRayTracingPipeline : public virtual IArdaRHIResource
 	{
 	public:
-		/**
-         * Returns the desc.
-         * @return A reference to the requested value.
-         */
 		[[nodiscard]] virtual const FArdaRHIRayTracingPipelineDesc& GetDesc() const noexcept = 0;
 	};
 
@@ -142,31 +123,11 @@ namespace arda
 	// Descriptor hashing and validation
 	// ================================
 
-	/**
-     * Tests for the requested h value.
-     * @param Value The value.
-     * @return The requested numeric value.
-     */
 	[[nodiscard]] size_t HashValue(const FArdaRHIRayTracingPipelineShaderDesc& Value) noexcept;
 
-	/**
-     * Tests for the requested h value.
-     * @param Value The value.
-     * @return The requested numeric value.
-     */
 	[[nodiscard]] size_t HashValue(const FArdaRHIRayTracingHitGroupDesc& Value) noexcept;
 
-	/**
-     * Tests for the requested h value.
-     * @param Value The value.
-     * @return The requested numeric value.
-     */
 	[[nodiscard]] size_t HashValue(const FArdaRHIRayTracingPipelineDesc& Value) noexcept;
 
-	/**
-     * Validates the descriptor.
-     * @param Value The value.
-     * @return A status describing whether the operation succeeded.
-     */
 	[[nodiscard]] FArdaRHIStatus Validate(const FArdaRHIRayTracingPipelineDesc& Value);
 }

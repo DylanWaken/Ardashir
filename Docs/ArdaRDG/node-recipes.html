@@ -132,7 +132,7 @@
 	{
 		return S;
 	}
-	if (auto S = Graph.CompileAndWait(); !S)
+	if (auto S = Graph.Compile(); !S)
 	{
 		return S;
 	}
@@ -140,7 +140,7 @@
 	// Replay the same compiled graph across frames.
 	for (unsigned Frame = 0; Frame &lt; 3; ++Frame)
 	{
-		const auto Run = Graph.ExecuteAndWait();
+		const auto Run = Graph.Execute();
 		if (!Run.mStatus)
 		{
 			return Run.mStatus;
@@ -301,7 +301,7 @@ namespace arda
 	{
 		return S;
 	}
-	if (auto S = Graph.CompileAndWait(); !S)
+	if (auto S = Graph.Compile(); !S)
 	{
 		return S;
 	}
@@ -311,7 +311,7 @@ namespace arda
 	{
 		return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState, &quot;Compilation created a native mesh PSO.&quot;);
 	}
-	if (const auto FirstRun = Graph.ExecuteAndWait(); !FirstRun.mStatus)
+	if (const auto FirstRun = Graph.Execute(); !FirstRun.mStatus)
 	{
 		return FirstRun.mStatus;
 	}
@@ -325,7 +325,7 @@ namespace arda
 	// Later frames reuse the prepared objects without further cache requests.
 	for (unsigned Frame = 1; Frame &lt; 3; ++Frame)
 	{
-		const auto Run = Graph.ExecuteAndWait();
+		const auto Run = Graph.Execute();
 		if (!Run.mStatus)
 		{
 			return Run.mStatus;
@@ -418,7 +418,7 @@ namespace arda
 	FArdaDependencyNodeRequirements FArdaMeshTriangleNode::GetRequirements(const FArdaParameters&amp;)
 	{
 		FArdaDependencyNodeRequirements R;
-		R.mFeatures.Require("shader.mesh");
+		R.mFeatures.Require(&quot;shader.mesh&quot;);
 		return R;
 	}
 
@@ -530,7 +530,7 @@ namespace arda
 	{
 		return S;
 	}
-	if (auto S = Graph.CompileAndWait(); !S)
+	if (auto S = Graph.Compile(); !S)
 	{
 		return S;
 	}
@@ -541,7 +541,7 @@ namespace arda
 	{
 		return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState, &quot;Compilation created a native raster PSO.&quot;);
 	}
-	if (const auto FirstRun = Graph.ExecuteAndWait(); !FirstRun.mStatus)
+	if (const auto FirstRun = Graph.Execute(); !FirstRun.mStatus)
 	{
 		return FirstRun.mStatus;
 	}
@@ -564,7 +564,7 @@ namespace arda
 	// Later frames reuse the prepared objects without further cache requests.
 	for (unsigned Frame = 1; Frame &lt; 3; ++Frame)
 	{
-		const auto Run = Graph.ExecuteAndWait();
+		const auto Run = Graph.Execute();
 		if (!Run.mStatus)
 		{
 			return Run.mStatus;
@@ -996,7 +996,7 @@ namespace arda
 	{
 		return S;
 	}
-	if (auto S = Graph.CompileAndWait(); !S)
+	if (auto S = Graph.Compile(); !S)
 	{
 		return S;
 	}
@@ -1004,7 +1004,7 @@ namespace arda
 	// Replay the same compiled graph across frames.
 	for (unsigned Frame = 0; Frame &lt; 3; ++Frame)
 	{
-		const auto Run = Graph.ExecuteAndWait();
+		const auto Run = Graph.Execute();
 		if (!Run.mStatus)
 		{
 			return Run.mStatus;
@@ -1092,7 +1092,7 @@ namespace arda
 	FArdaDependencyNodeRequirements FArdaWorkWriteNode::GetRequirements(const FArdaParameters&amp;)
 	{
 		FArdaDependencyNodeRequirements R;
-		R.mFeatures.Require("work-graph.dispatch");
+		R.mFeatures.Require(&quot;work-graph.dispatch&quot;);
 		return R;
 	}
 
@@ -1158,50 +1158,29 @@ namespace arda
 namespace arda
 {
 	class FArdaPixelSortSortNode final
-	    : public TArdaNodeDefinition&lt;FArdaPixelSortSortNode, FArdaPixelSortSortParameters, EArdaNodeType::Cuda&gt;
+	    : public TArdaNodeDefinition&lt;FArdaPixelSortSortNode, FArdaPixelSortSortParameters, EArdaNodeType::Native&gt;
 	{
 	public:
-		struct FArdaState;
 		static FArdaDependencyNodeMetadata GetMetadata();
-		static bool UsesComputeAlternative(const IArdaRHIDevice* Device);
+		static TArdaRHIResult&lt;EArdaNativeExecutionMode&gt; SelectNativeExecutionMode(
+		    const FArdaNativeComputeContext&amp; Context,
+		    eastl::string&amp; ProviderId);
 		static FArdaRHIStatus DeclareResources(FArdaDependencyResourceContext&amp; C, FArdaParameters&amp; P);
 		static eastl::string GetCanonicalKey(const FArdaParameters&amp; Parameters);
 		static FArdaRHIStatus Validate(const FArdaParameters&amp; Parameters);
-		static TArdaRHIResult&lt;eastl::shared_ptr&lt;const FArdaState&gt;&gt; Prepare(FArdaRHIDeviceRef Device);
-		static FArdaRHIStatus PrepareCuda(FArdaDependencyExecutionContext&amp; Context,
-		    const FArdaParameters&amp; Parameters,
-		    const FArdaState&amp; State,
-		    FArdaInstanceState&amp; Instance,
-		    FArdaCudaSequence&amp; Sequence);
-		static FArdaRHIStatus RecordComputeAlternative(FArdaDependencyExecutionContext&amp; Context,
+		static TArdaRHIResult&lt;FArdaNativeComputePlan&gt; PrepareNative(FArdaDependencyExecutionContext&amp; Context,
 		    const FArdaParameters&amp; Parameters,
 		    const FArdaState&amp; State,
 		    FArdaInstanceState&amp; Instance);
 	};
 
 	ARDA_DECLARE_GRAPH_NODE(FArdaPixelSortSortNode, PixelSortSort);
-}</code></pre></details><details><summary>ArdaPixelSortSortNode.cpp</summary><p><a href="Examples/Reference/ArdaPixelSortSortNode.cpp">Source file</a></p><pre><code>#include &quot;ArdaExampleNodeState.h&quot;
-#include &quot;Nodes/ArdaPixelSortSortNode.h&quot;
+}</code></pre></details><details><summary>ArdaPixelSortSortNode.cpp</summary><p><a href="Examples/Reference/ArdaPixelSortSortNode.cpp">Source file</a></p><pre><code>#include &quot;Nodes/ArdaPixelSortSortNode.h&quot;
 #include &quot;ArdaPixelSortNodeInternal.h&quot;
-#include &quot;Nodes/ArdaPixelSortOperand.h&quot;
-#include &quot;NativeCompute/ArdaNativeCompute.h&quot;
 
 namespace arda
 {
 	ARDA_DEFINE_GRAPH_NODE(FArdaPixelSortSortNode, PixelSortSort);
-
-	struct FArdaPixelSortSortNode::FArdaState
-	{
-		FArdaRHIDeviceRef mDevice;
-		eastl::shared_ptr&lt;const FArdaNativeComputeRegistry&gt; mRegistry;
-
-		FArdaRHIStatus Initialize()
-		{
-			auto Registry = GetPixelSortRegistry();
-			mRegistry = eastl::move(Registry.mValue);
-			return eastl::move(Registry.mStatus);
-		}
-	};
 
 	FArdaRHIStatus FArdaPixelSortSortNode::DeclareResources(FArdaDependencyResourceContext&amp; C, FArdaParameters&amp; P)
 	{
@@ -1214,9 +1193,15 @@ namespace arda
 		return C.Texture(P.mSorted, &quot;Output&quot;, D);
 	}
 
-	bool FArdaPixelSortSortNode::UsesComputeAlternative(const IArdaRHIDevice* Device)
+	TArdaRHIResult&lt;EArdaNativeExecutionMode&gt; FArdaPixelSortSortNode::SelectNativeExecutionMode(
+	    const FArdaNativeComputeContext&amp; Context,
+	    eastl::string&amp; ProviderId)
 	{
-		return Device &amp;&amp; CheckPixelSortNativeSupport(Device).mCode == EArdaRHIResult::Unsupported;
+		if (auto Status = EnsurePixelSortOperandRegistered(); !Status)
+		{
+			return {{}, eastl::move(Status)};
+		}
+		return GetArdaNativeComputeRegistry().QueryExecutionMode(ArdaPixelSortOperandId, Context, &amp;ProviderId);
 	}
 
 	FArdaDependencyNodeMetadata FArdaPixelSortSortNode::GetMetadata()
@@ -1245,52 +1230,18 @@ namespace arda
 		return ValidatePixelSortExtent(P.mWidth, P.mHeight);
 	}
 
-	TArdaRHIResult&lt;eastl::shared_ptr&lt;const FArdaPixelSortSortNode::FArdaState&gt;&gt; FArdaPixelSortSortNode::Prepare(
-	    FArdaRHIDeviceRef Device)
-	{
-		return PrepareExampleNodeState&lt;FArdaState&gt;(eastl::move(Device));
-	}
-
-	namespace
-	{
-		TArdaRHIResult&lt;FArdaNativeInvocation&gt; MakeNodeInvocation(FArdaDependencyExecutionContext&amp; C,
-		    const FArdaPixelSortSortParameters&amp; P)
-		{
-			FArdaPixelSortParameters Host;
-			if (auto Status = ResolveNodeCudaParameters(C, P, Host); !Status)
-			{
-				return {{}, eastl::move(Status)};
-			}
-			Host.mWidth = P.mWidth;
-			Host.mHeight = P.mHeight;
-			Host.mChannel = P.mInput-&gt;mChannel;
-			Host.mThreshold = P.mInput-&gt;mThreshold;
-			return MakePixelSortInvocation(Host);
-		}
-	}
-
-	FArdaRHIStatus FArdaPixelSortSortNode::PrepareCuda(FArdaDependencyExecutionContext&amp; C,
+	TArdaRHIResult&lt;FArdaNativeComputePlan&gt; FArdaPixelSortSortNode::PrepareNative(FArdaDependencyExecutionContext&amp; C,
 	    const FArdaParameters&amp; P,
-	    const FArdaState&amp; Prepared,
-	    FArdaInstanceState&amp;,
-	    FArdaCudaSequence&amp; Sequence)
-	{
-		auto Invocation = MakeNodeInvocation(C, P);
-		return Invocation ? C.AppendNativeCudaCompute(Sequence, *Prepared.mRegistry, ArdaPixelSortOperandId, Invocation.mValue)
-		                  : Invocation.mStatus;
-	}
-
-	FArdaRHIStatus FArdaPixelSortSortNode::RecordComputeAlternative(FArdaDependencyExecutionContext&amp; C,
-	    const FArdaParameters&amp; P,
-	    const FArdaState&amp; Prepared,
+	    const FArdaState&amp;,
 	    FArdaInstanceState&amp;)
 	{
-		auto Invocation = MakeNodeInvocation(C, P);
-		return Invocation ? C.RecordNativeCompute(*Prepared.mRegistry,
-		                        ArdaPixelSortOperandId,
-		                        Invocation.mValue,
-		                        EArdaNativeComputePreference::ShaderOnly)
-		                  : Invocation.mStatus;
+		const auto Invocation = MakePixelSortInvocation(C.GetTexture(P.mNoise),
+		    C.GetTexture(P.mSorted),
+		    {P.mWidth, P.mHeight, P.mInput-&gt;mChannel, P.mInput-&gt;mThreshold});
+		return C.PrepareNativeCompute(GetArdaNativeComputeRegistry(),
+		    ArdaPixelSortOperandId,
+		    Invocation,
+		    EArdaNativeComputePreference::PreferNative);
 	}
 }</code></pre></details><p>Use the same parameter schema for both implementations so the graph can validate the texture accesses. A staging copy, when needed, is an explicit graph operation.</p></section>
 <section id="ray"><h2>Ray tracing and automatic shader tables</h2><p>Build and run from a repository checkout with Visual Studio x64 build tools: <code>python Scripts/Examples/RunCornellBox.py vulkan</code>. This configures and builds the <code>CornellBox</code> CMake target with its shared example nodes, public/private include paths, PCH, shader mappings and GLFW support. A ray-tracing-capable device is required; use <code>d3d12</code> for the other backend. The launcher runs the complete renderer. The trace excerpts alone require the surrounding example target.</p><p>Documentation snapshots provide the missing authoring context: <a href="Examples/Reference/ArdaCornellNodeParameters.h">graph parameters and frame data</a>, <a href="Examples/Reference/ArdaCornellNodeInternal.h">private node helpers</a>, <a href="Examples/Reference/ArdaCornellBoxPch.h">PCH includes</a> and <a href="Examples/Reference/CornellPathTracer.hlsl">ray shader code</a>. The target maps <code>/ArdaTests/CornellBox</code> to its node shader directory; do not treat that virtual shader path as a filesystem root.</p><p>The Cornell trace class privately registers ray generation, miss and closest-hit shaders. It names the ray exports and hit group, declares radiance output and maps shader metadata to TLAS, scene buffers and frame constants. The renderer does not allocate a shader table. With one ray-generation export, first-submission preparation creates a table containing that export followed by all miss, hit-group and callable records in the resolved pipeline's deterministic order.</p><p>Use <code>FArdaCornellTraceNode::Register()</code> for discovery or <code>CornellTrace(Edit, Parameters)</code> for automatic registration. The <a href="Examples/Reference/ArdaCornellBoxRenderer.cpp">complete Cornell renderer</a> imports persistent geometry and acceleration structures, attaches UploadFrame, BuildTLAS, Trace, Accumulate and Present, and wires their declared outputs. BuildTLAS executes every graph call. Its TLAS write orders Trace's TLAS read even if the builder is attached later. BLAS construction/compaction and geometry uploads remain separate operations with their own dependencies.</p><details><summary>ArdaCornellTraceNode.h</summary><p><a href="Examples/Reference/ArdaCornellTraceNode.h">Source file</a></p><pre><code>#pragma once
@@ -1307,7 +1258,7 @@ namespace arda
 		ARDA_SHADER_BUFFER_SRV(mMaterials, 3, 0, arda::EArdaRHIShaderStage::AllRayTracing)                             \
 		ARDA_SHADER_BUFFER_UAV(mSampleRadiance, 0, 0, arda::EArdaRHIShaderStage::AllRayTracing)                        \
 		ARDA_SHADER_BUFFER_UAV(mSampleGuides, 1, 0, arda::EArdaRHIShaderStage::AllRayTracing)                          \
-		ARDA_SHADER_UNIFORM_BUFFER(mFrame, 0, 0, arda::EArdaRHIShaderStage::AllRayTracing)                             \
+		ARDA_SHADER_CONSTANT_BUFFER(mFrame, 0, 0, arda::EArdaRHIShaderStage::AllRayTracing)                            \
 	ARDA_END_SHADER_PARAMETER_STRUCT()
 
 	class FArdaCornellRayGenerationShader final : public arda::FArdaGlobalShader
@@ -1473,9 +1424,9 @@ namespace arda
 	FArdaDependencyNodeRequirements FArdaCornellTraceNode::GetRequirements(const FArdaParameters&amp;)
 	{
 		FArdaDependencyNodeRequirements R;
-		R.mFeatures.Require("ray-tracing.pipeline");
-		R.mFeatures.Require("ray-tracing.acceleration-structure");
-		R.mFeatures.Require("ray-tracing.persistent-shader-tables");
+		R.mFeatures.Require(&quot;ray-tracing.pipeline&quot;);
+		R.mFeatures.Require(&quot;ray-tracing.acceleration-structure&quot;);
+		R.mFeatures.Require(&quot;ray-tracing.persistent-shader-tables&quot;);
 		return R;
 	}
 

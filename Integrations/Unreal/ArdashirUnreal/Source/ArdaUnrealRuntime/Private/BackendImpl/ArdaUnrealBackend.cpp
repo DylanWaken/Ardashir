@@ -501,19 +501,10 @@ namespace arda
 			    const FArdaRHITextureSlice& DestinationSlice,
 			    const FArdaProviderObjectRef& Source,
 			    const FArdaRHITextureDesc& SourceDesc,
-			    const FArdaRHITextureSlice& SourceSlice) override
+			    const FArdaRHITextureSlice& SourceSlice,
+			    const FArdaRHITextureCopyExtent& Extent) override
 			{
 				if (auto Status = RequireOpen(); !Status)
-				{
-					return Status;
-				}
-				FArdaRHITextureCopyExtent Extent;
-				if (auto Status = ResolveArdaRHITextureCopyExtent(DestinationDesc,
-				        DestinationSlice,
-				        SourceDesc,
-				        SourceSlice,
-				        Extent);
-				    !Status)
 				{
 					return Status;
 				}
@@ -534,7 +525,7 @@ namespace arda
 				if (mbDeferred)
 				{
 					mOperations.push_back(
-					    [this, Destination, DestinationDesc, DestinationSlice, Source, SourceDesc, SourceSlice]()
+					    [this, Destination, DestinationDesc, DestinationSlice, Source, SourceDesc, SourceSlice, Extent]()
 					    {
 						    TGuardValue<bool> BarrierGuard(mbAutomaticBarriers, false);
 						    return CopyTexture(Destination,
@@ -542,7 +533,8 @@ namespace arda
 						        DestinationSlice,
 						        Source,
 						        SourceDesc,
-						        SourceSlice);
+						        SourceSlice,
+						        Extent);
 					    });
 					return {};
 				}

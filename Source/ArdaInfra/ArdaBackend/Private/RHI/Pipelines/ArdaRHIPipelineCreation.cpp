@@ -1,4 +1,3 @@
-#include <mutex>
 #include "RHI/Device/ArdaRHIDeviceImpl.h"
 
 namespace arda::detail
@@ -138,8 +137,7 @@ namespace arda::detail
 			return Failure<FArdaRHIMeshletPipelineRef>(Status);
 		}
 		if (!ResolveShader(Desc.mAmplificationShader, Info.mAmplificationShader) ||
-		    !ResolveShader(Desc.mMeshShader, Info.mMeshShader) ||
-		    !ResolveShader(Desc.mPixelShader, Info.mPixelShader))
+		    !ResolveShader(Desc.mMeshShader, Info.mMeshShader) || !ResolveShader(Desc.mPixelShader, Info.mPixelShader))
 		{
 			return Failure<FArdaRHIMeshletPipelineRef>(WrongDevice());
 		}
@@ -193,9 +191,8 @@ namespace arda::detail
 			return Failure<FArdaRHIWorkGraphPipelineRef>(eastl::move(Native.mStatus));
 		}
 		const uint64_t BackingSize = Native.mValue->GetWorkGraphBackingMemorySize();
-		return {
-		    FArdaRHIWorkGraphPipelineRef(
-		        new FArdaWorkGraphPipeline(Desc, eastl::move(Native.mValue), BackingSize, this, mLifetimeTracker)),
+		return {FArdaRHIWorkGraphPipelineRef(
+		            new FArdaWorkGraphPipeline(Desc, eastl::move(Native.mValue), BackingSize, this, mLifetimeTracker)),
 		    {}};
 	}
 
@@ -209,11 +206,6 @@ namespace arda::detail
 		if (auto Status = Validate(Desc); !Status)
 		{
 			return Failure<FArdaRHIRayTracingPipelineRef>(eastl::move(Status));
-		}
-		std::lock_guard<std::mutex> Lock(mCacheMutex);
-		if (auto Existing = mRayTracingPipelineCache.Find(Desc))
-		{
-			return {Existing, {}};
 		}
 		FArdaProviderRayTracingPipelineCreateInfo Info{Desc};
 		for (const auto& ShaderDesc : Desc.mShaders)
@@ -300,44 +292,6 @@ namespace arda::detail
 		}
 		FArdaRHIRayTracingPipelineRef Result(
 		    new FArdaRayTracingPipeline(Desc, eastl::move(Native.mValue), this, mLifetimeTracker));
-		mRayTracingPipelineCache.Insert(Desc, Result);
-		return {Result, {}};
-	}
-
-	TArdaRHIResult<FArdaRHIRasterStateRef> FArdaRHIDeviceImpl::CreateRasterState(const FArdaRHIRasterState& Desc)
-	{
-		std::lock_guard<std::mutex> Lock(mCacheMutex);
-		if (auto Existing = mRasterStateCache.Find(Desc))
-		{
-			return {Existing, {}};
-		}
-		FArdaRHIRasterStateRef Result(new FArdaRasterState(Desc, this, mLifetimeTracker));
-		mRasterStateCache.Insert(Desc, Result);
-		return {Result, {}};
-	}
-
-	TArdaRHIResult<FArdaRHIBlendStateRef> FArdaRHIDeviceImpl::CreateBlendState(const FArdaRHIBlendState& Desc)
-	{
-		std::lock_guard<std::mutex> Lock(mCacheMutex);
-		if (auto Existing = mBlendStateCache.Find(Desc))
-		{
-			return {Existing, {}};
-		}
-		FArdaRHIBlendStateRef Result(new FArdaBlendState(Desc, this, mLifetimeTracker));
-		mBlendStateCache.Insert(Desc, Result);
-		return {Result, {}};
-	}
-
-	TArdaRHIResult<FArdaRHIDepthStencilStateRef> FArdaRHIDeviceImpl::CreateDepthStencilState(
-	    const FArdaRHIDepthStencilState& Desc)
-	{
-		std::lock_guard<std::mutex> Lock(mCacheMutex);
-		if (auto Existing = mDepthStateCache.Find(Desc))
-		{
-			return {Existing, {}};
-		}
-		FArdaRHIDepthStencilStateRef Result(new FArdaDepthStencilState(Desc, this, mLifetimeTracker));
-		mDepthStateCache.Insert(Desc, Result);
 		return {Result, {}};
 	}
 }

@@ -134,7 +134,7 @@ namespace arda
 			Status = Edit.Commit();
 			if (Status)
 			{
-				Status = Graph.CompileAndWait();
+				Status = Graph.Compile();
 			}
 			if (!Status)
 			{
@@ -147,7 +147,7 @@ namespace arda
 
 		// Execute compiled work before presenting and recording the next revision.
 		swapChain.PrepareSubmit();
-		const auto Result = Frame->mGraph.ExecuteAndWait();
+		const auto Result = Frame->mGraph.Execute();
 		if (!Result.mStatus)
 		{
 			mError = Result.mStatus.mMessage;
@@ -168,7 +168,7 @@ namespace arda
 			auto Status = Edit.Commit();
 			if (Status)
 			{
-				Status = Graph.CompileAndWait();
+				Status = Graph.Compile();
 			}
 			if (!Status)
 			{

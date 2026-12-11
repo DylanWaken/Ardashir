@@ -1,78 +1,67 @@
 #pragma once
 
-#include <cstdint>
-#include <filesystem>
+#include "ArdaTrace.h"
+
 #include <EASTL/string.h>
 #include <EASTL/unordered_map.h>
 #include <EASTL/vector.h>
+#include <cstdint>
+#include <filesystem>
 
 namespace arda
 {
-	/** Describes one completed CPU scope from a capture. */
+	/** Describes one completed CPU scope decoded from CpuProfiler::EventBatchV3. */
 	struct FArdaTraceScope
 	{
-		/** Identifier unique within the process. */
 		std::uint64_t mScopeId = 0;
-		/** Parent identifier, or zero for a root scope. */
 		std::uint64_t mParentScopeId = 0;
-		/** Identifier of the thread that executed the scope. */
 		std::uint32_t mThreadId = 0;
-		/** Identifier of the scope label. */
 		std::uint32_t mNameId = 0;
-		/** Scope start relative to the capture clock epoch. */
 		std::uint64_t mStartNanoseconds = 0;
-		/** Scope end relative to the capture clock epoch. */
 		std::uint64_t mEndNanoseconds = 0;
 	};
 
-	/** Describes one sampled numeric counter. */
+	/** Describes one numeric counter sample decoded from Counters::SetValueFloat. */
 	struct FArdaTraceCounter
 	{
-		/** Identifier of the thread that sampled the counter. */
 		std::uint32_t mThreadId = 0;
-		/** Identifier of the counter label. */
 		std::uint32_t mNameId = 0;
-		/** Sample timestamp relative to the capture clock epoch. */
 		std::uint64_t mTimestampNanoseconds = 0;
-		/** Sampled numeric value. */
 		double mValue = 0.0;
 	};
 
-	/** Describes one instantaneous marker. */
+	/** Describes one instantaneous bookmark decoded from Misc::Bookmark. */
 	struct FArdaTraceMarker
 	{
-		/** Identifier of the thread that emitted the marker. */
 		std::uint32_t mThreadId = 0;
-		/** Identifier of the marker label. */
 		std::uint32_t mNameId = 0;
-		/** Marker timestamp relative to the capture clock epoch. */
 		std::uint64_t mTimestampNanoseconds = 0;
 	};
 
-	/** Contains the decoded data required by an offline trace viewer. */
-	struct FArdaTraceSession
+	/** Describes one frame interval decoded from Misc::BeginFrame / EndFrame. */
+	struct FArdaTraceFrame
 	{
-		/** Steady-clock timestamp captured when recording began. */
-		std::uint64_t mOriginNanoseconds = 0;
-		/** Registered labels keyed by trace name identifier. */
-		eastl::unordered_map<std::uint32_t, eastl::string> mNames;
-		/** Display names keyed by trace thread identifier. */
-		eastl::unordered_map<std::uint32_t, eastl::string> mThreads;
-		/** Completed CPU scopes. */
-		eastl::vector<FArdaTraceScope> mScopes;
-		/** Numeric counter samples. */
-		eastl::vector<FArdaTraceCounter> mCounters;
-		/** Instantaneous markers. */
-		eastl::vector<FArdaTraceMarker> mMarkers;
+		EArdaTraceFrameType mFrameType = EArdaTraceFrameType::Game;
+		std::uint64_t mStartNanoseconds = 0;
+		std::uint64_t mEndNanoseconds = 0;
 	};
 
-	/**
-     * Reads and validates an Arda binary trace capture.
-     * @param FilePath Capture file to decode.
-     * @param OutSession Receives decoded data after complete validation.
-     * @param OutError Receives a diagnostic message when decoding fails.
-     * @return True when the complete capture was decoded successfully.
-     */
+	/** Decoded contents of an Unreal UTrace (.utrace) capture. */
+	struct FArdaTraceSession
+	{
+		std::uint8_t mTransportVersion = 0;
+		std::uint8_t mProtocolVersion = 0;
+		std::uint64_t mOriginNanoseconds = 0;
+		std::uint64_t mCycleFrequency = 0;
+		eastl::unordered_map<std::uint32_t, eastl::string> mNames;
+		eastl::unordered_map<std::uint32_t, eastl::string> mThreads;
+		eastl::vector<FArdaTraceScope> mScopes;
+		eastl::vector<FArdaTraceCounter> mCounters;
+		eastl::vector<FArdaTraceMarker> mMarkers;
+		eastl::vector<FArdaTraceFrame> mFrames;
+	};
+
+	/** Reads and validates an Unreal Insights-compatible .utrace capture. */
 	[[nodiscard]] bool ReadTraceCapture(const std::filesystem::path& FilePath,
 	    FArdaTraceSession& OutSession,
 	    eastl::string& OutError);

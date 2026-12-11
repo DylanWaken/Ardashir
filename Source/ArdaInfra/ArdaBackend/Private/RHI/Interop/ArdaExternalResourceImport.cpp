@@ -1,6 +1,6 @@
 #include "ArdaBackend.h"
-#include "RHI/Context/ArdaExternalResourceContext.h"
-
+#include "RHI/Device/ArdaRHIDeviceImpl.h"
+#include "RHI/Device/ArdaRHIDevicePrivate.h"
 #include "RHI/Interop/ArdaExternalInterop.h"
 #include "RHI/Providers/ArdaExternalResourceProvider.h"
 #include <cstring>
@@ -79,5 +79,30 @@ namespace arda
 		    Id,
 		    &IArdaExternalResourceProvider::ResolveNativeBuffer,
 		    &arda::IArdaRHIDevice::ImportNativeBuffer);
+	}
+
+	namespace detail
+	{
+		TArdaRHIResult<FArdaRHITextureRef> FArdaRHIDeviceImpl::ImportNativeTexture(
+		    const FArdaRHINativeTextureImportDesc& Desc)
+		{
+			return ImportNativeResource<FArdaTexture>(Desc,
+			    Desc.mTexture,
+			    mTextureImportCache,
+			    mDevice->GetTextureImportType(),
+			    &IArdaRHIProviderDevice::ImportTexture,
+			    &IArdaRHIProviderDevice::GetTextureMemoryRequirements);
+		}
+
+		TArdaRHIResult<FArdaRHIBufferRef> FArdaRHIDeviceImpl::ImportNativeBuffer(
+		    const FArdaRHINativeBufferImportDesc& Desc)
+		{
+			return ImportNativeResource<FArdaBuffer>(Desc,
+			    Desc.mBuffer,
+			    mBufferImportCache,
+			    mDevice->GetBufferImportType(),
+			    &IArdaRHIProviderDevice::ImportBuffer,
+			    &IArdaRHIProviderDevice::GetBufferMemoryRequirements);
+		}
 	}
 }

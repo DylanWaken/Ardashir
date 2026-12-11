@@ -4,7 +4,6 @@
 
 #pragma once
 
-
 #include <cstdint>
 
 namespace arda
@@ -110,11 +109,6 @@ namespace arda
 		uint32_t mBlockHeight = 1;
 	};
 
-	/**
-     * Returns the arda rhiformat info.
-     * @param Format The format.
-     * @return A reference to the requested value.
-     */
 	[[nodiscard]] const FArdaRHIFormatInfo& GetArdaRHIFormatInfo(EArdaRHIFormat Format) noexcept;
 
 	/** @return The byte size of one uncompressed format element, or zero for compressed/unknown formats. */

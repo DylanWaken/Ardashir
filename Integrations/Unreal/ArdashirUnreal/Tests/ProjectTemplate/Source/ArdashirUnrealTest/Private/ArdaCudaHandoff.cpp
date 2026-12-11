@@ -263,7 +263,7 @@ namespace arda
 
 	FArdaCudaKernelSignature FArdaCudaHandoff::GetSignature() const noexcept
 	{
-		using FArdaArguments = FArdaUnrealCudaParameters::FArdaCuda;
+		using FArdaArguments = FArdaUnrealCudaArgs;
 		return {&typeid(FArdaArguments), sizeof(FArdaArguments), alignof(FArdaArguments), true};
 	}
 
@@ -292,11 +292,11 @@ namespace arda
 	    const void* Parameters,
 	    size_t ParameterSize) const
 	{
-		if (!Stream || !Parameters || ParameterSize != sizeof(FArdaUnrealCudaParameters::FArdaCuda))
+		if (!Stream || !Parameters || ParameterSize != sizeof(FArdaUnrealCudaArgs))
 		{
 			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "Invalid CUDA postprocess kernel arguments.");
 		}
-		FArdaUnrealCudaParameters::FArdaCuda Values{};
+		FArdaUnrealCudaArgs Values{};
 		FMemory::Memcpy(&Values, Parameters, sizeof(Values));
 		void* Arguments[] = {&Values.mSurface, &Values.mWidth, &Values.mHeight};
 		FString Error;
@@ -422,27 +422,25 @@ namespace arda
 		eastl::vector<FArdaCudaKernel> PatchedKernels = Kernels;
 		for (FArdaCudaKernel& Kernel : PatchedKernels)
 		{
-			if (!Kernel.mEntry || Kernel.mExternalCall || Kernel.mEntry.get() != Surface.get())
+			if (!Kernel.mEntry || Kernel.mEntry.get() != Surface.get())
 			{
 				return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
-				    "The fixture accepts its own compiled kernel and no CUDA graph capture/external calls.");
+				    "The fixture accepts its own compiled kernel only.");
 			}
-			if (Kernel.mGraphBatch &&
-			    ((Kernel.mGraphBatch->mCache &&
-			         Kernel.mGraphBatch->mCache->GetMode() != EArdaCudaGraphMode::Disabled) ||
-			        Kernel.mGraphBatch->mTimingQuery || !Kernel.mGraphBatch->mTimingRegions.empty()))
+			if (Kernel.mGraphBatch && Kernel.mGraphBatch->mCache &&
+			    Kernel.mGraphBatch->mCache->GetMode() != EArdaCudaGraphMode::Disabled)
 			{
 				return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
-				    "The fixture supports ordinary CUDA sequences with capture and timing disabled.");
+				    "The fixture supports ordinary CUDA dispatches with graph capture disabled.");
 			}
 			if (Kernel.mPatches.size() != 1 || Kernel.mPatches[0].mBindingIndex != 0 ||
-			    Kernel.mPatches[0].mOffset != offsetof(FArdaUnrealCudaParameters::FArdaCuda, mSurface) ||
-			    Kernel.mParameters.size() != sizeof(FArdaUnrealCudaParameters::FArdaCuda))
+			    Kernel.mPatches[0].mOffset != offsetof(FArdaUnrealCudaArgs, mSurface) ||
+			    Kernel.mParameters.size() != sizeof(FArdaUnrealCudaArgs))
 			{
 				return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
 				    "Unexpected CUDA surface parameter patches.");
 			}
-			FArdaUnrealCudaParameters::FArdaCuda Arguments{};
+			FArdaUnrealCudaArgs Arguments{};
 			FMemory::Memcpy(&Arguments, Kernel.mParameters.data(), sizeof(Arguments));
 			if (Arguments.mWidth != uint32(Surface->GetExtent().X) ||
 			    Arguments.mHeight != uint32(Surface->GetExtent().Y))

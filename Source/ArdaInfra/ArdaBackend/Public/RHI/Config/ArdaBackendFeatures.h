@@ -204,7 +204,7 @@ namespace arda
 	class FArdaBackendFeatureList
 	{
 	public:
-		using FEntries = eastl::map<eastl::string, uint64_t, eastl::less<>>;
+		using FArdaEntries = eastl::map<eastl::string, uint64_t, eastl::less<>>;
 
 		/** Providers publish translated values, including known zeroes. Invalid names are rejected at registration. */
 		void Add(eastl::string Name, uint64_t Value)
@@ -248,13 +248,13 @@ namespace arda
 		}
 
 		/** Returns the device's feature names and values in name order. */
-		[[nodiscard]] const FEntries& GetEntries() const noexcept
+		[[nodiscard]] const FArdaEntries& GetEntries() const noexcept
 		{
 			return mEntries;
 		}
 
 	private:
-		FEntries mEntries;
+		FArdaEntries mEntries;
 	};
 
 	/** Immutable snapshot that can be retained independently of the graphics device. */

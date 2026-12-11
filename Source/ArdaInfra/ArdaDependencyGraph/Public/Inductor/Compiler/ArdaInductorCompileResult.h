@@ -4,7 +4,7 @@
 #include "ArdaGraph.h"
 #include "NativeCompute/ArdaNativeCompute.h"
 #include "Graph/Node/ArdaDependencyNodeDesc.h"
-#include "RHI/Memory/ArdaMemoryPlanner.h"
+#include "Inductor/Compiler/ArdaMemoryPlanner.h"
 #include <EASTL/shared_ptr.h>
 #include <EASTL/array.h>
 #include "RHI/Config/ArdaRHIStatus.h"
@@ -19,12 +19,11 @@ namespace arda
 	struct FArdaInductorCompiledGraph;
 	class FArdaDependencyNodeExecutable;
 
-	/** One queue dispatch. The stream index is used by legacy CUDA callbacks. */
+	/** One queue dispatch. */
 	struct FArdaInductorDispatch
 	{
 		eastl::vector<FArdaGraphNodeHandle> mNodes;
 		EArdaRHIQueueType mQueue = EArdaRHIQueueType::Graphics;
-		uint32_t mCudaStream = UINT32_MAX;
 	};
 
 	/** Logical fence edge. Runtime resolves dispatch IDs into native submissions/timeline values. */
@@ -85,8 +84,6 @@ namespace arda
 		eastl::vector<FArdaGraphNodeHandle> mAllocationOrder;
 		eastl::vector<FArdaInductorDispatch> mDispatches;
 		eastl::array<eastl::vector<uint32_t>, ArdaRHIQueueTypeCount> mQueueDispatches;
-		/** Ordered dispatch IDs on each CUDA stream. The current runtime uses one framework stream. */
-		eastl::vector<eastl::vector<uint32_t>> mCudaStreams;
 		eastl::vector<eastl::pair<uint32_t, uint32_t>> mDispatchDependencies;
 		eastl::vector<FArdaInductorFence> mFences;
 		FArdaRHIStatus mStatus;
@@ -94,7 +91,7 @@ namespace arda
 		eastl::vector<FArdaGraphNodeHandle> mExecutionOrder;
 		eastl::vector<FArdaGraphNodeHandle> mCulledNodes;
 		/** Ordered executable partition. Compatible native pipelines share one recording;
-		 * CUDA runs share one sequence. Resource hazards and alias boundaries split native batches.
+		 * resource hazards and alias boundaries split native batches.
 		 */
 		eastl::vector<eastl::vector<FArdaGraphNodeHandle>> mPipelineBatches;
 		/** Consecutive traditional draws with compatible logical bindings and explicit instancing permission.
@@ -102,15 +99,8 @@ namespace arda
 		 * native geometry/state and contiguous instance ranges before merging; failures retain original draws.
 		 */
 		eastl::vector<eastl::vector<FArdaGraphNodeHandle>> mInstancedDraws;
-		/** One native queue slot per mExecutionOrder entry, at the same index, including declaration
-		 * and CUDA nodes. CUDA work executes on its stream; this slot does not move it to a native queue.
-		 */
+		/** One native queue slot per mExecutionOrder entry, at the same index, including declarations. */
 		eastl::vector<EArdaRHIQueueType> mQueues;
-		/** Exactly the contiguous runs of executable CUDA nodes in mExecutionOrder, preserving order.
-		 * Pure synchronization and stage-only declarations are omitted and do not split runs;
-		 * executable non-CUDA nodes split them. Every scheduled CUDA operation appears once.
-		 */
-		eastl::vector<eastl::vector<FArdaGraphNodeHandle>> mCudaBatches;
 		eastl::vector<eastl::pair<FArdaGraphNodeHandle, FArdaGraphNodeHandle>> mMemoryDependencies;
 		/** Total bytes accounted for by the selected memory plan, not proof of native allocation. */
 		uint64_t mAllocatedBytes = 0;

@@ -103,7 +103,8 @@ namespace arda
 
 	bool WriteArdaPipelineCacheBlob(const std::filesystem::path& Path,
 	    const eastl::string& BackendName,
-	    const uint8_t* Payload, size_t PayloadSize)
+	    const uint8_t* Payload,
+	    size_t PayloadSize)
 	{
 		if (PayloadSize > ArdaProviderPipelineCacheMaxPayloadSize || Path.empty() || (!Payload && PayloadSize))
 		{
@@ -127,8 +128,7 @@ namespace arda
 			Output.write(reinterpret_cast<const char*>(&Header), sizeof(Header));
 			if (!(PayloadSize == 0))
 			{
-				Output.write(reinterpret_cast<const char*>(Payload),
-				    static_cast<std::streamsize>(PayloadSize));
+				Output.write(reinterpret_cast<const char*>(Payload), static_cast<std::streamsize>(PayloadSize));
 			}
 			Output.close();
 			if (!Output)

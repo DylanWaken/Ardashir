@@ -25,10 +25,6 @@ namespace arda
 	/** Forward declaration of buffer desc. */
 	struct FArdaRHIBufferDesc;
 
-	/**
-     * Performs the max operation.
-     * @return The requested numeric value.
-     */
 	inline constexpr uint64_t ArdaRHIWholeBuffer = eastl::numeric_limits<uint64_t>::max();
 
 	/** Enumerates buffer usage values. */
@@ -85,28 +81,13 @@ namespace arda
 		/** Stores the byte size. */
 		uint64_t mByteSize = ArdaRHIWholeBuffer;
 
-		/**
-         * Compares two values for equality.
-         * @param O The o.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		bool operator==(const FArdaRHIBufferRange& O) const noexcept
 		{
 			return mByteOffset == O.mByteOffset && mByteSize == O.mByteSize;
 		}
 
-		/**
-         * Performs the resolve operation.
-         * @param Desc The desc.
-         * @return The requested value.
-         */
 		[[nodiscard]] FArdaRHIBufferRange Resolve(const FArdaRHIBufferDesc& Desc) const noexcept;
 
-		/**
-         * Tests whether the whole buffer.
-         * @param Desc The desc.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		[[nodiscard]] bool IsWholeBuffer(const FArdaRHIBufferDesc& Desc) const noexcept;
 	};
 
@@ -142,33 +123,13 @@ namespace arda
 		/** Request CUDA-compatible native allocation; not valid for transient placed storage. */
 		bool mbCudaInterop = false;
 
-		/**
-         * Compares two values for equality.
-         * @param O The o.
-         * @return True when the condition is satisfied; otherwise false.
-         */
 		bool operator==(const FArdaRHIBufferDesc& O) const noexcept;
 	};
 
-	/**
-     * Tests for the requested h value.
-     * @param Value The value.
-     * @return The requested numeric value.
-     */
 	[[nodiscard]] size_t HashValue(const FArdaRHIBufferRange& Value) noexcept;
 
-	/**
-     * Tests for the requested h value.
-     * @param Value The value.
-     * @return The requested numeric value.
-     */
 	[[nodiscard]] size_t HashValue(const FArdaRHIBufferDesc& Value) noexcept;
 
-	/**
-     * Validates the descriptor.
-     * @param Value The value.
-     * @return A status describing whether the operation succeeded.
-     */
 	[[nodiscard]] FArdaRHIStatus Validate(const FArdaRHIBufferDesc& Value) noexcept;
 
 	// ================================
@@ -179,45 +140,9 @@ namespace arda
 	class IArdaRHIBuffer : public virtual IArdaRHIResource
 	{
 	public:
-		/**
-         * Returns the desc.
-         * @return A reference to the requested value.
-         */
 		[[nodiscard]] virtual const FArdaRHIBufferDesc& GetDesc() const noexcept = 0;
 
 		/** Returns the physical identity. */
 		[[nodiscard]] virtual const void* GetPhysicalIdentity() const noexcept = 0;
-	};
-
-	// ================================
-	// Uniform buffers
-	// ================================
-
-	/** Describes uniform buffer desc. */
-	struct FArdaRHIUniformBufferDesc
-	{
-		/** Stores the byte size. */
-		size_t mByteSize = 0;
-		/** Stores the max versions. */
-		uint32_t mMaxVersions = 1;
-		/** Stores the debug name. */
-		eastl::string mDebugName;
-	};
-
-	/** Constant-buffer resource with a stable logical identity. */
-	class IArdaRHIUniformBuffer : public virtual IArdaRHIResource
-	{
-	public:
-		/**
-         * Returns the desc.
-         * @return A reference to the requested value.
-         */
-		[[nodiscard]] virtual const FArdaRHIUniformBufferDesc& GetDesc() const noexcept = 0;
-
-		/**
-         * Returns the buffer.
-         * @return A reference to the requested value.
-         */
-		[[nodiscard]] virtual const FArdaRHIBufferRef& GetBuffer() const noexcept = 0;
 	};
 }

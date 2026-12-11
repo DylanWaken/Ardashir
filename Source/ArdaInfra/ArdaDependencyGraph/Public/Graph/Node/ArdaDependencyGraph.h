@@ -115,12 +115,6 @@ namespace arda
 		 * Compiler rules and callbacks run on this thread. Reentrant graph mutation is rejected.
 		 */
 		[[nodiscard]] FArdaRHIStatus Compile(bool bForceRecompile = false);
-
-		/** Alias for Compile retained for synchronous callers. */
-		[[nodiscard]] FArdaRHIStatus CompileAndWait(bool bForceRecompile = false)
-		{
-			return Compile(bForceRecompile);
-		}
 		/** Discard all queued construction transactions and restore the last persistent revision.
 		 * Requires no open edit and no staged execution lock.
 		 */
@@ -150,8 +144,6 @@ namespace arda
 		const FArdaInductorCompileResult& GetCompileResult() const;
 		/** Snapshot of this graph's PSO cache; all counters are zero before its first pipeline compilation. */
 		FArdaPipelineStateCacheStats GetPipelineCacheStats() const;
-		/** CUDA capture/replay counters aggregated across the current compiled frame slots. */
-		[[nodiscard]] FArdaCudaGraphStats GetCudaGraphStats() const;
 		/** Record and submit one frame on the calling thread, returning its GPU frame ticket.
 		 * Materialize the pending plan on first submission, then submit a frame. Preparation failure
 		 * returns a diagnostic without publishing a frame and retains the plan for retry.
@@ -162,8 +154,6 @@ namespace arda
 		 * poll with IsComplete(ticket). Wait(ticket) retires the frame and publishes readbacks.
 		 */
 		[[nodiscard]] TArdaRHIResult<FArdaDependencyFrameTicket> Submit(const FArdaGraphExecuteOptions& Options = {});
-		/** Alias for Submit retained for synchronous callers. */
-		TArdaRHIResult<FArdaDependencyFrameTicket> SubmitAndWait(const FArdaGraphExecuteOptions& Options = {});
 		FArdaGraphExecutionResult Wait(const FArdaDependencyFrameTicket& Ticket);
 		TArdaRHIResult<bool> IsComplete(const FArdaDependencyFrameTicket& Ticket) const;
 		/** Submit one frame and join GPU completion on the calling thread, returning the frame result.
@@ -171,17 +161,12 @@ namespace arda
 		 * this call waits for completion.
 		 */
 		[[nodiscard]] FArdaGraphExecutionResult Execute(const FArdaGraphExecuteOptions& Options = {});
-		/** Alias for Execute retained for synchronous callers. */
-		FArdaGraphExecutionResult ExecuteAndWait(const FArdaGraphExecuteOptions& Options = {});
 		eastl::vector<FArdaInductorTimingSample> GetTimingProfile() const;
 		/** Bounded raw history, ordered by frame sequence and node identity. Never waits for GPU work. */
 		eastl::vector<FArdaInductorNodeTiming> GetTimingHistory() const;
-		/** Polls available samples and advances automatic tuning without waiting for pending work. */
+		/** Polls available GPU timing samples without waiting for pending work. */
 		void CollectTelemetry();
-		FArdaInductorAdaptiveSchedulingStats GetAdaptiveSchedulingStats() const;
 		void ClearTimingProfile();
-		/** Prepares a bounded schedule candidate on the calling thread. CollectTelemetry polls for safe adoption. */
-		FArdaRHIStatus OptimizeFromTimingProfile();
 		FArdaRHIDeviceRef GetDevice() const;
 
 	private:
