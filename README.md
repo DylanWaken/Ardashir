@@ -32,8 +32,9 @@ Source/
   Explicit packing helpers produce shader constant-buffer layouts.
 
 - **[ArdaBackend](Source/ArdaInfra/ArdaBackend)** — The graphics backend and RHI layer for
-  devices, resources, shaders, pipelines, commands, and presentation. See the
-  [provider module contract](Docs/ArdaBackend/backend-modules.html).
+  devices, resources, shaders, pipelines, commands, and presentation. See
+  [Inside ArdaBackend](Docs/stories/02-backend-architecture.html) and
+  [States, Barriers, Timelines & Descriptors](Docs/stories/05-backend-states-sync-descriptors.html).
 
 - **[ArdaBackendImpls](Source/ArdaInfra/ArdaBackendImpls)** — Implements the Vulkan and D3D12
   backends and the native compute providers. `Cuda` owns shared CUDA execution,
@@ -46,19 +47,21 @@ Source/
 - **[ArdaGraph](Source/ArdaInfra/ArdaGraph)** — Generic directed graph storage with indexed
   adjacency, generational handles, traversal, and graph algorithms.
 
-- **[ArdaNativeCompute](Docs/ArdaNativeCompute/index.html)** — The ArdaBackend
+- **[ArdaNativeCompute](Docs/stories/04-native-compute-and-unreal.html#native-compute-routes)** — The ArdaBackend
   facade registers ordered native variants and shader fallbacks under one operand
   contract. Choose the CUDA,
   CUDA in Graphics, or D3D12 NVAPI provider. The CUDA providers accept linked
   kernels, packaged PTX or cubin, and CUDA C++ through optional NVRTC compilation.
   NVAPI accepts packaged DXIL. Build and deploy `.ardakernels` files
   with CMake or the standalone packager.
-  [Provider guide](Docs/ArdaNativeCompute/providers.html)
+  [Native Compute & Interop walkthrough](Docs/stories/04-native-compute-and-unreal.html)
 
 - **[ArdaDependencyGraph](Source/ArdaInfra/ArdaDependencyGraph)** — Persistent graphics and native compute
   dependency graphs compiled by ArdaInductor. Typed registered nodes declare
   resources, and compilation resolves dependencies, pipelines, native batches, queue
-  scheduling, and memory budgets. See the [graph guide](Docs/ArdaRDG/inductor.html).
+  scheduling, and memory budgets. See [The Life of a Dependency Graph](Docs/stories/03-graph-and-inductor-overview.html),
+  [Sweep-Line Hazards & Scheduling](Docs/stories/06-inductor-hazards-and-scheduling.html), and
+  [VRAM Aliasing & Heap Packing](Docs/stories/07-memory-aliasing-and-packing.html).
   Its [node library](Source/ArdaInfra/ArdaDependencyGraph/README.md) provides buffer
   and texture uploads, copies, readbacks, and clears, plus native BLAS/TLAS
   cloning and compaction.
@@ -76,10 +79,14 @@ Source/
 
 ## Get started
 
-- [Set up a GPU backend](Docs/ArdaBackend/quick-guide.html)
-- [Run your first dependency graph](Docs/ArdaRDG/getting-started.html)
-- [Write a native compute node](Docs/ArdaRDG/native-compute.html)
-- [Compose a renderer from graph nodes](Docs/ArdaRDG/quick-guide.html)
+- [Tier 0: How Ardashir Thinks About a GPU Frame](Docs/stories/01-mental-model.html)
+- [Tier 1: Inside ArdaBackend (Facade, PSO Cache, DXC)](Docs/stories/02-backend-architecture.html)
+- [Tier 1: From C++ Edits to GPU Batches (Graph & Inductor)](Docs/stories/03-graph-and-inductor-overview.html)
+- [Tier 1: CUDA, CiG, NVAPI, Unreal Insights `.utrace`, and Unreal Engine](Docs/stories/04-native-compute-and-unreal.html)
+- [Tier 2 Deep Dives: States/Sync](Docs/stories/05-backend-states-sync-descriptors.html) ·
+  [Hazards/Scheduling](Docs/stories/06-inductor-hazards-and-scheduling.html) ·
+  [VRAM Aliasing](Docs/stories/07-memory-aliasing-and-packing.html) ·
+  [Deployment & Packages](Docs/stories/08-runtime-deployment-and-packages.html)
 
 The [Cornell Box example](Source/ArdaTests/Examples/CornellBox/README.md) demonstrates
 hardware ray tracing through persistent typed graph nodes and automatic pipelines.
@@ -96,7 +103,7 @@ Graph programs are authored exclusively through `FArdaGraphEdit` and typed resou
 operations or named global node callables: `MyOperation(Edit, Parameters)` also
 accepts positional parameter fields. Node headers publish their callable with
 `ARDA_DECLARE_GRAPH_NODE(FArdaMyNode, MyOperation)` and implementations define it
-once with `ARDA_DEFINE_GRAPH_NODE`. See the [node registration guide](Docs/ArdaRDG/registering-nodes.html).
+once with `ARDA_DEFINE_GRAPH_NODE`. See [Zero-Virtual CRTP Nodes & Parameter Reflection](Docs/stories/03-graph-and-inductor-overview.html#crtp-nodes).
 Raw node attachment and graph mutation
 are private. `Commit()`
 queues each edit, and explicit `Compile()` selects a cached persistent revision
@@ -107,14 +114,11 @@ Retire it with `Wait(ticket)`, or call `Execute()` to submit and retire in one c
 Repeated execution without new edits also reuses the selected revision. Public headers are compiled
 independently to keep execution internals private.
 
-Host-owned Vulkan devices are supported by `native-vulkan`; see the
-[enabled-feature and lifetime contract](Docs/ArdaBackend/external-interop.html#vulkan).
+Host-owned Vulkan devices are supported by `native-vulkan`; see
+[Inside ArdaBackend](Docs/stories/02-backend-architecture.html#facade-vs-provider).
 CUDA supports automatic fallback to serialized ordinary-context execution; see
-[execution modes and qualification limits](Docs/ArdaBackend/cuda-graphics.html#modes).
-Read [How CUDA works with graphics](Docs/ArdaBackend/cuda-graphics.html) for the
-general memory and synchronization model, and compare
-[registered native kernels and ordinary CUDA C++ launches](Docs/ArdaBackend/cuda-interop.html#launch-methods)
-in the operand guide.
+[CUDA, CiG & Native Compute routes](Docs/stories/04-native-compute-and-unreal.html#native-compute-routes) and
+[How CUDA Talks to Graphics Memory](Docs/stories/04-native-compute-and-unreal.html#cuda-interop).
 
 ## Examples
 
@@ -132,7 +136,7 @@ generators and an explicit `CMAKE_GENERATOR` are retained.
 noise, sorts its pixels, and presents the result through Direct3D 12 or Vulkan.
 It selects a native CUDA radix kernel when the device supports the required
 surface access and uses an HLSL compute shader otherwise. Resizing switches
-between row and column tiles. See the [Pixel Sort walkthrough](Docs/ArdaBackend/cuda-interop.html#pixel-sort).
+between row and column tiles. See the [Pixel Sort end-to-end walkthrough](Docs/stories/04-native-compute-and-unreal.html#cuda-interop).
 
 Launch an existing Pixel Sort build with either backend:
 
@@ -361,10 +365,10 @@ shader, or native API validation failures fail the test.
 
 ## Documentation deployment
 
-Changes under `Docs` on `master` are validated and deployed to the canonical
+Changes under `Docs` on `master` are validated (`python3 Scripts/Docs/validate_docs.py`) and deployed to the canonical
 GitHub Pages URL by GitHub Actions using `.github/workflows/pages.yml`.
 
-[Self-contained node recipes](Docs/ArdaRDG/node-recipes.html) cover compute shaders, CUDA, ray tracing, mesh shaders, rasterization and work graphs, including automatic bindings and range-aware bindless dependencies.
+Explore the hierarchical [Ardashir Engineering documentation](Docs/index.html) for architectural walkthroughs, interactive labs, and deep algorithmic guides covering the RHI backend, ArdaInductor scheduling, VRAM aliasing, CUDA/CiG interop, `.utrace`, and Unreal Engine integration.
 
 ## Source conventions
 
@@ -375,9 +379,7 @@ python Scripts/FormatCode.py
 python Scripts/FormatCode.py --check
 ```
 
-The inventory includes new untracked source files and compiled documentation examples;
-vendors, build outputs and generated documentation snapshots are excluded. Regenerate
-snapshots with `python Scripts/Docs/SyncGraphNodeRecipes.py` after source edits.
+The inventory includes new untracked source files; vendors and build outputs are excluded.
 Use blank lines between validation, setup, work and result handling where these are
 separate phases, and explain major blocks with comments describing their purpose.
 

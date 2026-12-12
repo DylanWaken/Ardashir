@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fitting More Into VRAM: Best-Fit Heap Growth, Alias Proofs &amp; Barrier Lowering — Ardashir Engineering</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/medium.css" />
+  <style>
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+      font-family: var(--font-sans);
+    }
+    .kpi-box {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 13px;
+    }
+    .kpi-box .k { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted); }
+    .kpi-box .v { font-size: 18px; font-weight: 800; font-family: var(--font-mono); color: var(--ink-strong); margin-top: 3px; }
+  </style>
+</head>
+<body>
+  <div class="read-progress" id="read-progress"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-mark">A</span>
+        <span>Ardashir</span>
+        <span class="brand-sub">Engineering</span>
+      </a>
+      <nav class="topnav" aria-label="Primary sections">
+        <a href="../index.html">Home</a>
+        <a href="01-mental-model.html">Mental Model</a>
+        <a href="02-backend-architecture.html">Backend</a>
+        <a class="active" href="03-graph-and-inductor-overview.html">Graph &amp; Inductor</a>
+        <a href="04-native-compute-and-unreal.html">Compute &amp; Unreal</a>
+      </nav>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="search-trigger" type="button"><span>⌕ Search</span><span class="kbd-hint">/</span></button>
+        <button class="icon-btn" id="theme-toggle" type="button">☾ Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="story-shell">
+    <aside class="rail-toc" id="rail-toc" aria-label="On this page">
+      <div class="rail-toc-title">On This Page</div>
+    </aside>
+
+    <article>
+      <header class="story-header">
+        <div class="breadcrumb">
+          <a href="../index.html">Ardashir Engineering</a>
+          <span>/</span>
+          <a href="03-graph-and-inductor-overview.html">Tier 1 Graph &amp; Inductor</a>
+          <span>/</span>
+          <span class="tier-pill tier-2">Tier 2 · Memory Deep Dive</span>
+        </div>
+        <h1>Fitting More Into VRAM: Best-Fit Heap Growth, Alias Proofs, and Barrier Lowering</h1>
+        <p class="story-subtitle">
+          How three pure functions in <code>ArdaMemoryPlanner.h</code> qualify transient resources, pack them into minimum-growth heaps in 2D time × offset space, prove cross-queue aliasing safety, and lower aliased textures into synthetic activate/retire passes.
+        </p>
+        <div class="byline">
+          <strong>Ardashir Architecture Series</strong>
+          <span class="byline-dot">·</span>
+          <span>Story 7 of 8</span>
+          <span class="byline-dot">·</span>
+          <span>10 min read</span>
+          <span class="byline-dot">·</span>
+          <span>Builds on: <a href="03-graph-and-inductor-overview.html">03 Graph Overview</a> &amp; <a href="06-inductor-hazards-and-scheduling.html">06 Scheduling</a></span>
+        </div>
+      </header>
+
+      <div class="story-body">
+        <div class="cache-budget">
+          <div class="cache-budget-title">Working Memory Budget · Three Free Functions</div>
+          <div class="cache-budget-grid">
+            <div class="cache-budget-col">
+              <h4>The 3-Stage Memory Pipeline</h4>
+              <p>1. <code>DescribeArdaMemory</code>: qualify placed vs. committed.<br />2. <code>PlanArdaMemory</code>: pack offsets &amp; emit alias edges.<br />3. <code>MaterializeArdaMemory</code>: allocate native heaps on cold Submit.</p>
+            </div>
+            <div class="cache-budget-col">
+              <h4>Key Mental Visual</h4>
+              <p>Picture VRAM as a 2D rectangle: <strong>X = schedule time <code>[mFirstUse, mLastUse]</code></strong>, <strong>Y = byte offset in a heap</strong>. Packing means stacking non-overlapping rectangles to minimize total Y height.</p>
+            </div>
+          </div>
+        </div>
+
+        <h2 id="qualification">1. Qualification &amp; Honest External Accounting (<code>DescribeArdaMemory</code>)</h2>
+
+        <p>
+          Not every GPU resource is legally allowed to share an explicit placed heap. Before packing a single byte, <code>DescribeArdaMemory()</code> validates the dense request array <code>[0..N)</code>, checks three required device capabilities (<code>memory.explicit-heap</code>, <code>resource.virtual</code>, and <code>synchronization.aliasing-barrier</code>), and runs every resource through a strict qualification filter:
+        </p>
+
+        <figure class="figure-wide">
+          <div class="figure-frame">
+            <svg viewBox="0 0 920 236" role="img" aria-label="DescribeArdaMemory qualification filter separating explicit placed heaps from committed storage">
+              <defs>
+                <marker id="m0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--ink-faint)" />
+                </marker>
+              </defs>
+
+              <rect x="16" y="76" width="184" height="80" rx="10" fill="var(--c-slate-bg)" stroke="var(--c-slate-bd)" stroke-width="1.4" />
+              <text x="108" y="102" text-anchor="middle" font-size="11" font-weight="800" fill="var(--c-slate)">FArdaMemoryRequest</text>
+              <text x="108" y="122" text-anchor="middle" font-size="11.5" fill="var(--ink-strong)">Buffer / Texture / AS</text>
+              <text x="108" y="140" text-anchor="middle" font-size="10.5" fill="var(--ink-muted)">+ synthetic workspaces</text>
+
+              <!-- Check gate -->
+              <rect x="242" y="20" width="322" height="196" rx="10" fill="var(--c-amber-bg)" stroke="var(--c-amber-bd)" stroke-width="1.4" />
+              <text x="260" y="44" font-size="10.5" font-weight="800" fill="var(--c-amber)">PLACEMENT QUALIFICATION (PlacementDescriptorAllowed)</text>
+              <text x="260" y="68" font-size="12" font-weight="700" fill="var(--ink-strong)">Must satisfy ALL:</text>
+              <text x="260" y="88" font-size="11.2" fill="var(--ink-muted)">• Device supports explicit-heap + virtual + aliasing-barrier</text>
+              <text x="260" y="106" font-size="11.2" fill="var(--ink-muted)">• mbAllowHeapPlacement &amp;&amp; !mbPersistent &amp;&amp; !IsExternal</text>
+              <text x="260" y="124" font-size="11.2" fill="var(--ink-muted)">• Not CUDA interop (!mbCudaInterop), not tiled/sparse</text>
+              <text x="260" y="146" font-size="12" font-weight="700" fill="var(--ink-strong)">Kind-specific gates:</text>
+              <text x="260" y="166" font-size="11.2" fill="var(--ink-muted)">• Buffer: mCpuAccess == None &amp;&amp; mMaxVersions &lt;= 1</text>
+              <text x="260" y="184" font-size="11.2" fill="var(--ink-muted)">• Texture: SampleCount == 1 &amp;&amp; NOT RenderTarget/DepthStencil</text>
+              <text x="260" y="202" font-size="11.2" fill="var(--c-coral)">• Buffers &amp; Textures NEVER share the same heap!</text>
+
+              <!-- Outputs -->
+              <rect x="614" y="22" width="290" height="86" rx="10" fill="var(--c-green-bg)" stroke="var(--c-green-bd)" stroke-width="1.5" />
+              <text x="630" y="45" font-size="10.5" font-weight="800" fill="var(--c-green)">PATH A · mbUseHeapPlacement = true</text>
+              <text x="630" y="66" font-size="12.5" font-weight="700" fill="var(--ink-strong)">Best-Fit Minimum-Growth Heaps</text>
+              <text x="630" y="84" font-size="11" fill="var(--ink-muted)">Sub-allocated offsets; full temporal aliasing</text>
+              <text x="630" y="99" font-size="11" fill="var(--ink-muted)">across non-overlapping lifetimes.</text>
+
+              <rect x="614" y="126" width="290" height="88" rx="10" fill="var(--c-blue-bg)" stroke="var(--c-blue-bd)" stroke-width="1.4" />
+              <text x="630" y="149" font-size="10.5" font-weight="800" fill="var(--c-blue)">PATH B · mbUseHeapPlacement = false</text>
+              <text x="630" y="170" font-size="12.5" font-weight="700" fill="var(--ink-strong)">Committed / External Slot Reuse</text>
+              <text x="630" y="188" font-size="11" fill="var(--ink-muted)">Owned transients reuse first-fit identical</text>
+              <text x="630" y="203" font-size="11" fill="var(--ink-muted)">StorageDesc slots; persistents stay dedicated.</text>
+
+              <line x1="200" y1="116" x2="239" y2="116" stroke="var(--ink-faint)" stroke-width="1.5" marker-end="url(#m0)" />
+              <line x1="564" y1="68" x2="611" y2="68" stroke="var(--c-green)" stroke-width="1.6" marker-end="url(#m0)" />
+              <line x1="564" y1="168" x2="611" y2="168" stroke="var(--c-blue)" stroke-width="1.6" marker-end="url(#m0)" />
+            </svg>
+          </div>
+          <figcaption class="figure-caption">
+            <strong>Figure 7.1 — Memory Qualification Split.</strong> Also notice how honest external accounting works: <code>CountExternalAllocations()</code> deduplicates imports by parent allocation identity (so three buffers placed in one external heap are counted once) and recursively accounts for BLAS vertex/index/OMM input buffers when an external acceleration structure is bound.
+          </figcaption>
+        </figure>
+
+        <div class="section-dots">···</div>
+
+        <h2 id="best-fit-packing">2. Best-Fit Minimum-Heap-Growth Packing (<code>PlanArdaMemory</code>)</h2>
+
+        <p>
+          Once requirements <code>(mSize, mAlignment, mMemoryTypeBits)</code> are known, <code>PlanArdaMemory()</code> collects every live (<code>mbUsed == true</code>) resource, sorts them ascending by <code>(mFirstUse, mIdentifier)</code>, and runs a crisp linear scan.
+        </p>
+
+        <p>
+          For each explicit-heap resource (Path A), it evaluates every existing heap matching <code>Heap.mKind == Request.mKind</code> and sharing at least one compatible memory type bit (<code>(Heap.mMemoryTypeBits &amp; Request.mMemoryTypeBits) != 0</code>). Inside each candidate heap, it does <em>not</em> scan arbitrary byte addresses—it constructs the exact finite candidate set:
+        </p>
+
+        <pre><code>Candidates = { 0 } ∪ { AlignBytes(PriorOffset + PriorSize, Request.mAlignment) | Prior ∈ Heap.mResources }</code></pre>
+
+        <p>
+          For each candidate <code>Offset</code>, it inspects every already-placed resource <code>Prior</code> whose byte span <code>[PriorOffset, PriorOffset + PriorSize)</code> overlaps <code>[Offset, Offset + Request.mSize)</code>:
+        </p>
+        <ol>
+          <li><strong>Disjoint Lifetime Check (<code>CanOrderReuse</code>):</strong> Rejects if <code>Prior.mLastUse &gt;= Request.mFirstUse</code> (must be strictly disjoint), or if either resource is persistent.</li>
+          <li><strong>Cross-Queue Proof Check:</strong> Checks every pair <code>(Producer ∈ Prior.mLastUseNodes, Consumer ∈ Request.mFirstUseNodes)</code>. Rejects if <code>Producer == Consumer</code>. If <code>mbAllowSerialization == false</code> (trying to keep parallel queues un-serialized), requires <strong><code>mHappensBefore(Producer, Consumer) == true</code></strong> (backed by <code>Topology.IsReachable</code>)!</li>
+          <li><strong>Texture Aliasing Gate:</strong> For textures, also requires <code>mbAllowTextureAliasing</code> and single-consumer activation (<code>mFirstUseNodes.size() == 1</code> on both resources).</li>
+          <li><strong>Minimum Growth Selection:</strong> Computes aligned required heap capacity and picks <code>(BestHeap, BestOffset)</code> minimizing <strong><code>Growth = NewCapacity − OldCapacity</code></strong>, tie-breaking by smallest <code>Offset</code> then earliest heap index. If no heap qualifies, allocates a fresh <code>FArdaMemoryHeap</code>.</li>
+        </ol>
+
+        <!-- Interactive Lab 7.1: 2D Time x Offset Heap Packer -->
+        <figure class="figure-wide">
+          <div class="interactive-lab">
+            <div class="lab-header">
+              <div class="lab-title-group">
+                <span class="lab-eyebrow">Interactive Lab 7.1 · ArdaMemoryPlanner.cpp</span>
+                <span class="lab-title">PlanArdaMemory() — 2D Time × Byte-Offset Heap Aliasing Simulator</span>
+              </div>
+              <div class="lab-controls">
+                <button class="lab-btn" id="mp-prev" type="button">← Prev</button>
+                <button class="lab-btn active" id="mp-next" type="button">Place Next →</button>
+                <button class="lab-btn" id="mp-all" type="button">Place All</button>
+                <button class="lab-btn" id="mp-ser" type="button">mbAllowSerialization: true</button>
+                <button class="lab-btn" id="mp-reset" type="button">Reset</button>
+              </div>
+            </div>
+            <div class="lab-stage">
+              <svg id="mp-svg" viewBox="0 0 900 280" role="img" aria-label="2D Time vs Byte Offset VRAM heap packing visualization"></svg>
+              <div class="kpi-strip" id="mp-kpis"></div>
+            </div>
+            <div class="lab-note" id="mp-note"></div>
+          </div>
+        </figure>
+
+        <div class="checkpoint">
+          <div class="checkpoint-head">Cache Checkpoint · Best-Fit Packing &amp; Proofs</div>
+          <ul>
+            <li>Candidate offsets are purely <code>{0} ∪ {Align(PriorEnd, Align)}</code>; the packer minimizes heap <strong>growth</strong>, intersecting <code>mMemoryTypeBits</code> as resources join a heap.</li>
+            <li>When <code>mbAllowSerialization == false</code>, aliasing is legal <em>only</em> if a graph path already proves every user of the old resource happens before the first use of the new resource.</li>
+            <li>When <code>mbAllowSerialization == true</code>, aliasing is allowed across unordered passes—and immediately emits <code>FArdaMemoryAliasEdge</code>s so the scheduler inserts the required ordering and fences!</li>
+          </ul>
+        </div>
+
+        <div class="section-dots">···</div>
+
+        <h2 id="alias-barriers">3. From Alias Edges to Synthetic Activate/Retire Barriers</h2>
+
+        <p>
+          Sharing physical GPU memory bytes is only half the problem. On modern Vulkan and D3D12 GPUs, textures use compressed metadata (DCC/HTILE/CCS) and caches retain stale lines from the previous occupant. Simply running Pass B after Pass A on the same heap bytes without an explicit aliasing handshake causes silent corruption.
+        </p>
+
+        <p>
+          Ardashir lowers aliasing hazards through two distinct records emitted by <code>PlanArdaMemory()</code>:
+        </p>
+        <ol>
+          <li><strong><code>FArdaMemoryAliasEdge { mProducer, mConsumer }</code>:</strong> Emitted for every <code>(Prior.mLastUseNodes × Request.mFirstUseNodes)</code> pair on overlapping offsets. Published as <code>mMemoryDependencies</code>, which splits pipeline batches, blocks illegal async-compute overlap, and drives cross-queue <code>FArdaInductorFence</code>s.</li>
+          <li><strong><code>FArdaMemoryAliasActivation { mResource, mConsumer, mPreviousResources }</code>:</strong> Recorded for heap-placed buffers (always kept!) and aliased textures (stripped after planning for any texture that never overlapped another texture). Notice a subtle detail: even the <strong>first occupant</strong> of a placed buffer (<code>mPreviousResources.empty()</code>) keeps an activation record because on Frame N+1 its bytes were previously owned by the <em>last</em> occupant of Frame N!</li>
+        </ol>
+
+        <figure class="figure-wide">
+          <div class="figure-frame">
+            <svg viewBox="0 0 920 264" role="img" aria-label="Lowering difference between aliased textures with synthetic Activate/Retire passes versus placed buffers">
+              <defs>
+                <marker id="m1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--ink-faint)" />
+                </marker>
+              </defs>
+
+              <!-- Aliased Texture Track -->
+              <rect x="16" y="16" width="888" height="122" rx="10" fill="var(--c-purple-bg)" stroke="var(--c-purple-bd)" stroke-width="1.4" />
+              <text x="34" y="38" font-size="11" font-weight="800" fill="var(--c-purple)" letter-spacing="0.06em">ALIASED TEXTURES · SYNTHETIC GRAPHICS-QUEUE BOUNDARY PASSES (LowerFrame)</text>
+
+              <rect x="34" y="52" width="150" height="72" rx="8" fill="var(--bg)" stroke="var(--c-blue-bd)" />
+              <text x="109" y="74" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--c-blue)">Tex A Users</text>
+              <text x="109" y="92" text-anchor="middle" font-size="10.2" fill="var(--ink-muted)">mLastUseNodes</text>
+              <text x="109" y="108" text-anchor="middle" font-size="10" fill="var(--ink-faint)">(any queue)</text>
+
+              <rect x="216" y="52" width="176" height="72" rx="8" fill="var(--c-amber-bg)" stroke="var(--c-amber)" stroke-width="1.5" />
+              <text x="304" y="73" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--c-amber)">“Retire image A”</text>
+              <text x="304" y="91" text-anchor="middle" font-size="10.2" fill="var(--ink-muted)">Graphics queue · Common</text>
+              <text x="304" y="107" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Waits all Tex A users</text>
+
+              <rect x="424" y="52" width="246" height="72" rx="8" fill="var(--c-coral-bg)" stroke="var(--c-coral)" stroke-width="1.5" />
+              <text x="547" y="72" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--c-coral)">“Activate image B”</text>
+              <text x="547" y="89" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="var(--ink-strong)">AliasingBarrier(null, B) → Commit</text>
+              <text x="547" y="104" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="var(--ink-strong)">BeginTrack(Common) → Discard!</text>
+              <text x="547" y="118" text-anchor="middle" font-size="9.8" fill="var(--ink-muted)">Depends on Retire(Prev) for all overlaps</text>
+
+              <rect x="702" y="52" width="184" height="72" rx="8" fill="var(--bg)" stroke="var(--c-green-bd)" />
+              <text x="794" y="74" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--c-green)">Tex B Users</text>
+              <text x="794" y="92" text-anchor="middle" font-size="10.2" fill="var(--ink-muted)">Safe fresh metadata</text>
+              <text x="794" y="108" text-anchor="middle" font-size="10" fill="var(--ink-faint)">Epilogue stripped on retire</text>
+
+              <line x1="184" y1="88" x2="213" y2="88" stroke="var(--ink-faint)" stroke-width="1.5" marker-end="url(#m1)" />
+              <line x1="392" y1="88" x2="421" y2="88" stroke="var(--c-coral)" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#m1)" />
+              <line x1="670" y1="88" x2="699" y2="88" stroke="var(--ink-faint)" stroke-width="1.5" marker-end="url(#m1)" />
+
+              <!-- Placed Buffer Track -->
+              <rect x="16" y="156" width="888" height="92" rx="10" fill="var(--c-green-bg)" stroke="var(--c-green-bd)" stroke-width="1.4" />
+              <text x="34" y="179" font-size="11" font-weight="800" fill="var(--c-green)" letter-spacing="0.06em">PLACED BUFFERS · ZERO SYNTHETIC PASSES (INLINE ON CONSUMER PASS)</text>
+              <text x="34" y="201" font-size="11.8" fill="var(--ink-strong)">Buffers carry no compressed image metadata, so <tspan font-family="var(--font-mono)">LowerFrame</tspan> attaches <tspan font-family="var(--font-mono)">mAliasingResources</tspan> directly to the consumer pass.</text>
+              <text x="34" y="221" font-size="11.8" fill="var(--ink-muted)">At record time, Step 1 of <tspan font-family="var(--font-mono)">RecordPass</tspan> emits <tspan font-family="var(--font-mono)">AliasingBarrier(nullptr, BufAfter)</tspan> → <tspan font-family="var(--font-mono)">CommitBarriers()</tspan> before transitions.</text>
+              <text x="34" y="238" font-size="11.5" fill="var(--ink-faint)">(Non-first-occupant buffer activations still break pipeline batches in FArdaBatchPipelinesRule.)</text>
+            </svg>
+          </div>
+          <figcaption class="figure-caption">
+            <strong>Figure 7.2 — Exact Aliasing Barrier Lowering.</strong> That <code>2 × (# AliasedTextureActivations) × mAliasSubmissionCost</code> term from Story 06’s schedule cost equation comes directly from these two synthetic Graphics-queue passes (<code>Retire</code> + <code>Activate</code>)!
+          </figcaption>
+        </figure>
+
+        <div class="section-dots">···</div>
+
+        <h2 id="footprint-math">4. Exact Footprint &amp; Budget Accounting</h2>
+
+        <p>
+          Finally, how does Ardashir report and enforce VRAM budgets across multiple frames in flight (<code>mFramesInFlight</code>)? Every compile result publishes three exact numbers:
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Metric (<code>FArdaInductorCompileResult</code>)</th>
+                <th>Exact Formula</th>
+                <th>What It Tells You</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>mAllocatedBytes</code> (<code>mTotalBytes</code>)</td>
+                <td><code>mTransientBytes × mFrameCount + mPersistentBytes + mExternalBytes + mWorkspaceBytes</code></td>
+                <td>True total VRAM footprint checked against <code>Options.mBudgetBytes</code>. Transient heaps duplicate per frame slot; persistents and externals are shared.</td>
+              </tr>
+              <tr>
+                <td><code>mPeakLiveBytes</code></td>
+                <td><code>max<sub>Pos</sub>(Workspace + External + Σ<sub>live(Pos)</sub> Size × (Persistent ? 1 : Frames))</code></td>
+                <td>Theoretical lower bound at the single busiest schedule ordinal <code>Pos</code>. Compare against <code>mAllocatedBytes</code> to measure heap packing efficiency.</td>
+              </tr>
+              <tr>
+                <td><code>mAliasedBytes</code></td>
+                <td><code>max(0, UniqueOwnedBytes − mOwnedBytes)</code></td>
+                <td>Exact owned bytes saved by temporal aliasing and committed slot reuse compared to allocating every live transient resource separately.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          If <code>mTotalBytes &gt; mBudgetBytes</code>, <code>PlanArdaMemory()</code> sets <code>mbBudgetAccepted = false</code> and returns an error while keeping the <code>FArdaMemoryPlan</code> intact so callers can inspect exactly which heaps or externals blew the cap. (And under a hard budget, any external import missing <code>mExternalAllocationInfo.mbKnown</code> fails closed with <code>Unsupported</code> rather than pretending it uses zero bytes.)
+        </p>
+
+        <div class="checkpoint">
+          <div class="checkpoint-head">Cache Checkpoint · Ready for Runtime Deployment</div>
+          <ul>
+            <li><code>DescribeArdaMemory</code> splits resources into placed heaps (Path A) vs. committed/external slots (Path B) without letting buffers and textures mix in one heap.</li>
+            <li><code>PlanArdaMemory</code> stacks sorted lifetimes via best-fit minimum heap growth, proving safety with <code>mHappensBefore</code> or emitting <code>mMemoryDependencies</code>.</li>
+            <li>Aliased textures lower to synthetic <code>Retire</code> + <code>Activate</code> (with <code>Discard</code>) passes; placed buffers emit inline <code>AliasingBarrier</code>s directly on the consumer pass.</li>
+          </ul>
+        </div>
+      </div>
+
+      <footer class="story-footer">
+        <div class="story-footer-label">Continue Reading</div>
+        <div class="story-nav-grid">
+          <a class="story-nav-card" href="06-inductor-hazards-and-scheduling.html">
+            <div class="story-nav-dir">← Previous · Tier 2 Compiler</div>
+            <div class="story-nav-title">1D Sweep-Line Hazards &amp; Schedule Search</div>
+            <div class="story-nav-sub">How candidate orders feed PlanArdaMemory</div>
+          </a>
+          <a class="story-nav-card" href="08-runtime-deployment-and-packages.html">
+            <div class="story-nav-dir">Next · Tier 2 Runtime &amp; Deploy →</div>
+            <div class="story-nav-title">Deployment, Multi-Frame Execution &amp; Portable Packages</div>
+            <div class="story-nav-sub">10 min read · Cold prep, RecordPass, tickets, .ardagpu</div>
+          </a>
+          <a class="story-nav-card" href="04-native-compute-and-unreal.html">
+            <div class="story-nav-dir">Also · Tier 1 Compute &amp; Unreal →</div>
+            <div class="story-nav-title">CUDA, CiG, NVAPI, .utrace &amp; Unreal Engine</div>
+            <div class="story-nav-sub">9 min read · Native compute &amp; Unreal DLL</div>
+          </a>
+        </div>
+      </footer>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <span><strong>Ardashir Engineering</strong> · Tier 2 Memory Aliasing Deep Dive</span>
+    <span>Press <span class="kbd-hint">/</span> to search all stories</span>
+  </footer>
+
+  <script src="../assets/medium.js"></script>
+  <script>
+    /* ---------- Interactive Lab 7.1: PlanArdaMemory 2D Heap Packer ---------- */
+    (function () {
+      // Sorted ascending by (firstUse, id) — exact PlanArdaMemory order
+      const ITEMS = [
+        { id: 0, name: 'Buf A (4 MB)', size: 4, first: 0, last: 2, color: 'blue', reachableFrom: [] },
+        { id: 1, name: 'Buf B (2 MB)', size: 2, first: 1, last: 3, color: 'amber', reachableFrom: [0] },
+        { id: 2, name: 'Buf C (4 MB)', size: 4, first: 3, last: 5, color: 'green', reachableFrom: [0], noteUnordered: false },
+        { id: 3, name: 'Buf D (2 MB)', size: 2, first: 4, last: 6, color: 'purple', reachableFrom: [0], noteUnordered: true }, // Disjoint from B (last=3 < 4), but NO DAG path from B!
+        { id: 4, name: 'Buf E (2 MB)', size: 2, first: 6, last: 7, color: 'coral', reachableFrom: [0, 1, 2] }
+      ];
+
+      let count = 5;
+      let allowSer = true;
+
+      const svg = document.getElementById('mp-svg');
+      const kpis = document.getElementById('mp-kpis');
+      const note = document.getElementById('mp-note');
+      const prevBtn = document.getElementById('mp-prev');
+      const nextBtn = document.getElementById('mp-next');
+      const serBtn = document.getElementById('mp-ser');
+
+      function pack(n, serialize) {
+        const placed = [];
+        let cap = 0;
+        const aliasEdges = [];
+        let lastLog = 'Press “Place Next” to step through PlanArdaMemory() resource by resource.';
+
+        for (let i = 0; i < n; i++) {
+          const r = ITEMS[i];
+          const cands = [0];
+          placed.forEach(function (p) { cands.push(p.offset + p.size); });
+          const uniq = Array.from(new Set(cands)).sort(function (a, b) { return a - b; });
+
+          let bestOff = -1;
+          let bestGrowth = 1e9;
+          let bestOverlaps = [];
+          let blockedByProof = false;
+
+          for (let ci = 0; ci < uniq.length; ci++) {
+            const off = uniq[ci];
+            let ok = true;
+            const overlaps = [];
+            for (let pi = 0; pi < placed.length; pi++) {
+              const p = placed[pi];
+              const byteOv = off < p.offset + p.size && p.offset < off + r.size;
+              if (!byteOv) continue;
+              if (p.last >= r.first) { ok = false; break; }
+              const happensBefore = r.reachableFrom.indexOf(p.id) !== -1;
+              if (!serialize && !happensBefore) {
+                blockedByProof = true;
+                ok = false;
+                break;
+              }
+              overlaps.push(p);
+            }
+            if (!ok) continue;
+            const newCap = Math.max(cap, off + r.size);
+            const growth = newCap - cap;
+            if (growth < bestGrowth || (growth === bestGrowth && off < bestOff)) {
+              bestGrowth = growth;
+              bestOff = off;
+              bestOverlaps = overlaps;
+            }
+          }
+
+          cap = Math.max(cap, bestOff + r.size);
+          placed.push(Object.assign({}, r, { offset: bestOff, overlaps: bestOverlaps }));
+          bestOverlaps.forEach(function (p) {
+            aliasEdges.push(p.name.split(' ')[1] + '→' + r.name.split(' ')[1]);
+          });
+
+          if (i === n - 1) {
+            if (bestOverlaps.length) {
+              lastLog = '<strong>Placed ' + r.name + ' at offset ' + bestOff + ' MB (growth +' + bestGrowth + ' MB):</strong> ' +
+                'Aliased onto expired ' + bestOverlaps.map(function (p) { return p.name; }).join(', ') +
+                ' → emitted alias edge(s) <code>' + bestOverlaps.map(function (p) { return p.name.split(' ')[1] + ' → ' + r.name.split(' ')[1]; }).join(', ') + '</code>.';
+            } else if (blockedByProof) {
+              lastLog = '<strong>Placed ' + r.name + ' at offset ' + bestOff + ' MB (growth +' + bestGrowth + ' MB):</strong> ' +
+                'Even though <code>Buf B</code> expired at ordinal 3 &lt; 4, there is <strong>no DAG path</strong> from B to D and <code>mbAllowSerialization = false</code> — so <code>mHappensBefore</code> blocked aliasing to preserve parallel queue overlap!';
+            } else {
+              lastLog = '<strong>Placed ' + r.name + ' at offset ' + bestOff + ' MB (growth +' + bestGrowth + ' MB):</strong> ' +
+                'All earlier intervals were still live at ordinal ' + r.first + ', so heap capacity grew to ' + cap + ' MB.';
+            }
+          }
+        }
+        return { placed: placed, cap: cap, aliasEdges: aliasEdges, lastLog: lastLog };
+      }
+
+      function render() {
+        const res = pack(count, allowSer);
+        const maxMB = Math.max(8, res.cap);
+        const left = 76, top = 28, w = 790, h = 204;
+
+        let html = '';
+        // Grid lines (time 0..7)
+        for (let t = 0; t <= 7; t++) {
+          const x = left + (t / 8) * w;
+          html += '<line x1="' + x + '" y1="' + top + '" x2="' + x + '" y2="' + (top + h) + '" stroke="var(--border)" stroke-dasharray="3 3" />';
+          html += '<text x="' + (x + w / 16) + '" y="' + (top + h + 20) + '" text-anchor="middle" font-size="11" font-family="var(--font-mono)" fill="var(--ink-faint)">t=' + t + '</text>';
+        }
+        // Y axis (MB)
+        for (let mb = 0; mb <= maxMB; mb += 2) {
+          const y = top + h - (mb / maxMB) * h;
+          html += '<line x1="' + left + '" y1="' + y + '" x2="' + (left + w) + '" y2="' + y + '" stroke="var(--border-soft)" />';
+          html += '<text x="' + (left - 10) + '" y="' + (y + 4) + '" text-anchor="end" font-size="11" font-family="var(--font-mono)" fill="var(--ink-faint)">' + mb + ' MB</text>';
+        }
+
+        // Heap capacity line
+        if (res.cap > 0) {
+          const capY = top + h - (res.cap / maxMB) * h;
+          html += '<line x1="' + left + '" y1="' + capY + '" x2="' + (left + w) + '" y2="' + capY + '" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4" />';
+          html += '<text x="' + (left + w - 4) + '" y="' + (capY - 6) + '" text-anchor="end" font-size="11" font-weight="800" fill="var(--accent)">Heap Capacity = ' + res.cap + ' MB</text>';
+        }
+
+        // Placed blocks
+        res.placed.forEach(function (p, idx) {
+          const x = left + (p.first / 8) * w + 3;
+          const bw = ((p.last - p.first + 1) / 8) * w - 6;
+          const bh = (p.size / maxMB) * h - 4;
+          const y = top + h - ((p.offset + p.size) / maxMB) * h + 2;
+          const isNew = idx === res.placed.length - 1;
+          html += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + bh + '" rx="7" fill="var(--c-' + p.color + '-bg)" stroke="var(--c-' + p.color + ')" stroke-width="' + (isNew ? '2.4' : '1.4') + '" />';
+          html += '<text x="' + (x + 10) + '" y="' + (y + 18) + '" font-size="11.5" font-weight="800" fill="var(--c-' + p.color + ')">' + p.name + '</text>';
+          html += '<text x="' + (x + 10) + '" y="' + (y + 34) + '" font-size="10.2" font-family="var(--font-mono)" fill="var(--ink-muted)">[' + p.first + ',' + p.last + '] @ +' + p.offset + 'MB</text>';
+
+          // Draw alias edge arrow from prior overlapped block
+          p.overlaps.forEach(function (prev) {
+            const px = left + ((prev.last + 1) / 8) * w - 3;
+            const py = top + h - ((prev.offset + prev.size / 2) / maxMB) * h;
+            html += '<line x1="' + px + '" y1="' + py + '" x2="' + x + '" y2="' + (y + bh / 2) + '" stroke="var(--c-coral)" stroke-width="1.8" stroke-dasharray="4 3" />';
+          });
+        });
+
+        html += '<text x="' + (left + w / 2) + '" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink-muted)">DeviceLocal Buffer Heap · X = Schedule Ordinals [mFirstUse, mLastUse] · Y = Byte Offset</text>';
+        svg.innerHTML = html;
+
+        const uniqueSum = res.placed.reduce(function (s, p) { return s + p.size; }, 0);
+        const saved = Math.max(0, uniqueSum - res.cap);
+        let peakLive = 0;
+        for (let t = 0; t <= 7; t++) {
+          let live = 0;
+          res.placed.forEach(function (p) { if (p.first <= t && t <= p.last) live += p.size; });
+          if (live > peakLive) peakLive = live;
+        }
+
+        kpis.innerHTML =
+          '<div class="kpi-box"><div class="k">Unaliased Sum</div><div class="v">' + uniqueSum + ' MB</div></div>' +
+          '<div class="kpi-box"><div class="k">Peak Live Bound</div><div class="v">' + peakLive + ' MB</div></div>' +
+          '<div class="kpi-box" style="border-color:var(--c-blue-bd)"><div class="k" style="color:var(--c-blue)">Allocated Heap</div><div class="v" style="color:var(--c-blue)">' + res.cap + ' MB</div></div>' +
+          '<div class="kpi-box" style="border-color:var(--c-green-bd)"><div class="k" style="color:var(--c-green)">Aliased Saved</div><div class="v" style="color:var(--c-green)">' + saved + ' MB</div></div>' +
+          '<div class="kpi-box" style="border-color:var(--c-coral-bd)"><div class="k" style="color:var(--c-coral)">Alias Edges</div><div class="v" style="font-size:13px;margin-top:7px;color:var(--c-coral)">' + (res.aliasEdges.length ? res.aliasEdges.join(', ') : 'None') + '</div></div>';
+
+        note.innerHTML = res.lastLog;
+        prevBtn.disabled = count === 0;
+        nextBtn.disabled = count === ITEMS.length;
+      }
+
+      prevBtn.addEventListener('click', function () { if (count > 0) { count--; render(); } });
+      nextBtn.addEventListener('click', function () { if (count < ITEMS.length) { count++; render(); } });
+      document.getElementById('mp-all').addEventListener('click', function () { count = ITEMS.length; render(); });
+      document.getElementById('mp-reset').addEventListener('click', function () { count = 0; render(); });
+      serBtn.addEventListener('click', function () {
+        allowSer = !allowSer;
+        serBtn.textContent = 'mbAllowSerialization: ' + allowSer;
+        serBtn.classList.toggle('active', !allowSer);
+        render();
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

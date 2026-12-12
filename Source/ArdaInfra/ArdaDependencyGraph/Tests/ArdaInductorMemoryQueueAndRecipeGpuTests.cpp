@@ -13,7 +13,7 @@
 #include "RHI/Providers/ArdaBackendProvider.h"
 #include "RHI/Shaders/ArdaGlobalShaderMap.h"
 #include "RHI/Shaders/ArdaShaderCompiler.h"
-#include "../../../../Docs/ArdaRDG/Examples/ArdaInductorRulePolicy.h"
+#include "Recipes/ArdaInductorRulePolicy.h"
 
 #include <EASTL/algorithm.h>
 #include <gtest/gtest.h>

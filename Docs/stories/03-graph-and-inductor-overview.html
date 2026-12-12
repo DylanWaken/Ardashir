@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>From C++ Edits to GPU Batches: The Life of a Dependency Graph — Ardashir Engineering</title>
+  <link rel="stylesheet" href="../assets/fonts.css" />
+  <link rel="stylesheet" href="../assets/medium.css" />
+</head>
+<body>
+  <div class="read-progress" id="read-progress"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-mark">A</span>
+        <span>Ardashir</span>
+        <span class="brand-sub">Engineering</span>
+      </a>
+      <nav class="topnav" aria-label="Primary sections">
+        <a href="../index.html">Home</a>
+        <a href="01-mental-model.html">Mental Model</a>
+        <a href="02-backend-architecture.html">Backend</a>
+        <a class="active" href="03-graph-and-inductor-overview.html">Graph &amp; Inductor</a>
+        <a href="04-native-compute-and-unreal.html">Compute &amp; Unreal</a>
+      </nav>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="search-trigger" type="button"><span>⌕ Search</span><span class="kbd-hint">/</span></button>
+        <button class="icon-btn" id="theme-toggle" type="button">☾ Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="story-shell">
+    <aside class="rail-toc" id="rail-toc" aria-label="On this page">
+      <div class="rail-toc-title">On This Page</div>
+    </aside>
+
+    <article>
+      <header class="story-header">
+        <div class="breadcrumb">
+          <a href="../index.html">Ardashir Engineering</a>
+          <span>/</span>
+          <a href="01-mental-model.html">Tier 0</a>
+          <span>/</span>
+          <span class="tier-pill tier-1">Tier 1 · Graph &amp; Inductor</span>
+        </div>
+        <h1>From C++ Edits to GPU Batches: The Life of a Dependency Graph</h1>
+        <p class="story-subtitle">
+          How Ardashir stores directed graphs with lineage-safe generational handles, merges multi-threaded C++ edits into content-hashed LRU revisions, reflects zero-virtual CRTP nodes, and runs an 18-rule compilation conveyor belt.
+        </p>
+        <div class="byline">
+          <strong>Ardashir Architecture Series</strong>
+          <span class="byline-dot">·</span>
+          <span>Story 3 of 8</span>
+          <span class="byline-dot">·</span>
+          <span>9 min read</span>
+          <span class="byline-dot">·</span>
+          <span>Builds on: <a href="01-mental-model.html">01 Mental Model</a></span>
+        </div>
+      </header>
+
+      <div class="story-body">
+        <div class="cache-budget">
+          <div class="cache-budget-title">Working Memory Budget · Four Building Blocks</div>
+          <div class="cache-budget-grid">
+            <div class="cache-budget-col">
+              <h4>Hold in Mind</h4>
+              <p>1. <code>ArdaGraph</code> = O(1) generational slots + intrusive adjacency.<br />2. <code>FArdaGraphEdit</code> = lock-free clone → commit merge → FNV-1a LRU.<br />3. Nodes = zero-virtual CRTP + tag-chained reflection.<br />4. Inductor = 8 Preprocess rules → 10 Compile rules.</p>
+            </div>
+            <div class="cache-budget-col">
+              <h4>Deferred to Tier 2 (Stories 06–08)</h4>
+              <p>Exact sweep-line interval math, Kahn backtracking search, best-fit VRAM heap packing, barrier lowering, and <code>.ardagpu</code> binary layouts.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="tldr-card">
+          <strong class="label">30-Second Mental Model</strong>
+          <p>
+            <code>ArdaDependencyGraph</code> never mutates a live compiled graph in place. Worker threads record operations into cloned <code>FArdaGraphEdit</code> snapshots, <code>Commit()</code> merges and fingerprints them with 64-bit FNV-1a, and <code>Compile()</code> either reuses a cached persistent revision (LRU capacity 4) or runs <strong>ArdaInductor’s 18-rule pipeline</strong> (8 GPU-free preprocess rules + 10 compile rules) to emit a deterministic multi-queue execution plan.
+          </p>
+        </div>
+
+        <h2 id="arda-graph-storage">1. The Foundation: Generational Handles &amp; Intrusive Adjacency</h2>
+
+        <p>
+          Beneath every render pass and hazard edge sits <code>TArdaDirectedGraph</code> (in <code>Source/ArdaInfra/ArdaGraph</code>)—a pure generic directed graph designed for two hard constraints: <strong>O(1) edge removal</strong> and <strong>zero stale-handle revival across cloned snapshots</strong>.
+        </p>
+
+        <p>
+          Each node or edge is addressed by a 16-byte <code>TArdaGraphHandle&lt;Tag&gt;</code>—not a bit-packed integer, but three explicit fields: <code>uint32_t mIndex</code> (slot table index), <code>uint32_t mGeneration</code> (nonzero version counter), and <code>uint64_t mGraphIdentity</code> (process-unique graph ID). Whenever a graph is cloned via <code>CloneSnapshot()</code> for a transactional edit, the clone keeps the same <code>mGraphIdentity</code> and <strong>shares an atomic <code>FArdaLineage</code> generation allocator</strong>. Even if you open an edit, add a node, abandon the edit, and allocate into the same slot later, the abandoned handle can never match the new generation.
+        </p>
+
+        <figure class="figure-wide">
+          <div class="figure-frame">
+            <svg viewBox="0 0 920 282" role="img" aria-label="TArdaDirectedGraph internal slot tables, free lists, dense live arrays, and intrusive adjacency indices">
+              <defs>
+                <marker id="g0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--ink-faint)" />
+                </marker>
+              </defs>
+
+              <!-- 16-byte Handle -->
+              <rect x="20" y="16" width="380" height="84" rx="10" fill="var(--c-green-bg)" stroke="var(--c-green-bd)" stroke-width="1.5" />
+              <text x="36" y="38" font-size="10.5" font-weight="800" fill="var(--c-green)">16-BYTE HANDLE · TArdaGraphHandle&lt;Tag&gt;</text>
+              <rect x="36" y="48" width="98" height="38" rx="6" fill="var(--bg)" stroke="var(--c-green-bd)" />
+              <text x="85" y="65" text-anchor="middle" font-size="10.5" font-weight="700" font-family="var(--font-mono)" fill="var(--ink-strong)">mIndex</text>
+              <text x="85" y="79" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">u32 slot</text>
+
+              <rect x="142" y="48" width="112" height="38" rx="6" fill="var(--bg)" stroke="var(--c-green-bd)" />
+              <text x="198" y="65" text-anchor="middle" font-size="10.5" font-weight="700" font-family="var(--font-mono)" fill="var(--ink-strong)">mGeneration</text>
+              <text x="198" y="79" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">u32 lineage</text>
+
+              <rect x="262" y="48" width="122" height="38" rx="6" fill="var(--bg)" stroke="var(--c-green-bd)" />
+              <text x="323" y="65" text-anchor="middle" font-size="10.5" font-weight="700" font-family="var(--font-mono)" fill="var(--ink-strong)">mGraphIdentity</text>
+              <text x="323" y="79" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">u64 unique ID</text>
+
+              <!-- Shared Lineage -->
+              <rect x="430" y="16" width="470" height="84" rx="10" fill="var(--c-amber-bg)" stroke="var(--c-amber-bd)" stroke-width="1.4" />
+              <text x="446" y="38" font-size="10.5" font-weight="800" fill="var(--c-amber)">SHARED SNAPSHOT LINEAGE · shared_ptr&lt;FArdaLineage&gt;</text>
+              <text x="446" y="60" font-size="12" font-weight="700" fill="var(--ink-strong)">atomic&lt;uint64_t&gt; mNextNodeGeneration, mNextEdgeGeneration</text>
+              <text x="446" y="80" font-size="11.2" fill="var(--ink-muted)">Cloned edits share one atomic generation counter → canceled edits can never revive stale handles. Slots reaching UINT32_MAX retire permanently.</text>
+
+              <!-- Slot Table -->
+              <rect x="20" y="124" width="290" height="142" rx="10" fill="var(--bg)" stroke="var(--c-blue-bd)" stroke-width="1.4" />
+              <text x="36" y="146" font-size="10.5" font-weight="800" fill="var(--c-blue)">SLOT TABLE (mNodeSlots / mEdgeSlots)</text>
+              <text x="36" y="166" font-size="11" font-family="var(--font-mono)" fill="var(--ink-strong)">[0] gen=3 | liveIdx=0 | ptr→NodeA</text>
+              <text x="36" y="186" font-size="11" font-family="var(--font-mono)" fill="var(--ink-faint)">[1] gen=4 | FREE (in LIFO mFreeNodes)</text>
+              <text x="36" y="206" font-size="11" font-family="var(--font-mono)" fill="var(--ink-strong)">[2] gen=2 | liveIdx=1 | ptr→NodeB</text>
+              <text x="36" y="232" font-size="11" fill="var(--ink-muted)">• O(1) lookup via direct array index</text>
+              <text x="36" y="250" font-size="11" fill="var(--ink-muted)">• unique_ptr keeps payload address stable</text>
+
+              <!-- Dense Live List -->
+              <rect x="330" y="124" width="240" height="142" rx="10" fill="var(--bg)" stroke="var(--c-slate-bd)" stroke-width="1.4" />
+              <text x="346" y="146" font-size="10.5" font-weight="800" fill="var(--c-slate)">DENSE LIVE LISTS</text>
+              <text x="346" y="168" font-size="11" font-family="var(--font-mono)" fill="var(--ink-strong)">mNodes = [H(0,3), H(2,2)]</text>
+              <text x="346" y="188" font-size="11" font-family="var(--font-mono)" fill="var(--ink-strong)">mEdges = [E(0,1), …]</text>
+              <text x="346" y="216" font-size="11" fill="var(--ink-muted)">• Swap-with-back deletion in O(1)</text>
+              <text x="346" y="234" font-size="11" fill="var(--ink-muted)">• Updates moved slot’s mLiveIndex</text>
+              <text x="346" y="252" font-size="11" fill="var(--ink-muted)">• Deterministic Kahn &amp; BFS order</text>
+
+              <!-- Intrusive Edge Adjacency -->
+              <rect x="590" y="124" width="310" height="142" rx="10" fill="var(--c-purple-bg)" stroke="var(--c-purple-bd)" stroke-width="1.4" />
+              <text x="606" y="146" font-size="10.5" font-weight="800" fill="var(--c-purple)">INTRUSIVE EDGE ADJACENCY (O(1) REMOVE)</text>
+              <text x="606" y="168" font-size="11.2" font-weight="700" fill="var(--ink-strong)">FArdaEdge stores two intrusive indices:</text>
+              <text x="606" y="188" font-size="11" font-family="var(--font-mono)" fill="var(--c-purple)">mOutgoingIndex → Src.mOutgoingEdges</text>
+              <text x="606" y="206" font-size="11" font-family="var(--font-mono)" fill="var(--c-purple)">mIncomingIndex → Dst.mIncomingEdges</text>
+              <text x="606" y="232" font-size="11" fill="var(--ink-muted)">+ Src.mOutgoing unordered_map enforces</text>
+              <text x="606" y="250" font-size="11" fill="var(--ink-muted)">simple directed graph (O(1) FindEdge).</text>
+
+              <line x1="85" y1="86" x2="85" y2="121" stroke="var(--c-green)" stroke-width="1.4" marker-end="url(#g0)" />
+              <line x1="198" y1="86" x2="430" y2="58" stroke="var(--c-amber)" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#g0)" />
+            </svg>
+          </div>
+          <figcaption class="figure-caption">
+            <strong>Figure 3.1 — Internal Storage of <code>TArdaDirectedGraph</code>.</strong> Removing an edge performs three O(1) swap-with-back pops (<code>Src.mOutgoingEdges</code>, <code>Dst.mIncomingEdges</code>, and <code>mEdges</code>) and erases from <code>Src.mOutgoing</code>. <code>TopologicalSort()</code> uses a min-heap Kahn traversal over deterministic handle order <code>(mGraphIdentity, mIndex, mGeneration)</code>—never depending on hash-table iteration order—and produces an exact closed cycle witness via iterative 3-color DFS if cyclic.
+          </figcaption>
+        </figure>
+
+        <div class="section-dots">···</div>
+
+        <h2 id="edits-and-revisions">2. Concurrent Edits, Commit Merging &amp; Revision LRU Caching</h2>
+
+        <p>
+          Think of <code>FArdaDependencyGraph</code> like Git for GPU frames. You never mutate a compiled graph directly—all mutation goes through a scoped <code>FArdaGraphEdit</code> transaction.
+        </p>
+
+        <p>
+          When Thread A opens <code>FArdaGraphEdit(Graph)</code>, <code>BeginGraphEdit()</code> grabs a brief mutex to snapshot the current draft pointer and immediately <strong>clones the draft outside the lock</strong> into a thread-local recording graph. Thread B can open its own <code>FArdaGraphEdit(Graph)</code> at the exact same moment and record nodes completely lock-free!
+        </p>
+
+        <p>
+          When either thread calls <code>Edit.Commit()</code>, the graph acquires <code>mMutex</code> briefly and either takes the fast path (if nobody else committed in between) or runs <code>MergeGraphEdit()</code>: rebasing auto-generated operation names deterministically by recording sequence, coalescing shared <code>mbRevisionOrdered</code> external imports by physical GPU identity, remapping node/resource handles, validating native compute admission, and appending a serialized construction key to <code>State.mEditKeys</code>.
+        </p>
+
+        <figure class="figure-wide">
+          <div class="figure-frame">
+            <svg viewBox="0 0 920 278" role="img" aria-label="Concurrent FArdaGraphEdit cloning, commit merging, FNV-1a fingerprinting, and 4-slot LRU revision cache">
+              <defs>
+                <marker id="g1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--ink-faint)" />
+                </marker>
+              </defs>
+
+              <!-- Parallel edits -->
+              <rect x="16" y="18" width="184" height="66" rx="9" fill="var(--c-green-bg)" stroke="var(--c-green-bd)" />
+              <text x="30" y="40" font-size="10.5" font-weight="800" fill="var(--c-green)">THREAD A (LOCK-FREE)</text>
+              <text x="30" y="59" font-size="12.5" font-weight="700" fill="var(--ink-strong)">FArdaGraphEdit A</text>
+              <text x="30" y="75" font-size="10.8" fill="var(--ink-muted)">Cloned draft snapshot</text>
+
+              <rect x="16" y="102" width="184" height="66" rx="9" fill="var(--c-green-bg)" stroke="var(--c-green-bd)" />
+              <text x="30" y="124" font-size="10.5" font-weight="800" fill="var(--c-green)">THREAD B (LOCK-FREE)</text>
+              <text x="30" y="143" font-size="12.5" font-weight="700" fill="var(--ink-strong)">FArdaGraphEdit B</text>
+              <text x="30" y="159" font-size="10.8" fill="var(--ink-muted)">Cloned draft snapshot</text>
+
+              <!-- Merge + Fingerprint -->
+              <rect x="234" y="34" width="218" height="118" rx="10" fill="var(--c-amber-bg)" stroke="var(--c-amber-bd)" stroke-width="1.4" />
+              <text x="248" y="56" font-size="10.5" font-weight="800" fill="var(--c-amber)">COMMIT() · MERGE &amp; KEY</text>
+              <text x="248" y="77" font-size="12.5" font-weight="700" fill="var(--ink-strong)">MergeGraphEdit()</text>
+              <text x="248" y="96" font-size="11" fill="var(--ink-muted)">• Rebase names &amp; remap IDs</text>
+              <text x="248" y="113" font-size="11" fill="var(--ink-muted)">• Order by SetResourceRevision</text>
+              <text x="248" y="130" font-size="11" fill="var(--ink-muted)">• 64-bit FNV-1a + exact bytes</text>
+
+              <!-- LRU Cache -->
+              <rect x="486" y="18" width="416" height="150" rx="10" fill="var(--c-blue-bg)" stroke="var(--c-blue-bd)" stroke-width="1.5" />
+              <text x="502" y="40" font-size="10.5" font-weight="800" fill="var(--c-blue)">COMPILE() · REVISION LRU CACHE (DEFAULT CAPACITY = 4)</text>
+
+              <rect x="502" y="54" width="88" height="46" rx="6" fill="var(--bg)" stroke="var(--border)" />
+              <text x="546" y="74" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink-faint)">Slot 0</text>
+              <text x="546" y="90" text-anchor="middle" font-size="9.5" fill="var(--ink-faint)">Oldest (evict)</text>
+
+              <rect x="600" y="54" width="88" height="46" rx="6" fill="var(--bg)" stroke="var(--c-blue-bd)" />
+              <text x="644" y="74" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink-strong)">Slot 1</text>
+              <text x="644" y="90" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">Rev #14</text>
+
+              <rect x="698" y="54" width="88" height="46" rx="6" fill="var(--bg)" stroke="var(--c-blue-bd)" />
+              <text x="742" y="74" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink-strong)">Slot 2</text>
+              <text x="742" y="90" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">Rev #17</text>
+
+              <rect x="796" y="54" width="90" height="46" rx="6" fill="var(--c-green-bg)" stroke="var(--c-green)" stroke-width="1.6" />
+              <text x="841" y="74" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--c-green)">Slot 3 (MRU)</text>
+              <text x="841" y="90" text-anchor="middle" font-size="9.5" fill="var(--c-green)">Active Hit</text>
+
+              <text x="502" y="124" font-size="11.2" fill="var(--ink-strong)"><tspan font-weight="800">Hit:</tspan> promotes to MRU, remaps handles, skips Inductor &amp; VRAM reallocation.</text>
+              <text x="502" y="143" font-size="11.2" fill="var(--ink-muted)"><tspan font-weight="800">Miss:</tspan> runs Inductor, shares PSO cache &amp; transfers matching persistent buffers.</text>
+              <text x="502" y="160" font-size="11.2" fill="var(--c-coral)"><tspan font-weight="800">Invariant:</tspan> capability &amp; external-binding checks NEVER cache—verified every Compile().</text>
+
+              <!-- Bottom rule -->
+              <rect x="16" y="196" width="886" height="66" rx="10" fill="var(--bg-tint)" stroke="var(--border)" />
+              <text x="34" y="219" font-size="11" font-weight="800" fill="var(--ink-strong)" letter-spacing="0.05em">EXPLICIT CONCURRENT ORDERING · OrderArdaGraphEdits()</text>
+              <text x="34" y="239" font-size="12" fill="var(--ink-muted)">When threads touch a shared resource, <tspan font-family="var(--font-mono)" fill="var(--ink-strong)">Edit.SetResourceRevision(Res, Rev)</tspan> builds an edit-level precedence DAG sorted by (Revision, Edit) with</text>
+              <text x="34" y="255" font-size="12" fill="var(--ink-muted)">unversioned edits acting as barriers, reassigning <tspan font-family="var(--font-mono)" fill="var(--ink-strong)">mAttachmentOrder</tspan> deterministically before compilation even begins.</text>
+
+              <line x1="200" y1="51" x2="231" y2="75" stroke="var(--ink-faint)" stroke-width="1.5" marker-end="url(#g1)" />
+              <line x1="200" y1="135" x2="231" y2="112" stroke="var(--ink-faint)" stroke-width="1.5" marker-end="url(#g1)" />
+              <line x1="452" y1="93" x2="483" y2="93" stroke="var(--ink-faint)" stroke-width="1.6" marker-end="url(#g1)" />
+            </svg>
+          </div>
+          <figcaption class="figure-caption">
+            <strong>Figure 3.2 — Transactional Edit Merge and Revision Caching.</strong> Notice two subtle safety guarantees: switching to a <em>different</em> cached revision calls <code>WaitAll()</code> on the outgoing runtime to protect shared external imports, while reusing the <em>same</em> revision keeps multi-frame-in-flight overlap intact. Calling <code>BindExternalResource()</code> drains and clears the cache automatically.
+          </figcaption>
+        </figure>
+
+        <div class="checkpoint">
+          <div class="checkpoint-head">Cache Checkpoint · Graph Storage &amp; Revisions</div>
+          <ul>
+            <li>Handles are 16-byte lineage-checked structs; O(1) swap-with-back deletes keep dense arrays compact and deterministic.</li>
+            <li><code>Commit()</code> never compiles; <code>Compile()</code> matches exact construction-key bytes + FNV-1a hash against a 4-slot LRU cache and always re-checks capabilities and external bindings.</li>
+          </ul>
+        </div>
+
+        <div class="section-dots">···</div>
+
+        <h2 id="crtp-nodes">3. Zero-Virtual CRTP Nodes &amp; Tag-Chained Parameter Reflection</h2>
+
+        <div class="myth-box">
+          <strong class="label">Architecture Note · No Virtual Node Base Class</strong>
+          <p>
+            Unlike traditional render-graph engines that inherit a virtual <code>IRenderPass</code> interface, Ardashir has <strong>no virtual node interface</strong>. Every authored node inherits the zero-overhead CRTP template <code>TArdaNodeDefinition&lt;Node, Parameters, EArdaNodeType&gt;</code>, checked at compile time by <code>TArdaDependencyNodeContract&lt;Node&gt;</code> and type-erased once at registration into <code>FArdaNodeRegistry</code>.
+          </p>
+        </div>
+
+        <p>
+          How does the compiler know which struct fields inside your node parameters are buffers, textures, shader bindings, render targets, or plain scalar constants—without C++ reflection or <code>offsetof</code> UB?
+        </p>
+
+        <p>
+          <code>ArdaNodeParameters.h</code> uses <strong>compile-time tag-type chaining</strong>. Each field macro (<code>ARDA_NODE_BUFFER</code>, <code>ARDA_NODE_TEXTURE</code>, <code>ARDA_NODE_COLOR_TARGET</code>, <code>ARDA_NODE_SHADER_BUFFER</code>, etc.) leaves your struct a normal C++17 aggregate while chaining a linked list of member types (<code>FArdaNodeFirstMemberId → ... → FArdaNodeLastMemberId</code>). At registration time, <code>GetNodeParameterMetadata()</code> walks that type chain and builds a vector of pointer-to-member callbacks (<code>mApply</code>, <code>mGetResource</code>, <code>mAppendKey</code>, <code>mSerialize</code>, <code>mDeserialize</code>, <code>mValidate</code>).
+        </p>
+
+        <details class="deep-dive">
+          <summary>Zoom in: How a node moves through all 4 lifecycle phases</summary>
+          <div class="deep-dive-body">
+            <p>Nodes never implement a <code>Preprocess()</code> method. Instead, Ardashir separates four clean hooks across time:</p>
+            <ol>
+              <li><strong>Registration (<code>ARDA_DECLARE_GRAPH_NODE</code>):</strong> Runs static contract checks and registers an immutable <code>FArdaDependencyNodeExecutable</code> in <code>FArdaNodeRegistry</code> with zero GPU setup (enabling offline deserialization).</li>
+              <li><strong>Attachment (during <code>FArdaGraphEdit</code>):</strong> Runs <code>DeclareResources()</code> transactionally, computes canonical/construction keys, runs cached immutable <code>Prepare(Device)</code> (<code>bCreateInstance = false</code>), runs <code>Describe()</code> + parameter reflection, and extracts shader accesses.</li>
+              <li><strong>Compilation (inside <code>ArdaInductor</code>):</strong> Calls <code>CreateInstance()</code> for fresh per-compile mutable state, rehydrates shaders/samplers, evaluates <code>SelectNativeExecutionMode()</code> (for <code>Native</code> nodes), and synthesizes descriptor binding layouts.</li>
+              <li><strong>Recording (during <code>Submit()</code>):</strong> Calls <code>Record()</code> (or <code>PrepareNative()</code> for <code>Native</code> nodes / <code>ConfigureGraphics()</code> for graphics stages) inside a gated <code>FArdaDependencyExecutionContext</code> that only exposes resources the node actually declared.</li>
+            </ol>
+            <p><strong>Virtual vs. Imported Resources:</strong> Graph-owned resources (<code>AllocateBuffer/Texture</code>) default to <code>EArdaRHIBufferUsage::AutoDeduction</code> and allocate zero VRAM until first <code>Submit()</code> (transient pools scale by <code>mFramesInFlight</code>; persistent resources allocate once and survive compatible revisions). Imported resources (<code>BindBuffer/Texture/AccelerationStructure</code>) enforce a <strong>single physical identity invariant</strong>—importing the same native GPU handle under two different graph names is rejected immediately so hidden aliasing hazards cannot sneak past the compiler.</p>
+          </div>
+        </details>
+
+        <div class="section-dots">···</div>
+
+        <h2 id="conveyor-belt">4. The 18-Rule ArdaInductor Conveyor Belt</h2>
+
+        <p>
+          Everything we just covered feeds into <strong>ArdaInductor</strong>. Rather than one monolithic 5,000-line compiler function, Inductor executes two cleanly separated, user-extensible rule pipelines defined in <code>ArdaInductorRuleSet.cpp</code>:
+        </p>
+        <ul>
+          <li><strong>8 Preprocess Rules (GPU-free, serializable):</strong> transform high-level subgraphs and shader stages into a flat, validated, acyclic, culled dependency DAG.</li>
+          <li><strong>10 Compile Rules (device-aware):</strong> verify capabilities, synthesize PSOs, search for the optimal execution order, pack aliased VRAM heaps, assign queues, batch pipelines &amp; instances, and compute cross-queue fences.</li>
+        </ul>
+
+        <figure class="figure-wide">
+          <div class="figure-frame">
+            <svg viewBox="0 0 940 388" role="img" aria-label="All 18 default ArdaInductor rules across Preprocess and Compile phases">
+              <defs>
+                <marker id="g2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--ink-faint)" />
+                </marker>
+              </defs>
+
+              <!-- Preprocess Band -->
+              <rect x="14" y="14" width="912" height="162" rx="12" fill="var(--c-green-bg)" stroke="var(--c-green-bd)" stroke-width="1.4" />
+              <text x="30" y="37" font-size="11" font-weight="800" fill="var(--c-green)" letter-spacing="0.06em">PHASE A · 8 PREPROCESS RULES (GPU-FREE · SERIALIZABLE TO RDAGRAPH v5)</text>
+
+              <!-- Row 1 of Preprocess (1..4) -->
+              <rect x="30" y="50" width="204" height="48" rx="7" fill="var(--bg)" stroke="var(--c-green-bd)" />
+              <text x="42" y="69" font-size="11.5" font-weight="800" fill="var(--ink-strong)">1. ExpandSubgraphs</text>
+              <text x="42" y="86" font-size="10.5" fill="var(--ink-muted)">Recursive (depth 64) · 0-copy remap</text>
+
+              <rect x="256" y="50" width="204" height="48" rx="7" fill="var(--bg)" stroke="var(--c-green-bd)" />
+              <text x="268" y="69" font-size="11.5" font-weight="800" fill="var(--ink-strong)">2. AssembleGraphicsStages</text>
+              <text x="268" y="86" font-size="10.5" fill="var(--ink-muted)">VS/MS→Raster→PS · Meshlet fuse</text>
+
+              <rect x="482" y="50" width="204" height="48" rx="7" fill="var(--bg)" stroke="var(--c-green-bd)" />
+              <text x="494" y="69" font-size="11.5" font-weight="800" fill="var(--ink-strong)">3. AssembleRayTracing</text>
+              <text x="494" y="86" font-size="10.5" fill="var(--ink-muted)">Merges Miss/Hit/Call → RayGen</text>
+
+              <rect x="708" y="50" width="202" height="48" rx="7" fill="var(--bg)" stroke="var(--c-green-bd)" />
+              <text x="720" y="69" font-size="11.5" font-weight="800" fill="var(--ink-strong)">4. DeduceResourceUsage</text>
+              <text x="720" y="86" font-size="10.5" fill="var(--ink-muted)">Resolves AutoDeduction bitmasks</text>
+
+              <!-- Row 2 of Preprocess (5..8) -->
+              <rect x="30" y="112" width="204" height="48" rx="7" fill="var(--bg)" stroke="var(--c-green-bd)" />
+              <text x="42" y="131" font-size="11.5" font-weight="800" fill="var(--ink-strong)">5. ValidateAccesses</text>
+              <text x="42" y="148" font-size="10.5" fill="var(--ink-muted)">Ranges, directions, single-node chk</text>
+
+              <rect x="256" y="112" width="204" height="48" rx="7" fill="var(--bg)" stroke="var(--c-coral)" stroke-width="1.4" />
+              <text x="268" y="131" font-size="11.5" font-weight="800" fill="var(--c-coral)">6. ResolveDependencies</text>
+              <text x="268" y="148" font-size="10.5" fill="var(--ink-muted)">1D Sweep-Line RAW / WAR / WAW</text>
+
+              <rect x="482" y="112" width="204" height="48" rx="7" fill="var(--bg)" stroke="var(--c-green-bd)" />
+              <text x="494" y="131" font-size="11.5" font-weight="800" fill="var(--ink-strong)">7. ValidateAcyclic</text>
+              <text x="494" y="148" font-size="10.5" fill="var(--ink-muted)">Kahn sort + 3-color cycle witness</text>
+
+              <rect x="708" y="112" width="202" height="48" rx="7" fill="var(--bg)" stroke="var(--c-green-bd)" />
+              <text x="720" y="131" font-size="11.5" font-weight="800" fill="var(--ink-strong)">8. CullUnreachable</text>
+              <text x="720" y="148" font-size="10.5" fill="var(--ink-muted)">Backward DFS from live outputs</text>
+
+              <!-- Arrows Preprocess -->
+              <line x1="234" y1="74" x2="253" y2="74" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#g2)" />
+              <line x1="460" y1="74" x2="479" y2="74" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#g2)" />
+              <line x1="686" y1="74" x2="705" y2="74" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#g2)" />
+              <line x1="234" y1="136" x2="253" y2="136" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#g2)" />
+              <line x1="460" y1="136" x2="479" y2="136" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#g2)" />
+              <line x1="686" y1="136" x2="705" y2="136" stroke="var(--ink-faint)" stroke-width="1.3" marker-end="url(#g2)" />
+
+              <!-- Compile Band -->
+              <rect x="14" y="198" width="912" height="176" rx="12" fill="var(--c-blue-bg)" stroke="var(--c-blue-bd)" stroke-width="1.4" />
+              <text x="30" y="221" font-size="11" font-weight="800" fill="var(--c-blue)" letter-spacing="0.06em">PHASE B · 10 COMPILE RULES (DEVICE-AWARE · SCHEDULING, VRAM ALIASING &amp; FENCES)</text>
+
+              <!-- Row 1 of Compile (1..5) -->
+              <rect x="30" y="236" width="166" height="52" rx="7" fill="var(--bg)" stroke="var(--c-blue-bd)" />
+              <text x="40" y="256" font-size="11" font-weight="800" fill="var(--ink-strong)">1. FlattenGraph</text>
+              <text x="40" y="274" font-size="10" fill="var(--ink-muted)">Splits Live vs Culled</text>
+
+              <rect x="208" y="236" width="166" height="52" rx="7" fill="var(--bg)" stroke="var(--c-blue-bd)" />
+              <text x="218" y="256" font-size="11" font-weight="800" fill="var(--ink-strong)">2. CheckFeatures</text>
+              <text x="218" y="274" font-size="10" fill="var(--ink-muted)">Device &amp; subgraph caps</text>
+
+              <rect x="386" y="236" width="166" height="52" rx="7" fill="var(--bg)" stroke="var(--c-blue-bd)" />
+              <text x="396" y="256" font-size="11" font-weight="800" fill="var(--ink-strong)">3. InferPipelines</text>
+              <text x="396" y="274" font-size="10" fill="var(--ink-muted)">Layouts + PSO configs</text>
+
+              <rect x="564" y="236" width="166" height="52" rx="7" fill="var(--bg)" stroke="var(--c-amber)" stroke-width="1.5" />
+              <text x="574" y="256" font-size="11" font-weight="800" fill="var(--c-amber)">4. SearchOrder</text>
+              <text x="574" y="274" font-size="10" fill="var(--ink-muted)">4-phase Kahn search</text>
+
+              <rect x="742" y="236" width="168" height="52" rx="7" fill="var(--bg)" stroke="var(--c-amber)" stroke-width="1.5" />
+              <text x="752" y="256" font-size="11" font-weight="800" fill="var(--c-amber)">5. PlanMemory</text>
+              <text x="752" y="274" font-size="10" fill="var(--ink-muted)">Best-fit heap aliasing</text>
+
+              <!-- Row 2 of Compile (6..10) -->
+              <rect x="30" y="304" width="166" height="52" rx="7" fill="var(--bg)" stroke="var(--c-purple)" stroke-width="1.4" />
+              <text x="40" y="324" font-size="11" font-weight="800" fill="var(--c-purple)">6. AssignQueues</text>
+              <text x="40" y="342" font-size="10" fill="var(--ink-muted)">Gfx / Copy / Async Comp</text>
+
+              <rect x="208" y="304" width="166" height="52" rx="7" fill="var(--bg)" stroke="var(--c-blue-bd)" />
+              <text x="218" y="324" font-size="11" font-weight="800" fill="var(--ink-strong)">7. BatchPipelines</text>
+              <text x="218" y="342" font-size="10" fill="var(--ink-muted)">PSO &amp; Native domains</text>
+
+              <rect x="386" y="304" width="166" height="52" rx="7" fill="var(--bg)" stroke="var(--c-blue-bd)" />
+              <text x="396" y="324" font-size="11" font-weight="800" fill="var(--ink-strong)">8. MergeDrawInst</text>
+              <text x="396" y="342" font-size="10" fill="var(--ink-muted)">ContiguousInstances</text>
+
+              <rect x="564" y="304" width="166" height="52" rx="7" fill="var(--bg)" stroke="var(--c-blue-bd)" />
+              <text x="574" y="324" font-size="11" font-weight="800" fill="var(--ink-strong)">9. FlattenDispatches</text>
+              <text x="574" y="342" font-size="10" fill="var(--ink-muted)">Batch→Dispatch DAG</text>
+
+              <rect x="742" y="304" width="168" height="52" rx="7" fill="var(--bg)" stroke="var(--c-purple)" stroke-width="1.4" />
+              <text x="752" y="324" font-size="11" font-weight="800" fill="var(--c-purple)">10. ResolveFences</text>
+              <text x="752" y="342" font-size="10" fill="var(--ink-muted)">Cross-queue sync waits</text>
+
+              <!-- Bridge arrow -->
+              <line x1="808" y1="176" x2="808" y2="195" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#g2)" />
+            </svg>
+          </div>
+          <figcaption class="figure-caption">
+            <strong>Figure 3.3 — The 18-Rule ArdaInductor Conveyor Belt.</strong> Highlighted rules are unpacked algorithm-by-algorithm in Tier 2: Rule A6 + Rules B4/B6/B7/B8 in <a href="06-inductor-hazards-and-scheduling.html">Story 06</a>, Rule B5 in <a href="07-memory-aliasing-and-packing.html">Story 07</a>, and lowering/execution in <a href="08-runtime-deployment-and-packages.html">Story 08</a>. Even when users supply custom rule sets, <code>ValidateCompiledResult()</code> re-checks every invariant after Phase B.
+          </figcaption>
+        </figure>
+
+        <div class="checkpoint">
+          <div class="checkpoint-head">Cache Checkpoint · Ready for the Inductor Deep Dives</div>
+          <ul>
+            <li>Preprocess (8 rules) is completely GPU-free and turns high-level subgraphs and shader stages into a flat, validated, culled hazard DAG.</li>
+            <li>Compile (10 rules) searches orderings, packs aliased VRAM heaps, assigns Copy/Async Compute queues, batches adjacent compatible work, and emits cross-queue fences.</li>
+            <li>Now you have the full map—pick Story 06 to step inside the sweep-line hazard resolver and schedule search, or Story 07 for VRAM aliasing.</li>
+          </ul>
+        </div>
+      </div>
+
+      <footer class="story-footer">
+        <div class="story-footer-label">Continue Reading</div>
+        <div class="story-nav-grid">
+          <a class="story-nav-card" href="02-backend-architecture.html">
+            <div class="story-nav-dir">← Previous · Tier 1 Backend</div>
+            <div class="story-nav-title">Inside ArdaBackend: One Facade, Four Native Worlds</div>
+            <div class="story-nav-sub">Facade SPI, PSO cache, DXC sidecars</div>
+          </a>
+          <a class="story-nav-card" href="06-inductor-hazards-and-scheduling.html">
+            <div class="story-nav-dir">Zoom In · Tier 2 Compiler Deep Dive →</div>
+            <div class="story-nav-title">1D Sweep-Line Hazards, Schedule Search &amp; Multi-Queue Offload</div>
+            <div class="story-nav-sub">11 min read · 2 interactive labs</div>
+          </a>
+          <a class="story-nav-card" href="07-memory-aliasing-and-packing.html">
+            <div class="story-nav-dir">Zoom In · Tier 2 Memory Deep Dive →</div>
+            <div class="story-nav-title">Fitting More Into VRAM: Heap Growth &amp; Aliasing</div>
+            <div class="story-nav-sub">10 min read · Interactive 2D VRAM packer</div>
+          </a>
+        </div>
+      </footer>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <span><strong>Ardashir Engineering</strong> · Tier 1 Graph &amp; Inductor</span>
+    <span>Press <span class="kbd-hint">/</span> to search all stories</span>
+  </footer>
+
+  <script src="../assets/medium.js"></script>
+</body>
+</html>

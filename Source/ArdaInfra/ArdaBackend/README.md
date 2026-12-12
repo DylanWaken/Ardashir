@@ -2,8 +2,7 @@
 
 ArdaBackend defines the rendering hardware interface used to create GPU
 resources, record commands, and submit work. Start with the
-[backend setup guide](../../../Docs/ArdaBackend/getting-started.html) to create a
-device. Include `ArdaBackend.h` for the facade API and the headers for the
+[Inside ArdaBackend](../../../Docs/stories/02-backend-architecture.html) to explore the facade and provider design. Include `ArdaBackend.h` for the facade API and the headers for the
 provider features you use.
 
 `Public/ArdaBackend.h` declares process configuration, backend and provider
@@ -47,7 +46,7 @@ per device and resolves kernel support before preparing an invocation. The opera
 boundary hooks prepare any graphics-to-native and native-to-graphics conversions
 around the dispatch. Use `UseArdaNativeDirectResources` to bind shared views directly. Native
 kernel libraries use stable keys to resolve provider-specific artifacts. See the
-[native compute provider guide](../../../Docs/ArdaNativeCompute/providers.html)
+[Native Compute & Interop walkthrough](../../../Docs/stories/04-native-compute-and-unreal.html#native-compute-routes)
 for module registration and kernel library deployment.
 
 The [CUDA public headers](../ArdaBackendImpls/Cuda/Public) define the typed kernel
@@ -56,7 +55,7 @@ modules also own their typed RHI compatibility headers under their public
 `RHI` directories. Include `CUDA/ArdaCudaProviderCommands.h` when implementing the
 typed CUDA recording entry point in a graphics backend. CUDA device contexts,
 command recording, timing and sequences are implemented in `ArdaBackendImpls/Cuda`. See
-[CUDA sources](../../../Docs/ArdaRDG/native-compute.html#sources) for loading PTX
+[CUDA interop & `.ardakernels`](../../../Docs/stories/04-native-compute-and-unreal.html#cuda-interop) for loading PTX
 or cubin and compiling CUDA C++ with NVRTC during preparation.
 
 Public headers must compile independently, without private implementation or

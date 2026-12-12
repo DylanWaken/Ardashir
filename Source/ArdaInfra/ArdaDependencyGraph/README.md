@@ -3,8 +3,8 @@
 Use ArdaDependencyGraph to declare GPU operations and their resource accesses.
 Preprocessing expands the declarations into a graph that ArdaInductor can
 schedule. The executor uses the resulting schedule and memory plan to manage
-native resources and track each frame. Follow the [graph quickstart](../../../Docs/ArdaRDG/getting-started.html)
-to clear a buffer and read the result from the CPU.
+native resources and track each frame. Read [The Life of a Dependency Graph](../../../Docs/stories/03-graph-and-inductor-overview.html)
+for the high-level architecture and 18-rule compilation pipeline.
 
 Check the status from `Compile()` before submitting. `Submit()` records and
 submits commands on the calling thread and returns a GPU frame ticket.
@@ -573,8 +573,8 @@ The invocation name must be unique across the `arda` namespace. The separate
 `GetMetadata().mName` identifies the runtime implementation in the node registry.
 Declaration registers the named type automatically without device setup;
 definition establishes one C++ callable object. `FArdaMyNode::Register()` remains
-idempotent and reports registration errors explicitly. See [registering a graph node](../../../Docs/ArdaRDG/registering-nodes.html)
-for a complete header, implementation, linking and error-handling walkthrough.
+idempotent and reports registration errors explicitly. See [Zero-Virtual CRTP Nodes](../../../Docs/stories/03-graph-and-inductor-overview.html#crtp-nodes)
+for the header, parameter reflection, and lifecycle contract.
 
 ## Declare node parameters and dependencies together
 
@@ -628,9 +628,8 @@ collections and other specialized requirements. Registration rejects malformed
 resource mappings, conflicting access declarations, and duplicate/out-of-range
 array bindings before device preparation. The canonical shader/CUDA schema is
 the source of required resource access; the graph does not infer hidden accesses
-from shader instructions or arbitrary native pointers. See the [parameter declaration
-guide](../../../Docs/ArdaRDG/registering-nodes.html#describe-dependencies-in-parameter-declarations)
-for the complete macro list and node examples.
+from shader instructions or arbitrary native pointers. See [CRTP Nodes & Parameter Reflection](../../../Docs/stories/03-graph-and-inductor-overview.html#crtp-nodes)
+for how parameter macros drive reflection, keys, and dependencies.
 
 ## Module layout and compilation
 
@@ -679,9 +678,8 @@ rebuilding downstream products. Compiler rules never publish graph mutations.
 Rule instances remain immutable while retained. Reuse instances for unchanged
 settings; replacement and list order affect revision-cache identity. Failures
 discard only the phase's private output. Timing-based optimization requires every
-selected rule to explicitly allow adaptive reordering. See the
-[compiler guide](../../../Docs/ArdaRDG/compilation.html#rules) for examples and
-failure handling.
+selected rule to explicitly allow adaptive reordering. See [Inside ArdaInductor](../../../Docs/stories/06-inductor-hazards-and-scheduling.html) for the full
+sweep-line hazard, scheduling, and multi-queue algorithms.
 
 ## Default node library
 

@@ -6,11 +6,8 @@ on:
       - master
     paths:
       - "Docs/**"
-      - "Skills/document-codebase/**"
       - "Scripts/Docs/**"
-      - "Source/ArdaInfra/ArdaBackend/Public/**"
-      - "Source/ArdaInfra/ArdaDependencyGraph/Public/**"
-      - "Source/ArdaInfra/ArdaNativeCompute/Public/**"
+      - "README.md"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -37,37 +34,8 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Test documentation tooling
-        run: >-
-          python3 -m unittest discover
-          -s Skills/document-codebase/scripts
-          -p 'test_*.py'
-          -v
-
-      - name: Check generated API inventories
-        run: >-
-          python3 Skills/document-codebase/scripts/sync_api_inventories.py
-          --repo-root .
-          --check
-
-      - name: Check documentation layout and search index
-        run: python3 Scripts/Docs/HtmlDocumentation.py --check
-
-      - name: Check generated Arda graph essay
-        run: python3 Scripts/Docs/arda_graph_essay/build.py --check
-
-      - name: Validate Arda graph essay
-        run: python3 Scripts/Docs/arda_graph_essay/validate.py
-
-      - name: Validate documentation
-        run: >-
-          python3 Skills/document-codebase/scripts/validate_docs.py
-          Docs
-          --repo-root .
-          --verbose
-
-      - name: Check site independence
-        run: python3 Scripts/Docs/check_site_independence.py
+      - name: Validate static documentation site and links
+        run: python3 Scripts/Docs/validate_docs.py
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4

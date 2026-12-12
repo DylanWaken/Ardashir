@@ -160,7 +160,7 @@ A CUDA node can optionally implement `RecordComputeAlternative` and declare
 bridge, Arda selects that compute route before preparation and schedules it as
 ordinary compute work. Without CUDA or an authored alternative, invocation
 returns `Unsupported`. The alternative must use shader operations supported by
-this provider. See the [graph requirements guide](../../../Docs/ArdaRDG/feature-requirements.html)
+this provider. See [ArdashirUnreal & Native Compute Routes](../../../Docs/stories/04-native-compute-and-unreal.html#unreal)
 and the [operand contract](../../../Source/ArdaInfra/ArdaBackend/README.md#optional-compute-alternatives).
 
 The external test project contains a view extension and two registered Arda

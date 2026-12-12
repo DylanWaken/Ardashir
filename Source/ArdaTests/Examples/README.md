@@ -133,7 +133,7 @@ frames reuse draw-only graphs. Pixel Sort uses separate nodes for upload, noise
 generation, sorting, presentation, and each optional readback. The sort node
 selects a qualified CUDA radix kernel or an HLSL compute shader.
 
-See the [registration recipes](../../../Docs/ArdaRDG/quick-guide.html#node-registration) for native compute, indexed raster, fullscreen graphics, ray tracing and CUDA nodes, including an authored CUDA class. They show optional library discovery before devices exist and automatic registration during operation invocation.
+See [Zero-Virtual CRTP Nodes & Parameter Reflection](../../../Docs/stories/03-graph-and-inductor-overview.html#crtp-nodes) and the compiled recipe tests under `Source/ArdaInfra/ArdaDependencyGraph/Tests/Recipes/` for compute, indexed raster, fullscreen graphics, ray tracing, mesh, and work-graph nodes.
 
 Start with these implementations:
 
@@ -152,8 +152,8 @@ metadata, preparation, description and recording alongside its shaders. Inherit
 registration and invocation. Add `ARDA_DECLARE_GRAPH_NODE(NodeClass, InvocationName);`
 after the class and the matching `ARDA_DEFINE_GRAPH_NODE` once in its `.cpp`;
 the renderer calls `InvocationName(Edit, Parameters)` or passes positional fields.
-Raw graph mutation is private. See [registering a node](../../../Docs/ArdaRDG/registering-nodes.html)
-for the complete header and implementation contract.
+Raw graph mutation is private. See [CRTP Nodes & Parameter Reflection](../../../Docs/stories/03-graph-and-inductor-overview.html#crtp-nodes)
+for the header and implementation contract.
 An optional `Node::Register()` lets a library enumerate definitions before any
 device exists. Declare every resource access in the parameter schema and add pipeline
 contributions in `Describe`. Generated canonical keys cover the declared resources and
@@ -164,8 +164,8 @@ alive and avoid changing them during recording. Nodes create outputs in
 their mapped resources with `ResolveNodeCudaParameters`. The graph allocates the outputs and prepares binding sets, bindless
 tables, shader parameters and ray tables per compiled frame slot. Recording uses
 the execution context's prepared state; node callbacks do not create binding sets.
-Renderers compose typed outputs from `Operation.GetBuffer` / `GetTexture`. See the
-[self-contained node recipes](../../../Docs/ArdaRDG/node-recipes.html).
+Renderers compose typed outputs from `Operation.GetBuffer` / `GetTexture`; see the
+compiled recipe nodes under `Source/ArdaInfra/ArdaDependencyGraph/Tests/Recipes/` and [Deployment & Execution](../../../Docs/stories/08-runtime-deployment-and-packages.html).
 
 Frame graphs retain swap-chain textures. Release those graphs before resizing the
 swap chain. Triangle, terrain, and Cornell use synchronous `Execute`; Pixel Sort
@@ -174,9 +174,9 @@ verification or capture needs completion. Recycling an occupied graph frame slot
 can still wait. Every example reuses a graph while its frozen resource and
 configuration identity remains valid.
 
-See the [ArdaInductor guide](../../../Docs/ArdaRDG/inductor.html) for the graph
-contract and the [compilation chapter](../../../Docs/ArdaRDG/compilation.html) for
-scheduling and pipeline inference.
+See [The Life of a Dependency Graph](../../../Docs/stories/03-graph-and-inductor-overview.html) for the graph
+contract and [Inside ArdaInductor](../../../Docs/stories/06-inductor-hazards-and-scheduling.html) for
+hazards, scheduling, and pipeline batching.
 
 ## GPU validation build policy
 

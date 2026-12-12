@@ -68,7 +68,7 @@ build/pixel-sort/Source/ArdaTests/Examples/PixelSort/PixelSort.exe --backend d3d
 `CUDACXX` before the first Ninja configure, or use an installed Visual Studio
 CUDA toolset. Use a fresh build directory when changing toolchains. The root
 build finds nvcc when `ARDASHIR_BUILD_CUDA_KERNELS` is enabled.
-See the [compiler discovery guide](../../../../Docs/ArdaBackend/cuda-interop.html#nvcc-build).
+See [CUDA interop & `.ardakernels`](../../../../Docs/stories/04-native-compute-and-unreal.html#cuda-interop).
 
 For a shader-only executable, configure with `ARDASHIR_BUILD_PIXEL_SORT=ON`,
 `ARDASHIR_ENABLE_CUDA=OFF`, and `ARDASHIR_BUILD_CUDA_KERNELS=OFF`.
@@ -78,7 +78,7 @@ For a shader-only executable, configure with `ARDASHIR_BUILD_PIXEL_SORT=ON`,
 For several GPUs use, for example, `-DARDASHIR_CUDA_ARCHITECTURES="80;120"`.
 Each architecture produces one native cubin with both entry points. The
 packaging manifest exposes each entry to CUDA and CiG. See the
-[kernel library guide](../../../../Docs/ArdaNativeCompute/providers.html#libraries).
+[`.ardakernels` archive format](../../../../Docs/stories/04-native-compute-and-unreal.html#native-compute-routes).
 
 ## Run and interact
 
@@ -192,8 +192,8 @@ PixelSort uses the linked `cuda-in-graphics` and `cuda` providers. For each
 architecture, the packaged entries share the same ABI and orientation check.
 The renderer tries CiG first. An ordinary CUDA context or the registered
 HLSL shader can run the same sort when the requested mode allows it.
-[Provider selection](../../../../Docs/ArdaNativeCompute/providers.html#cig) ·
-[Resource handoffs](../../../../Docs/ArdaBackend/cuda-graphics.html)
+[Provider selection](../../../../Docs/stories/04-native-compute-and-unreal.html#native-compute-routes) ·
+[Resource handoffs](../../../../Docs/stories/04-native-compute-and-unreal.html#cuda-interop)
 
 The nvcc translation unit exports `ArdaPixelSortRows` and
 `ArdaPixelSortColumns`. Both entry points take two surface handles followed by

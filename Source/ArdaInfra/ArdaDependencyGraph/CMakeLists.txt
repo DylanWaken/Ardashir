@@ -19,15 +19,8 @@ if(ARDASHIR_BUILD_TESTS)
         "${CMAKE_CURRENT_SOURCE_DIR}/Tests/*.cpp"
     )
     add_executable(ArdaGraphTests ${ARDA_DEPENDENCY_GRAPH_TEST_SOURCES})
-    # Documentation recipes are compiled and exercised by the native graph suite.
-    target_sources(ArdaGraphTests PRIVATE
-        "${PROJECT_SOURCE_DIR}/Docs/ArdaRDG/Examples/AssembleNodes.cpp"
-        "${PROJECT_SOURCE_DIR}/Docs/ArdaRDG/Examples/Nodes/ComputeWriteNode.cpp"
-        "${PROJECT_SOURCE_DIR}/Docs/ArdaRDG/Examples/Nodes/MeshTriangleNode.cpp"
-        "${PROJECT_SOURCE_DIR}/Docs/ArdaRDG/Examples/Nodes/RasterTriangleNode.cpp"
-        "${PROJECT_SOURCE_DIR}/Docs/ArdaRDG/Examples/Nodes/WorkWriteNode.cpp")
     target_compile_definitions(ArdaGraphTests PRIVATE
-        ARDA_RDG_RECIPE_SHADER_DIR="${PROJECT_SOURCE_DIR}/Docs/ArdaRDG/Examples/Nodes/Shaders")
+        ARDA_RDG_RECIPE_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Tests/Recipes/Nodes/Shaders")
     ardashir_test_validation(ArdaGraphTests)
     target_include_directories(ArdaGraphTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Private")
     target_compile_definitions(ArdaGraphTests PRIVATE
