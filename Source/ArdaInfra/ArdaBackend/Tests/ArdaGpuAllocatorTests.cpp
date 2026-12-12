@@ -78,14 +78,14 @@ namespace
 			mCapabilities.PublishBackendFeatures(eastl::move(Features));
 		}
 
-		EArdaRHINativeResourceType GetTextureImportType() const noexcept override
+		const char* GetTextureImportTypeName() const noexcept override
 		{
-			return EArdaRHINativeResourceType::BackendDefined;
+			return "";
 		}
 
-		EArdaRHINativeResourceType GetBufferImportType() const noexcept override
+		const char* GetBufferImportTypeName() const noexcept override
 		{
-			return EArdaRHINativeResourceType::BackendDefined;
+			return "";
 		}
 
 		FArdaProviderObjectResult CreateBuffer(const FArdaRHIBufferDesc& Desc) override
@@ -234,17 +234,7 @@ namespace
 	class FArdaTestWindowSurface final : public IArdaWindowSurface
 	{
 	public:
-		FArdaNativeObject GetD3D12WindowHandle() const noexcept override
-		{
-			return {};
-		}
-
-		eastl::vector<const char*> GetVulkanInstanceExtensions() const override
-		{
-			return {};
-		}
-
-		FArdaNativeObject CreateVulkanSurface(FArdaNativeObject, eastl::string&) override
+		FArdaNativeWindowDesc GetNativeWindowDesc() const noexcept override
 		{
 			return {};
 		}

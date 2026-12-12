@@ -3,7 +3,7 @@
 
 #include "Graph/Node/ArdaGraphArchive.h"
 #include "Graph/Node/ArdaGraphEdit.h"
-#include "NativeCompute/ArdaNativeKernelLibrary.h"
+#include "NativeCompute/ArdaNativeOperand.h"
 #include <EASTL/array.h>
 
 namespace arda
@@ -23,14 +23,26 @@ namespace arda
 		EArdaRHIFormat mFormat = EArdaRHIFormat::Unknown;
 	};
 
-	/** Immutable reference to a deployed kernel and its graph binding schema. */
+	/** Immutable reference to a saved/discoverable native operand (or packaged kernel) and its graph binding schema. */
 	struct FArdaRuntimeNodeDesc
 	{
 		/** Registry identity. Reusing a name requires byte-identical implementation metadata. */
 		eastl::string mName;
 		/** Positive implementation version. */
 		uint32_t mVersion = 1;
-		/** Provider, library, kernel, and signature used to resolve executable artifacts. */
+		/** Saved native compute operand ID to discover in the registry at compile/execute time. */
+		eastl::string mOperandId;
+		/** Functionality tag used to discover a compatible registered operand when mOperandId is empty. */
+		eastl::string mRequiredFunctionality;
+		/** Optional ABI signature constraint verified when discovering by mOperandId or mRequiredFunctionality. */
+		eastl::string mExpectedSignature;
+		/** Optional route preference for native vs shader fallback execution. */
+		EArdaNativeComputePreference mPreference = EArdaNativeComputePreference::PreferNative;
+		/** Optional required native compute provider ID. Empty lets the operand select in plugin order. */
+		eastl::string mRequiredProviderId;
+		/** Optional allowed native compute provider IDs. Empty allows any provider declared by the operand. */
+		eastl::vector<eastl::string> mAllowedProviderIds;
+		/** Legacy packaged kernel key used when neither mOperandId nor mRequiredFunctionality is set. */
 		FArdaNativeKernelKey mKernel;
 		/** Packed parameter ABI shared by the provider and graph. */
 		FArdaNativeKernelLayout mLayout;

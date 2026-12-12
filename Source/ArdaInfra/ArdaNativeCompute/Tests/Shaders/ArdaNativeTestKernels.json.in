@@ -20,15 +20,6 @@
       "file": "ArdaNativeFill.ptx"
     },
     {
-      "provider": "cuda",
-      "name": "fill-jit",
-      "signature": "fill-v1",
-      "format": "cuda-cpp",
-      "entryPoint": "arda_native_fill",
-      "mode": "jit",
-      "file": "ArdaNativeFill.cu"
-    },
-    {
       "provider": "cuda-in-graphics",
       "name": "fill",
       "signature": "fill-v1",

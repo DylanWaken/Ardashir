@@ -2,12 +2,14 @@
 
 #include "ArdaPixelSortKernelParameters.h"
 #include "NativeCompute/ArdaNativeCompute.h"
+#include <filesystem>
 
 namespace arda
 {
 	inline constexpr char ArdaPixelSortOperandId[] = "PixelSort.Radix";
 
 	FArdaRHIStatus EnsurePixelSortOperandRegistered();
+	FArdaRHIStatus LoadPixelSortPlugin(const std::filesystem::path& PluginPath);
 	FArdaRHIStatus CheckPixelSortNativeSupport(const IArdaRHIDevice* Device);
 	FArdaNativeInvocation MakePixelSortInvocation(FArdaRHITextureRef Input,
 	    FArdaRHITextureRef Output,

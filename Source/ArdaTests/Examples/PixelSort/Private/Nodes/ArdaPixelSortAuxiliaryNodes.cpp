@@ -111,7 +111,7 @@ namespace arda
 		D.mWidth = P.mWidth;
 		D.mHeight = P.mHeight;
 		D.mFormat = EArdaRHIFormat::RGBA8UInt;
-		D.mbCudaInterop = bool(CheckPixelSortNativeSupport(C.GetDevice()));
+		D.mbExternalComputeInterop = bool(CheckPixelSortNativeSupport(C.GetDevice()));
 		D.mUsage = EArdaRHITextureUsage::UnorderedAccess | EArdaRHITextureUsage::ShaderResource;
 		return C.Texture(P.mNoise, "Output", D);
 	}
@@ -300,7 +300,7 @@ namespace arda
 		const auto Texture = C.GetTexture(P.mSource);
 		FArdaRHIStagingTextureDesc D;
 		D.mTexture = Texture->GetDesc();
-		D.mTexture.mbCudaInterop = false;
+		D.mTexture.mbExternalComputeInterop = false;
 		D.mCpuAccess = EArdaRHICpuAccess::Read;
 		auto Staging = C.GetDevice()->CreateStagingTexture(D);
 		if (!Staging)

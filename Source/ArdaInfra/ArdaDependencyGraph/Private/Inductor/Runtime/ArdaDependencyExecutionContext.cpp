@@ -550,7 +550,7 @@ namespace arda
 			{
 			case EArdaInductorNativeBindingDomain::Any:
 				return true;
-			case EArdaInductorNativeBindingDomain::Cuda:
+			case EArdaInductorNativeBindingDomain::ExternalCompute:
 				return false;
 			case EArdaInductorNativeBindingDomain::ComputeShader:
 				return !bWrite &&
@@ -606,7 +606,9 @@ namespace arda
 		    EArdaInductorNativeBindingDomain Domain,
 		    const char* Reason)
 		{
-			eastl::string Message = Domain == EArdaInductorNativeBindingDomain::Cuda ? "CUDA" : "Native compute";
+			eastl::string Message = Domain == EArdaInductorNativeBindingDomain::ExternalCompute
+			    ? "External native compute"
+			    : "Native compute";
 			Message += " operand resource '";
 			const char* Name = Binding.mResource ? Binding.mResource->GetDebugName() : nullptr;
 			Message += Name ? Name : "<unnamed>";
@@ -634,7 +636,7 @@ namespace arda
 					continue;
 				}
 				bool bCovered = false;
-				if (const auto* Buffer = dynamic_cast<const IArdaRHIBuffer*>(Binding.mResource.Get()))
+				if (const auto* Buffer = Binding.mResource ? Binding.mResource->AsBuffer() : nullptr)
 				{
 					const auto& Desc = Buffer->GetDesc();
 					const auto& Requested = Binding.mBufferRange;
@@ -664,7 +666,7 @@ namespace arda
 						    return true;
 					    });
 				}
-				else if (const auto* Texture = dynamic_cast<const IArdaRHITexture*>(Binding.mResource.Get()))
+				else if (const auto* Texture = Binding.mResource ? Binding.mResource->AsTexture() : nullptr)
 				{
 					const auto& Desc = Texture->GetDesc();
 					if (Binding.mMipLevel >= Desc.mMipLevels)

@@ -14,11 +14,11 @@ namespace arda::native_provider_detail
 	    const FArdaNativeResourceView& View,
 	    EArdaRHIResourceState State)
 	{
-		if (auto* Buffer = dynamic_cast<IArdaRHIBuffer*>(View.mResource.Get()))
+		if (auto* Buffer = View.mResource ? View.mResource->AsBuffer() : nullptr)
 		{
 			return Commands.SetBufferState(*Buffer, State);
 		}
-		if (auto* Texture = dynamic_cast<IArdaRHITexture*>(View.mResource.Get()))
+		if (auto* Texture = View.mResource ? View.mResource->AsTexture() : nullptr)
 		{
 			return Commands.SetTextureState(*Texture, {View.mMipLevel, 1}, State);
 		}
@@ -42,8 +42,8 @@ namespace arda::native_provider_detail
 
 		FArdaRHIStatus Copy(IArdaRHICommandList& Commands) const
 		{
-			auto* SourceBuffer = dynamic_cast<IArdaRHIBuffer*>(mSource.mResource.Get());
-			auto* DestBuffer = dynamic_cast<IArdaRHIBuffer*>(mDestination.mResource.Get());
+			auto* SourceBuffer = mSource.mResource ? mSource.mResource->AsBuffer() : nullptr;
+			auto* DestBuffer = mDestination.mResource ? mDestination.mResource->AsBuffer() : nullptr;
 			if (SourceBuffer && DestBuffer)
 			{
 				const auto Range = mSource.mBufferRange.Resolve(SourceBuffer->GetDesc());
@@ -53,8 +53,8 @@ namespace arda::native_provider_detail
 				    Range.mByteOffset,
 				    Range.mByteSize);
 			}
-			auto* SourceTexture = dynamic_cast<IArdaRHITexture*>(mSource.mResource.Get());
-			auto* DestTexture = dynamic_cast<IArdaRHITexture*>(mDestination.mResource.Get());
+			auto* SourceTexture = mSource.mResource ? mSource.mResource->AsTexture() : nullptr;
+			auto* DestTexture = mDestination.mResource ? mDestination.mResource->AsTexture() : nullptr;
 			if (SourceBuffer && DestTexture)
 			{
 				return Commands.CopyBufferToTexture(*DestTexture, TextureSlice(mDestination), *SourceBuffer, mLayout);
@@ -111,9 +111,9 @@ namespace arda::native_provider_detail
 	inline TArdaRHIResult<FArdaNativeResourceView> CreateStagingBuffer(IArdaRHIDevice& Device,
 	    const FArdaNativeResourceView& View,
 	    EArdaRHIBufferUsage Usage,
-	    bool bCudaInterop)
+	    bool bExternalComputeInterop)
 	{
-		const auto* Source = dynamic_cast<const IArdaRHIBuffer*>(View.mResource.Get());
+		const auto* Source = View.mResource ? View.mResource->AsBuffer() : nullptr;
 		if (!Source || Source->GetDesc().mCpuAccess != EArdaRHICpuAccess::None)
 		{
 			return {{}, UnsupportedCopy("Native staging needs a device-local graphics buffer.")};
@@ -122,7 +122,7 @@ namespace arda::native_provider_detail
 		FArdaRHIBufferDesc Desc;
 		Desc.mByteSize = Range.mByteSize;
 		Desc.mUsage = Usage;
-		Desc.mbCudaInterop = bCudaInterop;
+		Desc.mbExternalComputeInterop = bExternalComputeInterop;
 		Desc.mDebugName = Source->GetDesc().mDebugName + ".native-stage";
 		auto Buffer = Device.CreateBuffer(Desc);
 		if (!Buffer)
@@ -136,9 +136,9 @@ namespace arda::native_provider_detail
 	    const FArdaNativeResourceView& View,
 	    const FArdaNativeResourceSlot& Slot,
 	    EArdaRHITextureUsage Usage,
-	    bool bCudaInterop)
+	    bool bExternalComputeInterop)
 	{
-		const auto* Source = dynamic_cast<const IArdaRHITexture*>(View.mResource.Get());
+		const auto* Source = View.mResource ? View.mResource->AsTexture() : nullptr;
 		if (!Source)
 		{
 			return {{}, UnsupportedCopy("Native texture staging requires a graphics texture.")};
@@ -158,7 +158,7 @@ namespace arda::native_provider_detail
 		Desc.mArraySize = Original.mArraySize;
 		Desc.mSampleCount = Original.mSampleCount;
 		Desc.mUsage = Usage;
-		Desc.mbCudaInterop = bCudaInterop;
+		Desc.mbExternalComputeInterop = bExternalComputeInterop;
 		Desc.mDebugName = Original.mDebugName + ".native-stage";
 		FArdaRHITextureCopyExtent Extent;
 		if (auto Status = ResolveArdaRHITextureCopyExtent(Desc, {}, Original, TextureSlice(View), Extent); !Status)
@@ -176,8 +176,8 @@ namespace arda::native_provider_detail
 	inline TArdaRHIResult<FArdaRHITextureBufferLayout> GetCopyLayout(const FArdaNativeResourceView& Graphics,
 	    const FArdaNativeResourceView& Native)
 	{
-		const auto* Texture = dynamic_cast<const IArdaRHITexture*>(Graphics.mResource.Get());
-		const auto* Buffer = dynamic_cast<const IArdaRHIBuffer*>(Native.mResource.Get());
+		const auto* Texture = Graphics.mResource ? Graphics.mResource->AsTexture() : nullptr;
+		const auto* Buffer = Native.mResource ? Native.mResource->AsBuffer() : nullptr;
 		if (!Texture || !Buffer)
 		{
 			return {{}, {}};
@@ -207,7 +207,7 @@ namespace arda::native_provider_detail
 		{
 			return false;
 		}
-		if (const auto* Buffer = dynamic_cast<const IArdaRHIBuffer*>(A.mResource.Get()))
+		if (const auto* Buffer = A.mResource ? A.mResource->AsBuffer() : nullptr)
 		{
 			const auto Left = A.mBufferRange.Resolve(Buffer->GetDesc());
 			const auto Right = B.mBufferRange.Resolve(Buffer->GetDesc());

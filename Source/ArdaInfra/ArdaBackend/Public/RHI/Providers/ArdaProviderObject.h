@@ -2,7 +2,6 @@
 #pragma once
 
 #include "RHI/Config/ArdaRHIStatus.h"
-#include "RHI/Interop/ArdaRHICudaResourceInfo.h"
 #include "RHI/Memory/ArdaRHIMemoryTypes.h"
 #include <EASTL/shared_ptr.h>
 #include <cstddef>
@@ -26,9 +25,17 @@ namespace arda
 			return {};
 		}
 
-		[[nodiscard]] virtual FArdaCudaResourceInfo GetCudaResourceInfo() const noexcept
+		/** Query an optional provider extension interface by its stable string ID. */
+		[[nodiscard]] virtual void* QueryExtension(const char* ExtensionId) noexcept
 		{
-			return {};
+			(void)ExtensionId;
+			return nullptr;
+		}
+
+		[[nodiscard]] virtual const void* QueryExtension(const char* ExtensionId) const noexcept
+		{
+			(void)ExtensionId;
+			return nullptr;
 		}
 
 		[[nodiscard]] virtual uint32_t GetDescriptorBaseIndex() const noexcept

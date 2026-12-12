@@ -225,6 +225,25 @@ namespace arda
 		return RegisterCodec(eastl::move(Codec));
 	}
 
+	FArdaRHIStatus UnregisterArdaGraphRuleArchive(const char* Name)
+	{
+		if (!Name || !*Name)
+		{
+			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
+			    "UnregisterArdaGraphRuleArchive requires a nonempty rule name.");
+		}
+		EnsureBuiltins();
+		auto& Registry = Codecs();
+		std::lock_guard<std::mutex> Lock(Registry.mMutex);
+		const auto Found = Registry.mEntries.find(Name);
+		if (Found == Registry.mEntries.end())
+		{
+			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "Unknown rule archive codec name.");
+		}
+		Registry.mEntries.erase(Found);
+		return {};
+	}
+
 	FArdaRHIStatus WriteArdaGraphOptions(FArdaGraphArchiveWriter& Archive, const FArdaInductorOptions& Options)
 	{
 		try

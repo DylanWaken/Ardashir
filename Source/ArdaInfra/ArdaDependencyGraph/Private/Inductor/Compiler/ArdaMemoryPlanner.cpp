@@ -231,11 +231,11 @@ namespace arda
 			if (Request.mKind == EArdaMemoryKind::Buffer)
 			{
 				const auto& Desc = Request.mBufferDesc;
-				return !Desc.mbCudaInterop && !Desc.mbTiled && Desc.mMaxVersions <= 1 &&
+				return !Desc.mbExternalComputeInterop && !Desc.mbTiled && Desc.mMaxVersions <= 1 &&
 				    Desc.mCpuAccess == EArdaRHICpuAccess::None;
 			}
 			const auto& Desc = Request.mTextureDesc;
-			return !Desc.mbCudaInterop && !Desc.mbTiled && Desc.mSampleCount == 1 &&
+			return !Desc.mbExternalComputeInterop && !Desc.mbTiled && Desc.mSampleCount == 1 &&
 			    !HasAnyFlags(Desc.mUsage, EArdaRHITextureUsage::RenderTarget | EArdaRHITextureUsage::DepthStencil);
 		}
 

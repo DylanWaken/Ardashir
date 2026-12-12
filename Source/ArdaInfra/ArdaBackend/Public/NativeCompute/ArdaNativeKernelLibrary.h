@@ -69,12 +69,16 @@ namespace arda
 	    const std::filesystem::path& Directory);
 	/** Add a deployment directory searched for <library>.ardakernels on a catalog miss. */
 	void AddArdaNativeKernelDirectory(std::filesystem::path Directory);
+	/** Remove a previously added deployment directory from the catalog search list. */
+	void RemoveArdaNativeKernelDirectory(const std::filesystem::path& Directory);
 	/** Load and validate the complete index before publishing any entries. */
 	[[nodiscard]] FArdaRHIStatus LoadArdaNativeKernelLibrary(const std::filesystem::path& File);
 	/** Load a build-packaged library shipped inside a provider module. */
 	[[nodiscard]] FArdaRHIStatus LoadArdaNativeKernelLibrary(const uint8_t* Bytes, size_t Size);
 	/** Publish an in-memory artifact, for application-generated kernels and legacy package importers. */
 	[[nodiscard]] FArdaRHIStatus RegisterArdaNativeKernelBinary(const FArdaNativeKernelKey&, FArdaNativeKernelBinary);
+	/** Remove a previously registered kernel artifact from the in-memory catalog. */
+	[[nodiscard]] FArdaRHIStatus UnregisterArdaNativeKernelBinary(const FArdaNativeKernelKey&);
 	[[nodiscard]] TArdaRHIResult<eastl::shared_ptr<const FArdaNativeKernelBinary>> FindArdaNativeKernelBinary(
 	    const FArdaNativeKernelKey&);
 }

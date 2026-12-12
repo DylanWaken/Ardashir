@@ -1373,7 +1373,7 @@ namespace arda::vk_detail
 		    TextureSubresourceIndex(Desc, Range.mBaseMipLevel, Range.mBaseArraySlice, Range.mBasePlane);
 		FArdaRHINativeResourceState Snapshot;
 		Snapshot.mState = (*AbstractStates)[First];
-		Snapshot.mNativeType = EArdaRHINativeResourceType::VulkanImage;
+		Snapshot.mNativeTypeName = "vulkan.image";
 		Snapshot.mPrimaryState = static_cast<uint64_t>(static_cast<VkImageLayout>((*Layouts)[First]));
 		Snapshot.mPipelineStageMask = VulkanStageMask((*StageMasks)[First]);
 		Snapshot.mAccessMask = VulkanAccessMask((*AccessMasks)[First]);
@@ -1423,7 +1423,7 @@ namespace arda::vk_detail
 		}
 		FArdaRHINativeResourceState Snapshot;
 		Snapshot.mState = Tracking.mAbstractState;
-		Snapshot.mNativeType = EArdaRHINativeResourceType::VulkanBuffer;
+		Snapshot.mNativeTypeName = "vulkan.buffer";
 		Snapshot.mPipelineStageMask = VulkanStageMask(Tracking.mStageMask);
 		Snapshot.mAccessMask = VulkanAccessMask(Tracking.mAccessMask);
 		Snapshot.mQueueFamily = Tracking.mQueueFamily;

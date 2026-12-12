@@ -210,7 +210,7 @@ namespace arda::d3d12_detail
 		}
 		ARDA_D3D12_TRY_RET(FArdaProviderObjectRef,
 		    mD3DDevice->CreateCommittedResource(&Heap,
-		        Desc.mbCudaInterop ? D3D12_HEAP_FLAG_SHARED : D3D12_HEAP_FLAG_NONE,
+		        Desc.mbExternalComputeInterop ? D3D12_HEAP_FLAG_SHARED : D3D12_HEAP_FLAG_NONE,
 		        &Resource,
 		        ToD3D12State(Desc.mInitialState),
 		        ClearPtr,
@@ -220,7 +220,7 @@ namespace arda::d3d12_detail
 		{
 			return Fail<FArdaProviderObjectRef>(eastl::move(Status));
 		}
-		if (Desc.mbCudaInterop)
+		if (Desc.mbExternalComputeInterop)
 		{
 			auto Mapping = MapCudaResource(Texture->mResource.Get(), 0, &Desc);
 			if (!Mapping)
@@ -364,13 +364,13 @@ namespace arda::d3d12_detail
 		}
 		ARDA_D3D12_TRY_RET(FArdaProviderObjectRef,
 		    mD3DDevice->CreateCommittedResource(&Heap,
-		        Desc.mbCudaInterop ? D3D12_HEAP_FLAG_SHARED : D3D12_HEAP_FLAG_NONE,
+		        Desc.mbExternalComputeInterop ? D3D12_HEAP_FLAG_SHARED : D3D12_HEAP_FLAG_NONE,
 		        &Resource,
 		        State,
 		        nullptr,
 		        IID_PPV_ARGS(&Buffer->mResource)),
 		    "Failed to create a D3D12 buffer.");
-		if (Desc.mbCudaInterop)
+		if (Desc.mbExternalComputeInterop)
 		{
 			auto Mapping = MapCudaResource(Buffer->mResource.Get(), Desc.mByteSize, nullptr);
 			if (!Mapping)

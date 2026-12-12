@@ -11,11 +11,6 @@
 #include "RHI/Pipelines/ArdaRHIPipelineImpl.h"
 #include <EASTL/unordered_map.h>
 
-namespace arda
-{
-	struct FArdaCudaBinding;
-}
-
 namespace arda::detail
 {
 	class FArdaRHIDeviceImpl;
@@ -37,9 +32,31 @@ namespace arda::detail
 			return mRecordingStatus;
 		}
 
-		FArdaRHIStatus DispatchCuda(const FArdaCudaDispatch&) override;
-		FArdaRHIStatus DispatchCudaSequence(const eastl::vector<FArdaCudaDispatch>&) override;
-		FArdaRHIStatus RecordCudaBatch(const eastl::vector<FArdaCudaBinding>&, const eastl::vector<FArdaCudaKernel>&);
+		void* QueryExtension(const char* ExtensionId) noexcept override
+		{
+			return mNative ? mNative->QueryExtension(ExtensionId) : nullptr;
+		}
+
+		const void* QueryExtension(const char* ExtensionId) const noexcept override
+		{
+			return mNative ? mNative->QueryExtension(ExtensionId) : nullptr;
+		}
+
+		bool IsOpen() const noexcept override
+		{
+			return mbRecordingOpen && mNative && mNative->IsOpen();
+		}
+
+		TArdaRHIResult<FArdaProviderObjectRef> RetainProviderResource(const FArdaRHIResourceRef& Resource) override
+		{
+			const auto* Base = Cast<FArdaResource>(Resource.Get());
+			if (!Base || !RetainOwned(Base))
+			{
+				return {{}, WrongDevice()};
+			}
+			return {Base->GetProviderObject(), {}};
+		}
+
 		FArdaCommandList(FArdaRHIDeviceImpl* Device,
 		    EArdaRHIQueueType Queue,
 		    eastl::unique_ptr<IArdaProviderCommandList> Native,

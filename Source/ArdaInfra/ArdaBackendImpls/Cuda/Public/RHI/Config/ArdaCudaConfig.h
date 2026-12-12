@@ -9,17 +9,6 @@
 
 namespace arda
 {
-	/** Selects CUDA scheduling once, before resources and command lists are created. */
-	enum class EArdaCudaExecutionMode : uint8_t
-	{
-		/** Prefer graphics-queue execution; fall back when context or surface qualification fails. */
-		Automatic,
-		/** Require the provider's native graphics-queue CUDA path. */
-		GraphicsQueue,
-		/** Use an ordinary CUDA context and serialize graphics/CUDA submission segments. */
-		ContextSwitch
-	};
-
 	/** The qualified native execution path selected for this device. */
 	enum class EArdaCudaLaunchMode : uint8_t
 	{

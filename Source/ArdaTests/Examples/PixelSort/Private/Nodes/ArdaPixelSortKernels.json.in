@@ -1,5 +1,0 @@
-{
-  "library": "arda-pixel-sort",
-  "kernels": [
-@PixelSortKernelRecords@  ]
-}

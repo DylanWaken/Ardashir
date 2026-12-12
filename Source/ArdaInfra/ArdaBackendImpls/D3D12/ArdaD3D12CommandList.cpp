@@ -1311,7 +1311,7 @@ namespace arda::d3d12_detail
 		    Desc.mArraySize);
 		FArdaRHINativeResourceState Snapshot;
 		Snapshot.mState = (*AbstractStates)[First];
-		Snapshot.mNativeType = EArdaRHINativeResourceType::D3D12Resource;
+		Snapshot.mNativeTypeName = "d3d12.resource";
 		Snapshot.mPrimaryState = static_cast<uint64_t>((*NativeStates)[First]);
 		Snapshot.mbKnown = true;
 		Snapshot.mbNativeCompatible = (*NativeStates)[First] == ToD3D12State(Snapshot.mState);
@@ -1350,7 +1350,7 @@ namespace arda::d3d12_detail
 		}
 		FArdaRHINativeResourceState Snapshot;
 		Snapshot.mState = Tracking.mAbstractState;
-		Snapshot.mNativeType = EArdaRHINativeResourceType::D3D12Resource;
+		Snapshot.mNativeTypeName = "d3d12.resource";
 		Snapshot.mPrimaryState = static_cast<uint64_t>(Tracking.mNativeState);
 		Snapshot.mbKnown = Tracking.mbKnown;
 		const D3D12_RESOURCE_STATES ExpectedNativeState = Buffer->mDesc.mCpuAccess == EArdaRHICpuAccess::Write
@@ -1426,7 +1426,7 @@ namespace arda::d3d12_detail
 		{
 			FArdaD3D12BindingSet* Set = LayoutIndex < Bindings.size()
 			    ? AsOrNull<FArdaD3D12BindingSet>(Bindings[LayoutIndex])
-			    : Pipeline.mNvapiBinding.get();
+			    : Pipeline.mExtensionBinding.get();
 			const uint32_t TableCount = Pipeline.mLayoutItemCounts[LayoutIndex];
 			if (Set && Set->mTables.size() < TableCount)
 			{

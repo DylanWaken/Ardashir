@@ -915,9 +915,8 @@ namespace arda::inductor_memory_queue_recipe_gpu_tests
 				{
 					FArdaRHINativeTextureImportDesc Desc;
 					Desc.mNativeObject = reinterpret_cast<uintptr_t>(NativeIdentity);
-					Desc.mNativeType = std::strcmp(GetParam(), "native-d3d12") == 0
-					    ? EArdaRHINativeResourceType::D3D12Resource
-					    : EArdaRHINativeResourceType::VulkanImage;
+					Desc.mNativeTypeName =
+					    std::strcmp(GetParam(), "native-d3d12") == 0 ? "d3d12.resource" : "vulkan.image";
 					Desc.mTexture = Texture->GetDesc();
 					Desc.mInitialState = EArdaRHIResourceState::Common;
 					Desc.mOwnership = Ownership;
@@ -935,9 +934,8 @@ namespace arda::inductor_memory_queue_recipe_gpu_tests
 				{
 					FArdaRHINativeBufferImportDesc Desc;
 					Desc.mNativeObject = reinterpret_cast<uintptr_t>(NativeIdentity);
-					Desc.mNativeType = std::strcmp(GetParam(), "native-d3d12") == 0
-					    ? EArdaRHINativeResourceType::D3D12Resource
-					    : EArdaRHINativeResourceType::VulkanBuffer;
+					Desc.mNativeTypeName =
+					    std::strcmp(GetParam(), "native-d3d12") == 0 ? "d3d12.resource" : "vulkan.buffer";
 					Desc.mBuffer = Buffer->GetDesc();
 					Desc.mInitialState = EArdaRHIResourceState::Common;
 					Desc.mOwnership = Ownership;

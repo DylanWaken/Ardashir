@@ -1,8 +1,11 @@
 /** Native compute provider registration, device qualification and operand dispatch. */
 #pragma once
 
+#include "NativeCompute/ArdaNativeComputePluginAbi.h"
 #include "NativeCompute/ArdaNativeOperand.h"
 #include <EASTL/unordered_map.h>
+#include <atomic>
+#include <filesystem>
 #include <shared_mutex>
 
 namespace arda
@@ -123,6 +126,20 @@ namespace arda
 		    const IArdaNativeKernelSource&,
 		    const FArdaNativeInvocation&,
 		    const FArdaNativeLaunch&) const = 0;
+
+		/** Optional provider-default graphics->native staging when an admitted plugin requests automatic staging. */
+		virtual FArdaRHIStatus PrepareDefaultGraphicsToNative(const FArdaNativeConversionContext&,
+		    FArdaNativeConversion&) const
+		{
+			return {};
+		}
+
+		/** Optional provider-default native->graphics publish hook matching PrepareDefaultGraphicsToNative. */
+		virtual FArdaRHIStatus PrepareDefaultNativeToGraphics(const FArdaNativeConversionContext&,
+		    FArdaNativeConversion&) const
+		{
+			return {};
+		}
 	};
 
 	// ================================
@@ -139,10 +156,10 @@ namespace arda
 			return mRoute;
 		}
 
-		/** Return the chosen native variant name, or an empty string for a shader route. */
-		[[nodiscard]] const eastl::string& GetVariantName() const noexcept
+		/** Return the binary ID chosen by the native plugin, or an empty string for a shader fallback route. */
+		[[nodiscard]] const eastl::string& GetSelectedBinaryId() const noexcept
 		{
-			return mVariantName;
+			return mSelectedBinaryId;
 		}
 
 		[[nodiscard]] EArdaNativeExecutionMode GetExecutionMode() const noexcept
@@ -187,7 +204,7 @@ namespace arda
 		FArdaRHIStatus RecordOn(IArdaRHICommandList& Commands) const override;
 		FArdaNativeComputeContext mContext;
 		EArdaNativeComputeRoute mRoute = EArdaNativeComputeRoute::Native;
-		eastl::string mVariantName;
+		eastl::string mSelectedBinaryId;
 		FArdaNativeWorkRef mWork;
 		eastl::vector<FArdaNativeWorkRef> mBeforeNative, mAfterNative;
 	};
@@ -222,6 +239,11 @@ namespace arda
 		{
 		}
 
+		~FArdaNativeComputeRegistry();
+
+		FArdaNativeComputeRegistry(const FArdaNativeComputeRegistry&) = delete;
+		FArdaNativeComputeRegistry& operator=(const FArdaNativeComputeRegistry&) = delete;
+
 		/**
 		 * Register a provider with a unique ID and nonempty, distinct compatibility names.
 		 * @param Provider Immutable provider to retain on success.
@@ -229,12 +251,22 @@ namespace arda
 		 * @errors InvalidArgument for an empty provider, invalid metadata, or duplicate ID.
 		 */
 		[[nodiscard]] FArdaRHIStatus RegisterProvider(eastl::shared_ptr<const IArdaNativeComputeProvider> Provider);
+		/**
+		 * Remove a registered provider by ID and invalidate any cached per-device probe results for it.
+		 * @param ProviderId Nonempty registered provider ID.
+		 * @return Unregistration status.
+		 * @errors InvalidArgument for a null, empty, or unknown provider ID.
+		 */
+		[[nodiscard]] FArdaRHIStatus UnregisterProvider(const char* ProviderId);
 		/** Look up a provider's native representation and its RHI resource kind. */
 		[[nodiscard]] TArdaRHIResult<FArdaNativeResourceCategory> FindResourceCategory(const char* ProviderId,
 		    const char* CategoryId) const;
 		/** Single authoritative device/driver probe, including negative results and JIT availability. */
 		[[nodiscard]] TArdaRHIResult<FArdaNativeProviderSupport> QueryProviderSupport(const char* ProviderId,
 		    const FArdaNativeComputeContext& Context) const;
+		/** Single authoritative device/driver probe on a borrowed device reference. */
+		[[nodiscard]] TArdaRHIResult<FArdaNativeProviderSupport> QueryProviderSupport(const char* ProviderId,
+		    const IArdaRHIDevice& Device) const;
 		/** Probe all registered modules at device startup; individual failures leave other routes available. */
 		void ProbeDeviceProviders(const FArdaRHIDeviceRef& Device) const;
 		[[nodiscard]] eastl::vector<eastl::string> GetProviderIds() const;
@@ -243,12 +275,50 @@ namespace arda
 		    eastl::string* OutProviderId = nullptr,
 		    const FArdaNativeRouteCheck& CheckRoute = {}) const;
 		/**
-		 * Publish an operand with at least one native variant or shader implementation.
-		 * @param Operand Resource slots, parameter size, implementations, and optional validator.
+		 * Publish a shader-fallback or admitted plugin operand contract.
+		 * @param Operand Resource slots, parameter size, plugin binding or shader fallback, and optional validator.
 		 * @return Registration status.
 		 * @errors InvalidArgument for a duplicate ID or invalid operand metadata.
 		 */
 		[[nodiscard]] FArdaRHIStatus RegisterOperand(FArdaNativeOperand Operand);
+		/**
+		 * Remove a registered operand by ID.
+		 * @param OperandId Nonempty registered operand ID.
+		 * @return Unregistration status.
+		 * @errors InvalidArgument for a null, empty, or unknown operand ID.
+		 */
+		[[nodiscard]] FArdaRHIStatus UnregisterOperand(const char* OperandId);
+		/**
+		 * Load an external native compute plugin dynamic library (.dll/.so/.dylib), validate its
+		 * versioned C ABI descriptor, and admit all exported multi-arch operators.
+		 * @param LibraryPath Path to the external plugin binary.
+		 * @return The admitted plugin ID on success.
+		 */
+		[[nodiscard]] TArdaRHIResult<eastl::string> LoadPlugin(const std::filesystem::path& LibraryPath);
+		/**
+		 * Admit an in-process plugin descriptor through the exact same ABI validation and registration
+		 * pipeline as LoadPlugin.
+		 */
+		[[nodiscard]] FArdaRHIStatus RegisterPlugin(const FArdaNativeComputePluginDescriptorV1* Descriptor);
+		/**
+		 * Unload a previously admitted plugin by ID, detaching/removing its operators and releasing its library.
+		 */
+		[[nodiscard]] FArdaRHIStatus UnloadPlugin(const char* PluginId);
+		/** Return sorted IDs of all admitted native compute plugins. */
+		[[nodiscard]] eastl::vector<eastl::string> GetPluginIds() const;
+		/**
+		 * Attach an additional graphics/compute shader fallback to an already-registered operand.
+		 */
+		[[nodiscard]] FArdaRHIStatus AttachOperandFallback(const char* OperandId,
+		    const char* Signature,
+		    FArdaNativeShaderFallback Fallback);
+		/**
+		 * Attach custom graphics<->native resource conversion hooks to an admitted plugin operand.
+		 */
+		[[nodiscard]] FArdaRHIStatus AttachOperandConversions(const char* OperandId,
+		    const char* Signature,
+		    FArdaNativeGraphicsToNative GraphicsToNative,
+		    FArdaNativeNativeToGraphics NativeToGraphics);
 		/**
 		 * Look up a registered provider by ID.
 		 * @param Id Provider registry ID.
@@ -261,6 +331,11 @@ namespace arda
 		 * @return Shared immutable definition, or an empty reference for an unknown or null ID.
 		 */
 		[[nodiscard]] eastl::shared_ptr<const FArdaNativeOperand> FindOperand(const char* Id) const;
+		/** Return sorted IDs of all registered operands. */
+		[[nodiscard]] eastl::vector<eastl::string> GetOperandIds() const;
+		/** Discover registered operands advertising the given functionality tag, in sorted ID order. */
+		[[nodiscard]] eastl::vector<eastl::shared_ptr<const FArdaNativeOperand>> FindOperandsByFunctionality(
+		    const char* Functionality) const;
 
 		// ================================
 		// Operand support and preparation
@@ -291,18 +366,40 @@ namespace arda
 		    const FArdaNativeRouteCheck& CheckRoute = {}) const;
 
 	private:
-		TArdaRHIResult<FArdaNativeProviderSupport> ProbeProvider(
-		    const eastl::shared_ptr<const IArdaNativeComputeProvider>&,
-		    const FArdaNativeComputeContext&) const;
+		struct FArdaProviderRegistration
+		{
+			eastl::shared_ptr<const IArdaNativeComputeProvider> mProvider;
+			eastl::shared_ptr<std::atomic<bool>> mActive;
+			uint64_t mToken = 0;
+		};
+
+		struct FArdaLoadedPlugin
+		{
+			eastl::string mPluginId;
+			eastl::string mVersion;
+			void* mLibraryHandle = nullptr;
+			void (*mOnUnload)() = nullptr;
+			eastl::vector<eastl::string> mOperatorIds;
+		};
+
+		[[nodiscard]] FArdaRHIStatus AdmitPluginLocked(const FArdaNativeComputePluginDescriptorV1* Descriptor,
+		    void* LibraryHandle,
+		    eastl::string* OutPluginId);
+		[[nodiscard]] FArdaProviderRegistration FindProviderRegistration(const char* Id) const;
+		[[nodiscard]] eastl::vector<FArdaProviderRegistration> SnapshotProviderRegistrations() const;
+		TArdaRHIResult<FArdaNativeProviderSupport> ProbeProvider(const FArdaProviderRegistration&,
+		    const IArdaRHIDevice&) const;
 		TArdaRHIResult<FArdaNativeComputePlan> Resolve(const char* Id,
 		    const FArdaNativeComputeContext& Context,
 		    const FArdaNativeInvocation* Invocation,
 		    const FArdaNativeRouteCheck& CheckRoute) const;
+		friend class IArdaRHIDevice;
 		friend FArdaRHIStatus RegisterLinkedArdaNativeComputeProviders(FArdaNativeComputeRegistry&);
 		const bool mbUseGlobalProviders;
 		mutable std::shared_mutex mMutex;
-		eastl::unordered_map<eastl::string, eastl::shared_ptr<const IArdaNativeComputeProvider>> mProviders;
+		eastl::unordered_map<eastl::string, FArdaProviderRegistration> mProviders;
 		eastl::unordered_map<eastl::string, eastl::shared_ptr<const FArdaNativeOperand>> mOperands;
+		eastl::unordered_map<eastl::string, FArdaLoadedPlugin> mPlugins;
 	};
 
 	// ================================

@@ -56,11 +56,6 @@ namespace arda
 			return mAllocationInfo;
 		}
 
-		[[nodiscard]] FArdaCudaResourceInfo GetCudaResourceInfo() const noexcept override
-		{
-			return mCudaInfo;
-		}
-
 		[[nodiscard]] uint32_t GetRefCount() const noexcept
 		{
 			return mRefCount.load(std::memory_order_relaxed);
@@ -68,7 +63,6 @@ namespace arda
 
 		eastl::string mDebugName;
 		FArdaRHIMemoryAllocationInfo mAllocationInfo;
-		FArdaCudaResourceInfo mCudaInfo;
 
 	private:
 		std::atomic<uint32_t> mRefCount{0};
@@ -250,11 +244,6 @@ namespace arda
 			return mAllocationInfo;
 		}
 
-		[[nodiscard]] FArdaCudaResourceInfo GetCudaResourceInfo() const noexcept override
-		{
-			return mCudaInfo;
-		}
-
 		[[nodiscard]] uint32_t GetDescriptorBaseIndex() const noexcept override
 		{
 			return mDescriptorBaseIndex;
@@ -266,7 +255,6 @@ namespace arda
 		}
 
 		FArdaRHIMemoryAllocationInfo mAllocationInfo;
-		FArdaCudaResourceInfo mCudaInfo;
 		uint32_t mDescriptorBaseIndex = 0;
 		uint64_t mWorkGraphBackingMemorySize = 0;
 		eastl::function<void()> mOnDestroy;
@@ -462,7 +450,6 @@ namespace arda
 	{
 	public:
 		FArdaRHICapabilities mCapabilities;
-		FArdaCudaCapabilities mCuda;
 		uint32_t mNativeAttempts = 0;
 
 		[[nodiscard]] virtual FArdaRHIStatus OnUnhandledCall()
@@ -476,19 +463,14 @@ namespace arda
 			return mCapabilities;
 		}
 
-		[[nodiscard]] FArdaCudaCapabilities GetCudaCapabilities() const override
+		[[nodiscard]] const char* GetTextureImportTypeName() const noexcept override
 		{
-			return mCuda;
+			return "";
 		}
 
-		[[nodiscard]] EArdaRHINativeResourceType GetTextureImportType() const noexcept override
+		[[nodiscard]] const char* GetBufferImportTypeName() const noexcept override
 		{
-			return {};
-		}
-
-		[[nodiscard]] EArdaRHINativeResourceType GetBufferImportType() const noexcept override
-		{
-			return {};
+			return "";
 		}
 
 #define ARDA_STUB_PROVIDER_OBJECT_METHOD(Method, ParamType)                                                            \

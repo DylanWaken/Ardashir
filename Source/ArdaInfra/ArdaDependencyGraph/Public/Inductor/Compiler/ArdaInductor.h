@@ -9,7 +9,7 @@ namespace arda
 	class FArdaDependencyGraph;
 	struct FArdaInductorExecutionState;
 
-	/** Compiler for semantic dependency resolution, CUDA grouping, queue selection and physical memory planning. */
+	/** Compiler for semantic dependency resolution, native compute grouping, queue selection and physical memory planning. */
 	class FArdaInductor final
 	{
 	public:

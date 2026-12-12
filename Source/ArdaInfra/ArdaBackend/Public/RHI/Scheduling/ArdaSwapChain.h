@@ -32,9 +32,32 @@ namespace arda
 		virtual void PostPresent() = 0;
 	};
 
+	/** Platform window system kind exposed to presentation backends. */
+	enum class EArdaNativeWindowType : uint8_t
+	{
+		Unknown,
+		Win32,
+		Xlib,
+		Xcb,
+		Wayland,
+		MetalLayer,
+		Custom
+	};
+
+	/** Platform-neutral native window handles encoded as opaque FArdaNativeObject values. */
+	struct FArdaNativeWindowDesc
+	{
+		/** Windowing system that produced mWindow and mDisplay. */
+		EArdaNativeWindowType mType = EArdaNativeWindowType::Unknown;
+		/** Native window handle (for example HWND, Window, wl_surface*, or CAMetalLayer*). */
+		FArdaNativeObject mWindow;
+		/** Optional display or module handle (for example HINSTANCE, Display*, or wl_display*). */
+		FArdaNativeObject mDisplay;
+	};
+
 	/**
-     * Bridges a platform window system to the backend without exposing its types.
-     * Native platform handles are encoded in FArdaNativeObject.
+     * Bridges a platform window system to any presentation backend without exposing graphics API types.
+     * Native platform handles are encoded in FArdaNativeWindowDesc.
      */
 	class IArdaWindowSurface
 	{
@@ -42,24 +65,19 @@ namespace arda
 		/** Destroys the window-surface adapter. */
 		virtual ~IArdaWindowSurface() = default;
 
-		/** @return The native HWND encoded as an opaque object on Windows. */
-		[[nodiscard]] virtual FArdaNativeObject GetD3D12WindowHandle() const noexcept = 0;
+		/** @return Platform-neutral native window handles for backend swap-chain creation. */
+		[[nodiscard]] virtual FArdaNativeWindowDesc GetNativeWindowDesc() const noexcept = 0;
 
 		/**
-         * Returns Vulkan instance extensions required by the window system.
-         * The returned name pointers must remain valid during initialization.
-         * @return Required null-terminated Vulkan extension names.
+         * Optional extension point for custom platform surface integration.
+         * @param ExtensionId Null-terminated extension contract identifier.
+         * @return Extension interface pointer, or nullptr when unsupported.
          */
-		[[nodiscard]] virtual eastl::vector<const char*> GetVulkanInstanceExtensions() const = 0;
-
-		/**
-         * Creates a Vulkan presentation surface owned by the backend.
-         * @param VulkanInstance VkInstance encoded as an opaque native object.
-         * @param OutError Receives a diagnostic message when creation fails.
-         * @return The created VkSurfaceKHR encoded as an opaque native object.
-         */
-		[[nodiscard]] virtual FArdaNativeObject CreateVulkanSurface(FArdaNativeObject VulkanInstance,
-		    eastl::string& OutError) = 0;
+		[[nodiscard]] virtual const void* QuerySurfaceExtension(const char* ExtensionId) const noexcept
+		{
+			(void)ExtensionId;
+			return nullptr;
+		}
 	};
 
 	// ================================

@@ -13,6 +13,12 @@ namespace arda
 	public:
 		virtual ~FArdaGraphRule() = default;
 		virtual const char* GetName() const noexcept = 0;
+
+		/** Optional non-RTTI type identity token for archive serialization without dynamic_cast. */
+		[[nodiscard]] virtual const void* GetRuleTypeToken() const noexcept
+		{
+			return nullptr;
+		}
 	};
 
 }

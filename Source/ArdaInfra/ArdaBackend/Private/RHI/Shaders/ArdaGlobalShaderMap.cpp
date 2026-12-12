@@ -99,7 +99,10 @@ namespace arda
 			return false;
 		}
 		const FArdaBackendConfiguration& Configuration = GetBackendConfiguration();
-		if (mbInitialized && mDevice == Device && mTarget.mBackendName == Configuration.mBackendName &&
+		eastl::string DeviceBackendName = Device && Device->GetBackendName() && *Device->GetBackendName()
+		    ? eastl::string(Device->GetBackendName())
+		    : Configuration.mBackendName;
+		if (mbInitialized && mDevice == Device && mTarget.mBackendName == DeviceBackendName &&
 		    mDirectory == ResolvedDirectory)
 		{
 			return true;
@@ -129,9 +132,8 @@ namespace arda
 			return false;
 		}
 		FArdaShaderTarget Target;
-		const bool bResolvedTarget = Configuration.mBackendName.empty()
-		    ? ResolveDefaultShaderTarget(Target)
-		    : ResolveShaderTarget(Configuration.mBackendName.c_str(), Target);
+		const bool bResolvedTarget = DeviceBackendName.empty() ? ResolveDefaultShaderTarget(Target)
+		                                                       : ResolveShaderTarget(DeviceBackendName.c_str(), Target);
 		if (!bResolvedTarget)
 		{
 			mDiagnostics.push_back(MakeDiagnostic(EArdaGlobalShaderMapError::RegistrationFailed,

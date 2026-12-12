@@ -918,17 +918,57 @@ namespace arda::requirements_tests
 			    Analysis.GetNodeDescription(Node.GetHandle()).mRequirements.mFeatures.Contains("work-graph.dispatch"));
 		}
 
-		// CUDA limits, launch modes, and named environment failures are reported together.
+		// Provider-published native compute features, required native providers, and named environment failures are reported together.
 		{
+			struct FArdaReqTestProvider final : IArdaNativeComputeProvider
+			{
+				FArdaNativeProviderDesc mDesc{"test.requirements.provider", {"*"}, {"fake-bin"}};
+				uint64_t mArch = 0;
+
+				const FArdaNativeProviderDesc& GetDesc() const noexcept override
+				{
+					return mDesc;
+				}
+
+				TArdaRHIResult<FArdaNativeProviderSupport> ProbeDevice(const IArdaRHIDevice&) const override
+				{
+					FArdaNativeProviderSupport Support;
+					Support.mComputeArch = static_cast<uint32_t>(mArch);
+					Support.mFeatures.Add("native-compute.test", 1);
+					Support.mFeatures.Add("native-compute.test.arch", mArch);
+					return {eastl::move(Support), {}};
+				}
+
+				FArdaRHIStatus CheckSupport(const FArdaNativeComputeContext&,
+				    const FArdaNativeOperand&,
+				    const IArdaNativeKernelSource&) const override
+				{
+					return {};
+				}
+
+				TArdaRHIResult<FArdaNativeResourceHandoff> QueryHandoff(const FArdaNativeComputeContext&,
+				    const FArdaNativeResourceSlot&,
+				    const FArdaNativeResourceView&) const override
+				{
+					return {{EArdaNativeHandoff::Direct, EArdaRHIResourceState::UnorderedAccess}, {}};
+				}
+
+				TArdaRHIResult<FArdaNativeWorkRef> Prepare(const FArdaNativeComputeContext&,
+				    const FArdaNativeOperand&,
+				    const IArdaNativeKernelSource&,
+				    const FArdaNativeInvocation&,
+				    const FArdaNativeLaunch&) const override
+				{
+					return {{}, FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Unused in requirement test.")};
+				}
+			};
+
 			mProvider->mCapabilities.mMeshShaderTier = EArdaRHIMeshShaderTier::None;
 			RefreshDeviceFeatures();
 			FArdaDependencyNodeRequirements R;
 			R.mFeatures.Require("shader.mesh");
-			R.mbRequireCudaLayeredSurfaces = true;
-			R.mMinCudaComputeCapability = 120;
-			R.mMinCudaThreadsPerBlock = 1024;
-			R.mMinCudaSharedMemoryBytes = 49152;
-			R.mAllowedCudaLaunchModes = {EArdaCudaLaunchMode::D3D12CiG};
+			R.mFeatures.Require("native-compute.test.arch", 120);
+			R.mRequiredNativeProviders = {"test.requirements.provider"};
 			uint32_t PredicateCalls = 0;
 			bool Ready = false;
 			R.mEnvironment = {{"cu-example",
@@ -943,12 +983,8 @@ namespace arda::requirements_tests
 			auto Status = R.Check(mDevice.Get());
 			EXPECT_EQ(Status.mCode, EArdaRHIResult::Unsupported);
 			for (const char* Name : {"shader.mesh",
-			         "CUDA launch support",
-			         "CUDA layered surface access",
-			         "minimum CUDA compute capability",
-			         "CUDA threads-per-block limit",
-			         "CUDA dynamic shared-memory limit",
-			         "required CUDA launch mode",
+			         "native-compute.test.arch",
+			         "test.requirements.provider",
 			         "cu-example",
 			         "Required library version is unavailable."})
 			{
@@ -957,18 +993,16 @@ namespace arda::requirements_tests
 			EXPECT_EQ(PredicateCalls, 1u);
 			mProvider->mCapabilities.mMeshShaderTier = EArdaRHIMeshShaderTier::MeshAndAmplificationShaders;
 			RefreshDeviceFeatures();
-			mProvider->mCuda.mLaunchMode = EArdaCudaLaunchMode::D3D12CiG;
-			mProvider->mCuda.mbSurfaceAccess = mProvider->mCuda.mbLayeredSurfaceAccess = true;
-			mProvider->mCuda.mComputeCapability = 120;
-			mProvider->mCuda.mMaxThreadsPerBlock = 1024;
-			mProvider->mCuda.mMaxSharedMemoryBytes = 49152;
+			auto TestProvider = eastl::make_shared<FArdaReqTestProvider>();
+			TestProvider->mArch = 120;
+			ASSERT_TRUE(GetArdaNativeComputeRegistry().RegisterProvider(TestProvider));
 			Ready = true;
 			EXPECT_TRUE(R.Check(mDevice.Get()));
 			EXPECT_EQ(PredicateCalls, 2u);
-			mProvider->mCuda.mLaunchMode = EArdaCudaLaunchMode::ContextSwitch;
+			ASSERT_TRUE(GetArdaNativeComputeRegistry().UnregisterProvider("test.requirements.provider"));
 			Status = R.Check(mDevice.Get());
 			EXPECT_EQ(Status.mCode, EArdaRHIResult::Unsupported);
-			EXPECT_NE(Status.mMessage.find("required CUDA launch mode"), eastl::string::npos);
+			EXPECT_NE(Status.mMessage.find("test.requirements.provider"), eastl::string::npos);
 			EXPECT_EQ(PredicateCalls, 3u);
 			Status = R.Check(nullptr);
 			EXPECT_EQ(Status.mCode, EArdaRHIResult::Unsupported);
@@ -976,7 +1010,7 @@ namespace arda::requirements_tests
 			EXPECT_EQ(PredicateCalls, 3u);
 		}
 
-		// Malformed environment/launch modes, invalid feature requirements, and zero minimum semantics.
+		// Malformed environment, invalid feature requirements, and zero minimum semantics.
 		{
 			FArdaDependencyNodeRequirements R;
 			R.mEnvironment = {{"",
@@ -988,9 +1022,7 @@ namespace arda::requirements_tests
 			R.mEnvironment = {{"missing predicate", {}}};
 			EXPECT_EQ(R.Check(mDevice.Get()).mCode, EArdaRHIResult::InvalidArgument);
 			R.mEnvironment.clear();
-			R.mAllowedCudaLaunchModes = {EArdaCudaLaunchMode::None};
-			EXPECT_EQ(R.Check(mDevice.Get()).mCode, EArdaRHIResult::InvalidArgument);
-			R.mAllowedCudaLaunchModes = {static_cast<EArdaCudaLaunchMode>(255)};
+			R.mRequiredNativeProviders = {""};
 			EXPECT_EQ(R.Check(mDevice.Get()).mCode, EArdaRHIResult::InvalidArgument);
 
 			for (const auto& Invalid : {FArdaBackendFeatureRequirement{"Shader.Mesh"},
@@ -1135,7 +1167,7 @@ namespace arda::requirements_tests
 		{
 			auto A = BufferRequest(0, 0, 2);
 			auto B = BufferRequest(1, 3, 5);
-			A.mBufferDesc.mbCudaInterop = B.mBufferDesc.mbCudaInterop = true;
+			A.mBufferDesc.mbExternalComputeInterop = B.mBufferDesc.mbExternalComputeInterop = true;
 			A.mBufferDesc.mDebugName = "first";
 			B.mBufferDesc.mDebugName = "second";
 			B.mBufferDesc.mInitialState = EArdaRHIResourceState::CopyDest;
@@ -1148,7 +1180,7 @@ namespace arda::requirements_tests
 			ASSERT_EQ(Result.mValue.mAliasEdges.size(), 1u);
 			EXPECT_EQ(Result.mValue.mAliasEdges[0].mProducer, 2u);
 			EXPECT_EQ(Result.mValue.mAliasEdges[0].mConsumer, 3u);
-			EXPECT_TRUE(Result.mValue.mRequests[0].mBufferDesc.mbCudaInterop);
+			EXPECT_TRUE(Result.mValue.mRequests[0].mBufferDesc.mbExternalComputeInterop);
 		}
 
 		// Inclusive overlap and persistent resources prevent reuse.
@@ -1167,7 +1199,7 @@ namespace arda::requirements_tests
 		{
 			auto A = BufferRequest(0, 0, 0), B = BufferRequest(1, 1, 1), C = BufferRequest(2, 2, 2),
 			     D = BufferRequest(3, 3, 3);
-			B.mBufferDesc.mbCudaInterop = true;
+			B.mBufferDesc.mbExternalComputeInterop = true;
 			C.mBufferDesc.mStructureStride = 16;
 			D.mBufferDesc.mUsage = EArdaRHIBufferUsage::ShaderResource;
 			const auto Result = PlanArdaMemory({A, B, C, D});
@@ -1313,7 +1345,7 @@ namespace arda::requirements_tests
 			EXPECT_FALSE(PlanArdaMemory({BufferRequest(0, 2, 1)}));
 
 			auto P = PlacedBuffer(0, 0, 0);
-			P.mBufferDesc.mbCudaInterop = true;
+			P.mBufferDesc.mbExternalComputeInterop = true;
 			EXPECT_FALSE(PlanArdaMemory({P}));
 			P = PlacedBuffer(0, 0, 0);
 			P.mbPersistent = true;

@@ -7,6 +7,7 @@
 #include "RHI/Pipelines/ArdaRHIGraphicsPipeline.h"
 #include "RHI/Pipelines/ArdaRHIMeshletPipeline.h"
 #include "RHI/Pipelines/ArdaRHIRayTracingPipeline.h"
+#include "RHI/Providers/ArdaProviderObject.h"
 #include "RHI/Scheduling/ArdaRHIQueueTypes.h"
 #include "RHI/Scheduling/ArdaRHIResourceCopies.h"
 #include "RHI/Scheduling/ArdaRHITransitions.h"
@@ -17,8 +18,6 @@ namespace arda
 	// ================================
 	// Command payloads and transfer callbacks
 	// ================================
-
-	struct FArdaCudaDispatch;
 
 	/** Result returned by a device-to-host buffer copy. */
 	using FArdaRHIBufferReadbackResult = TArdaRHIResult<eastl::vector<uint8_t>>;
@@ -55,30 +54,21 @@ namespace arda
 			return Command.RecordOn(*this);
 		}
 
-		/**
-         * Records one precompiled CUDA kernel on an open list; ExecuteCommandList submits the work.
-         * Bindings must belong to this device and already have qualified CUDA representations.
-         * Providers insert memory dependencies and retain bindings/native entries until completion.
-         * D3D12 CiG accepts graphics lists; Vulkan and ContextSwitch accept graphics/compute
-         * lists. Copy lists are rejected. ContextSwitch and Vulkan CiG record deferred segments
-         * joined by GPU fence/semaphore handoffs at submission, without per-kernel CPU waits.
-         * Final graphics completion proves CUDA completion. CUDA lists are single-use until reset.
-         * Execution failures are not retried as graphics work.
-         */
-		virtual FArdaRHIStatus DispatchCuda(const FArdaCudaDispatch&)
+		/** True while this command list is open for recording. */
+		[[nodiscard]] virtual bool IsOpen() const noexcept
 		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "CUDA recording is unavailable.");
+			return false;
 		}
 
-		/** Records an ordered sequence of single-operation dispatches as one native CUDA batch.
-         * All steps are validated before capture/launch. The union of their resources is
-         * acquired once and retained through completion, including intermediate buffers.
-         * Kernels execute on one stream without intervening graphics work or CPU waits.
-         * An empty sequence is a no-op on an open supported list. Other restrictions match DispatchCuda.
+		/**
+         * Validate device ownership of Resource, retain it through submission lifetime,
+         * and return its provider object for provider-extension command recording.
          */
-		virtual FArdaRHIStatus DispatchCudaSequence(const eastl::vector<FArdaCudaDispatch>&)
+		[[nodiscard]] virtual TArdaRHIResult<FArdaProviderObjectRef> RetainProviderResource(const FArdaRHIResourceRef&)
 		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "CUDA sequence recording is unavailable.");
+			return {{},
+			    FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
+			        "Provider resource retention is unavailable on this command list.")};
 		}
 
 		// ================================

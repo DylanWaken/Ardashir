@@ -148,9 +148,14 @@ namespace arda::detail
 			return mDesc;
 		}
 
-		FArdaCudaResourceInfo GetCudaResourceInfo() const noexcept override
+		void* QueryExtension(const char* ExtensionId) noexcept override
 		{
-			return mNative ? mNative->GetCudaResourceInfo() : FArdaCudaResourceInfo{};
+			return mNative ? mNative->QueryExtension(ExtensionId) : nullptr;
+		}
+
+		const void* QueryExtension(const char* ExtensionId) const noexcept override
+		{
+			return mNative ? mNative->QueryExtension(ExtensionId) : nullptr;
 		}
 
 		const void* GetPhysicalIdentity() const noexcept

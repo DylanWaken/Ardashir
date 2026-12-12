@@ -30,7 +30,8 @@ namespace arda
 				const auto Usage = ArdaExplicitResourceUsage(Required.mUsage);
 				if (Storage.IsExternal())
 				{
-					if ((Actual.mUsage & Usage) != Usage || (Required.mbCudaInterop && !Actual.mbCudaInterop))
+					if ((Actual.mUsage & Usage) != Usage ||
+					    (Required.mbExternalComputeInterop && !Actual.mbExternalComputeInterop))
 					{
 						return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
 						    "Subgraph output requires usage unavailable on its imported texture storage.");
@@ -39,7 +40,7 @@ namespace arda
 				else
 				{
 					Actual.mUsage |= Required.mUsage;
-					Actual.mbCudaInterop |= Required.mbCudaInterop;
+					Actual.mbExternalComputeInterop |= Required.mbExternalComputeInterop;
 				}
 			}
 			else
@@ -49,7 +50,8 @@ namespace arda
 				const auto Usage = ArdaExplicitResourceUsage(Required.mUsage);
 				if (Storage.IsExternal())
 				{
-					if ((Actual.mUsage & Usage) != Usage || (Required.mbCudaInterop && !Actual.mbCudaInterop))
+					if ((Actual.mUsage & Usage) != Usage ||
+					    (Required.mbExternalComputeInterop && !Actual.mbExternalComputeInterop))
 					{
 						return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
 						    "Subgraph output requires usage unavailable on its imported buffer storage.");
@@ -58,7 +60,7 @@ namespace arda
 				else
 				{
 					Actual.mUsage |= Required.mUsage;
-					Actual.mbCudaInterop |= Required.mbCudaInterop;
+					Actual.mbExternalComputeInterop |= Required.mbExternalComputeInterop;
 				}
 			}
 			return {};

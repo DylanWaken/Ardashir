@@ -1,14 +1,6 @@
 #include "PixelSortWindow.h"
 #include <algorithm>
 #include <stdexcept>
-#if defined(ARDA_PIXEL_SORT_VULKAN)
-// Only surface creation needs Vulkan declarations here. Fetch entry points from
-// the installed system loader; no link-time loader library is used. Vulkan headers
-// are supplied at build time, with no SDK lookup when launching the application.
-#define VK_NO_PROTOTYPES
-#define VK_USE_PLATFORM_WIN32_KHR
-#include <vulkan/vulkan.h>
-#endif
 
 namespace arda
 {
@@ -18,10 +10,6 @@ namespace arda
 		if (mWindow)
 		{
 			DestroyWindow(mWindow);
-		}
-		if (mVulkanLoader)
-		{
-			FreeLibrary(mVulkanLoader);
 		}
 	}
 
@@ -180,44 +168,8 @@ namespace arda
 		return DefWindowProcW(Window, Message, W, L);
 	}
 
-	FArdaNativeObject FArdaPixelSortWindow::GetD3D12WindowHandle() const noexcept
+	FArdaNativeWindowDesc FArdaPixelSortWindow::GetNativeWindowDesc() const noexcept
 	{
-		return FArdaNativeObject(mWindow);
-	}
-
-	// These two extensions let the backend create an instance supporting a Win32
-	// presentation surface; no other platform surface extension is needed here.
-	eastl::vector<const char*> FArdaPixelSortWindow::GetVulkanInstanceExtensions() const
-	{
-		return {"VK_KHR_surface", "VK_KHR_win32_surface"};
-	}
-
-	FArdaNativeObject FArdaPixelSortWindow::CreateVulkanSurface(FArdaNativeObject Instance, eastl::string& Error)
-	{
-#if defined(ARDA_PIXEL_SORT_VULKAN)
-		// Resolve the surface entry point against the backend's own VkInstance.
-		// The returned surface transfers to backend ownership. Keep the loader
-		// module and HWND alive until backend shutdown has destroyed that surface.
-		mVulkanLoader = LoadLibraryExW(L"vulkan-1.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-		const auto GetProc = mVulkanLoader
-		    ? reinterpret_cast<PFN_vkGetInstanceProcAddr>(GetProcAddress(mVulkanLoader, "vkGetInstanceProcAddr"))
-		    : nullptr;
-		const auto Create = GetProc ? reinterpret_cast<PFN_vkCreateWin32SurfaceKHR>(
-		                                  GetProc(Instance.As<VkInstance>(), "vkCreateWin32SurfaceKHR"))
-		                            : nullptr;
-		if (Create)
-		{
-			VkWin32SurfaceCreateInfoKHR Info{VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR};
-			Info.hinstance = GetModuleHandleW(nullptr);
-			Info.hwnd = mWindow;
-			VkSurfaceKHR Surface = VK_NULL_HANDLE;
-			if (Create(Instance.As<VkInstance>(), &Info, nullptr, &Surface) == VK_SUCCESS)
-			{
-				return FArdaNativeObject(Surface);
-			}
-		}
-#endif
-		Error = "Cannot create the Win32 Vulkan surface.";
-		return {};
+		return {EArdaNativeWindowType::Win32, FArdaNativeObject(mWindow), FArdaNativeObject(GetModuleHandleW(nullptr))};
 	}
 }

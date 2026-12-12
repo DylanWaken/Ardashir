@@ -1,5 +1,6 @@
 #include "ArdaBackend.h"
 #include "ArdaTestBackend.h"
+#include "CUDA/ArdaCudaExtensions.h"
 #include "CUDA/ArdaNativeCudaProvider.h"
 #include "NVAPI/ArdaNativeNvapiProvider.h"
 #include "RHI/Providers/ArdaBackendProvider.h"
@@ -13,7 +14,7 @@ namespace arda
 {
 	namespace
 	{
-		FArdaNativeCudaSourceDesc MakeNativeCudaFill(bool bCudaCpp)
+		FArdaNativeCudaSourceDesc MakeNativeCudaFillPtx()
 		{
 			FArdaNativeCudaSourceDesc Desc;
 			Desc.mModuleKernel.mEntryPoint = "ArdaNativeFill";
@@ -22,18 +23,7 @@ namespace arda
 			Desc.mModuleKernel.mArguments = {{0, 8, 8, EArdaCudaModuleArgumentKind::Buffer},
 			    {8, 4, 4, EArdaCudaModuleArgumentKind::Value}};
 			Desc.mPatches = {{0, 0, alignof(uint32_t)}};
-			if (bCudaCpp)
-			{
-				Desc.mCudaCpp = R"cuda(
-extern "C" __global__ void ArdaNativeFill(unsigned int* Output, unsigned int Base)
-{
-	Output[threadIdx.x] = Base + threadIdx.x;
-}
-)cuda";
-			}
-			else
-			{
-				constexpr char Source[] = R"ptx(.version 8.0
+			constexpr char Source[] = R"ptx(.version 8.0
 .target sm_75
 .address_size 64
 .visible .entry ArdaNativeFill(.param .u64 output, .param .u32 base)
@@ -50,27 +40,20 @@ extern "C" __global__ void ArdaNativeFill(unsigned int* Output, unsigned int Bas
  ret;
 }
 )ptx";
-				Desc.mModule.mFormat = EArdaCudaModuleFormat::Ptx;
-				Desc.mModule.mImage.assign(Source, Source + sizeof(Source) - 1);
-				Desc.mModule.mBuild.mIdentity = "ArdaNativeFill.ptx";
-				Desc.mModule.mBuild.mArchitectures.push_back({75, false});
-			}
+			Desc.mModule.mFormat = EArdaCudaModuleFormat::Ptx;
+			Desc.mModule.mImage.assign(Source, Source + sizeof(Source) - 1);
+			Desc.mModule.mBuild.mIdentity = "ArdaNativeFill.ptx";
+			Desc.mModule.mBuild.mArchitectures.push_back({75, false});
 			return Desc;
 		}
 
-		class FArdaForeignPtxSource final : public IArdaNativeKernelSource
+		EArdaNativePluginStatus SelectFirstBinary(const FArdaNativePluginSelectInputV1* Input,
+		    FArdaNativePluginSelectionV1* OutSelection)
 		{
-		public:
-			const char* GetProviderId() const noexcept override
-			{
-				return "foreign";
-			}
-
-			const char* GetFormat() const noexcept override
-			{
-				return "ptx";
-			}
-		};
+			OutSelection->mBinaryIndex = 0;
+			OutSelection->mLaunch = Input->mDefaultLaunch;
+			return EArdaNativePluginStatus::Ok;
+		}
 
 #ifdef ARDA_NVAPI_TEST_SHADER
 		FArdaNativeNvapiSourceDesc LoadNvapiTestSource()
@@ -92,25 +75,10 @@ extern "C" __global__ void ArdaNativeFill(unsigned int* Output, unsigned int Bas
 
 	TEST(ArdaNativeProviders, CudaAndNvapiRegistrationAndSourceValidation)
 	{
-		// CUDA invalid/ambiguous sources & explicit registered graphics API names.
+		// CUDA source validation & wildcard capability-driven provider metadata.
 		EXPECT_FALSE(CreateArdaNativeCudaSource({}));
-		auto Desc = MakeNativeCudaFill(false);
-		Desc.mCudaCpp = MakeNativeCudaFill(true).mCudaCpp;
-		EXPECT_EQ(CreateArdaNativeCudaSource(Desc).mStatus.mCode, EArdaRHIResult::InvalidArgument);
-		Desc.mCudaCpp.clear();
-		Desc.mModuleKernel.mArguments[0].mSize = 4;
-		EXPECT_EQ(CreateArdaNativeCudaSource(Desc).mStatus.mCode, EArdaRHIResult::InvalidArgument);
-		Desc = MakeNativeCudaFill(true);
-		auto CudaCpp = CreateArdaNativeCudaSource(Desc);
-		ASSERT_TRUE(CudaCpp);
-		FArdaNativeComputeRegistry Registry;
-		FArdaNativeOperandDesc Operand;
-		Operand.mId = "cuda-source-registration";
-		Operand.mResources = {{"Output", EArdaRHIResourceType::Buffer, EArdaComputeAccess::Write}};
-		Operand.mParameterSize = 16;
-		UseArdaNativeDirectResources(Operand);
-		Operand.mVariants.push_back({"cuda-cpp", eastl::move(CudaCpp.mValue), {}});
-		EXPECT_TRUE(Registry.RegisterOperand(eastl::move(Operand)));
+		auto Desc = MakeNativeCudaFillPtx();
+		ASSERT_TRUE(CreateArdaNativeCudaSource(Desc));
 		Desc.mModuleKernel.mArguments[0].mSize = 4;
 		EXPECT_EQ(CreateArdaNativeCudaSource(Desc).mStatus.mCode, EArdaRHIResult::InvalidArgument);
 
@@ -119,8 +87,15 @@ extern "C" __global__ void ArdaNativeFill(unsigned int* Output, unsigned int Bas
 		EXPECT_STREQ(CudaProvider->GetDesc().mGraphicsApis.front().c_str(), "custom-d3d12");
 		const auto CiG = CreateArdaNativeCudaInGraphicsProvider();
 		EXPECT_STREQ(CiG->GetDesc().mId.c_str(), ArdaNativeCudaInGraphicsProviderId);
-		EXPECT_EQ(CiG->GetDesc().mGraphicsApis, (eastl::vector<eastl::string>{"native-d3d12", "native-vulkan"}));
+		EXPECT_EQ(CiG->GetDesc().mGraphicsApis, (eastl::vector<eastl::string>{"*"}));
 		EXPECT_EQ(CiG->GetDesc().mSourceFormats, CudaProvider->GetDesc().mSourceFormats);
+		// No runtime CUDA C++ compilation format inside Ardashir.
+		EXPECT_EQ(eastl::find(CudaProvider->GetDesc().mSourceFormats.begin(),
+		              CudaProvider->GetDesc().mSourceFormats.end(),
+		              "cuda-cpp"),
+		    CudaProvider->GetDesc().mSourceFormats.end());
+
+		FArdaNativeComputeRegistry Registry;
 		ASSERT_TRUE(Registry.RegisterProvider(CudaProvider) && Registry.RegisterProvider(CiG));
 		for (const char* Id : {ArdaNativeCudaProviderId, ArdaNativeCudaInGraphicsProviderId})
 		{
@@ -130,11 +105,11 @@ extern "C" __global__ void ArdaNativeFill(unsigned int* Output, unsigned int Bas
 			    EArdaRHIResourceType::Texture);
 		}
 
-		// NVAPI source validation & D3D12-only advertisement.
+		// NVAPI source validation & wildcard capability-driven advertisement.
 		EXPECT_FALSE(CreateArdaNativeNvapiSource({}));
 		const auto Nvapi = CreateArdaNativeNvapiProvider();
 		ASSERT_EQ(Nvapi->GetDesc().mGraphicsApis.size(), 1u);
-		EXPECT_EQ(Nvapi->GetDesc().mGraphicsApis.front(), "native-d3d12");
+		EXPECT_EQ(Nvapi->GetDesc().mGraphicsApis.front(), "*");
 		EXPECT_EQ(Nvapi->GetDesc().mId, "nvapi");
 		ASSERT_TRUE(Registry.RegisterProvider(Nvapi));
 		EXPECT_EQ(
@@ -153,24 +128,17 @@ extern "C" __global__ void ArdaNativeFill(unsigned int* Output, unsigned int Bas
 #endif
 	}
 
-	enum class EArdaNativeCudaTestMode
-	{
-		Ptx,
-		CudaCpp,
-		InvalidCudaCppWithPtxAlternative
-	};
-
 	class FArdaNativeCudaGpu : public FArdaTestBackendFixture
 	{
 	protected:
-		virtual EArdaCudaExecutionMode GetExecutionMode() const
+		virtual EArdaNativeInteropMode GetExecutionMode() const
 		{
-			return EArdaCudaExecutionMode::ContextSwitch;
+			return EArdaNativeInteropMode::ContextSwitch;
 		}
 
 		void ConfigureTestBackend(FArdaBackendConfiguration& Config) override
 		{
-			Config.mCudaExecutionMode = GetExecutionMode();
+			Config.mNativeInteropMode = GetExecutionMode();
 		}
 
 		void SetUp() override
@@ -180,24 +148,23 @@ extern "C" __global__ void ArdaNativeFill(unsigned int* Output, unsigned int Bas
 			{
 				return;
 			}
-			if (!mDevice->GetCudaCapabilities())
+			const auto CudaCaps = GetArdaCudaCapabilities(*mDevice);
+			if (!CudaCaps)
 			{
-				GTEST_SKIP() << mDevice->GetCudaCapabilities().mUnavailableReason.c_str();
+				GTEST_SKIP() << CudaCaps.mUnavailableReason.c_str();
 			}
-			const auto Expected = GetExecutionMode() == EArdaCudaExecutionMode::ContextSwitch
+			const auto Expected = GetExecutionMode() == EArdaNativeInteropMode::ContextSwitch
 			    ? EArdaCudaLaunchMode::ContextSwitch
 			    : (std::strcmp(GetParam(), "native-d3d12") == 0 ? EArdaCudaLaunchMode::D3D12CiG
 			                                                    : EArdaCudaLaunchMode::VulkanCiG);
-			ASSERT_EQ(mDevice->GetCudaCapabilities().mLaunchMode, Expected);
+			ASSERT_EQ(CudaCaps.mLaunchMode, Expected);
 		}
 
-		void RunFill(EArdaNativeCudaTestMode Mode)
+		void RunExternalPluginFill()
 		{
 			static constexpr uint32_t Count = 16;
 			constexpr uint32_t Base = 78241, SecondBase = Base + 100, Guard = 0xdeadbeef;
-			const bool bCiG = GetExecutionMode() == EArdaCudaExecutionMode::GraphicsQueue;
-			const bool bCudaCpp = Mode == EArdaNativeCudaTestMode::CudaCpp;
-			const bool bInvalidCudaCpp = Mode == EArdaNativeCudaTestMode::InvalidCudaCppWithPtxAlternative;
+			const bool bCiG = GetExecutionMode() == EArdaNativeInteropMode::InlineGraphics;
 			const char* ProviderId = bCiG ? ArdaNativeCudaInGraphicsProviderId : ArdaNativeCudaProviderId;
 			FArdaNativeComputeRegistry Registry;
 			ASSERT_TRUE(
@@ -206,104 +173,41 @@ extern "C" __global__ void ArdaNativeFill(unsigned int* Output, unsigned int Bas
 			ASSERT_TRUE(Provider);
 			auto DeviceSupport = Registry.QueryProviderSupport(ProviderId, {mDevice});
 			ASSERT_TRUE(DeviceSupport) << DeviceSupport.mStatus.mMessage.c_str();
-			const auto ExpectedMode = mDevice->GetCudaCapabilities().mLaunchMode == EArdaCudaLaunchMode::D3D12CiG
+			const auto ExpectedMode = GetArdaCudaCapabilities(*mDevice).mLaunchMode == EArdaCudaLaunchMode::D3D12CiG
 			    ? EArdaNativeExecutionMode::Direct
 			    : EArdaNativeExecutionMode::ContextSwitching;
 			EXPECT_EQ(DeviceSupport.mValue.mMode, ExpectedMode);
-			const auto& Formats = Provider->GetDesc().mSourceFormats;
-			EXPECT_EQ(DeviceSupport.mValue.mbRuntimeCompilation,
-			    eastl::find(Formats.begin(), Formats.end(), "cuda-cpp") != Formats.end());
-			if ((bCudaCpp || bInvalidCudaCpp) && !DeviceSupport.mValue.mbRuntimeCompilation)
-			{
-				GTEST_SKIP() << "NVRTC is unavailable";
-			}
+			EXPECT_EQ(DeviceSupport.mValue.mComputeArch, GetArdaCudaCapabilities(*mDevice).mComputeCapability);
 
-			FArdaNativeOperandDesc Operand;
-			Operand.mId = "test-native-cuda-fill";
-			Operand.mResources = {{"Output", EArdaRHIResourceType::Buffer, EArdaComputeAccess::Write}};
-			Operand.mParameterSize = 16;
-			UseArdaNativeCudaResources(Operand);
-			constexpr char BrokenId[] = "test-native-cuda-broken-only";
-			if (bInvalidCudaCpp)
-			{
-				auto Broken = MakeNativeCudaFill(true);
-				Broken.mCudaCpp = "extern \"C\" __global__ void ArdaNativeFill(";
-				auto BrokenSource = CreateArdaNativeCudaSource(eastl::move(Broken));
-				ASSERT_TRUE(BrokenSource);
-				Operand.mVariants.push_back({"broken-cuda-cpp", eastl::move(BrokenSource.mValue), {}});
-				auto BrokenOnly = Operand;
-				BrokenOnly.mId = BrokenId;
-				ASSERT_TRUE(Registry.RegisterOperand(eastl::move(BrokenOnly)));
-			}
-			if (bCudaCpp)
-			{
-				auto Source = CreateArdaNativeCudaSource(MakeNativeCudaFill(true));
-				ASSERT_TRUE(Source);
-				AddArdaNativeCudaVariants(Operand, {"fill", eastl::move(Source.mValue), {}});
-			}
-			else
-			{
-				ASSERT_TRUE(LoadArdaNativeKernelLibrary(
-				    std::filesystem::path(ARDA_NATIVE_TEST_KERNEL_DIR) / "arda-native-test.ardakernels"));
-				const FArdaNativeKernelLayout Layout{16,
-				    8,
-				    {{0, 8, 8, EArdaNativeArgumentKind::Buffer}, {8, 4, 4, EArdaNativeArgumentKind::Value}}};
-				auto CiG = MakeArdaPackagedNativeOperand(
-				    {"arda-native-test", ArdaNativeCudaInGraphicsProviderId, "fill", "fill-v1"},
-				    Layout,
-				    eastl::move(Operand));
-				ASSERT_TRUE(CiG);
-				CiG.mValue.mVariants.back().mName = "fill.cig";
-				auto Cuda =
-				    MakeArdaPackagedNativeOperand({"arda-native-test", ArdaNativeCudaProviderId, "fill", "fill-v1"},
-				        Layout,
-				        eastl::move(CiG.mValue));
-				ASSERT_TRUE(Cuda);
-				Operand = eastl::move(Cuda.mValue);
-			}
-			for (auto& Variant : Operand.mVariants)
-			{
-				Variant.mNativeResources = Operand.mResources;
-				Variant.mNativeResources.front().mCategory = ArdaNativeCudaBufferCategory;
-				Variant.mGraphicsStates = {EArdaRHIResourceState::UnorderedAccess};
-			}
-			const auto Slot = Operand.mResources.front();
-			const auto Id = Operand.mId;
-			auto DirectOnly = Operand;
-			DirectOnly.mId = "cuda-direct-only";
-			UseArdaNativeDirectResources(DirectOnly);
-			ASSERT_TRUE(Registry.RegisterOperand(eastl::move(DirectOnly)));
-			auto Foreign = Operand;
-			Foreign.mId = "foreign-ptx";
-			Foreign.mVariants = {
-			    {"foreign", eastl::make_shared<FArdaForeignPtxSource>(), {}, ArdaNativeCudaInGraphicsProviderId}};
-			ASSERT_TRUE(
-			    Registry.RegisterOperand(eastl::move(Foreign)) && Registry.RegisterOperand(eastl::move(Operand)));
+			// Dynamically load external plugin DLL exporting "plugin.cuda.fill" with PTX + SPIR-V/DXIL fallbacks.
+			auto Loaded = Registry.LoadPlugin(ARDA_TEST_NATIVE_PLUGIN_PATH);
+			ASSERT_TRUE(Loaded) << Loaded.mStatus.mMessage.c_str();
+			constexpr char Id[] = "plugin.cuda.fill";
+			const auto Operand = Registry.FindOperand(Id);
+			ASSERT_TRUE(Operand);
+			EXPECT_TRUE(Operand->HasNativePlugin());
 
 			FArdaNativeComputeContext Context{mDevice,
 			    EArdaRHIQueueType::Graphics,
 			    EArdaNativeComputePreference::NativeOnly};
 			Context.mRequiredProviderId = ArdaNativeCudaInGraphicsProviderId;
-			const auto ForeignStatus = Registry.CheckSupport("foreign-ptx", Context);
-			EXPECT_EQ(ForeignStatus.mCode, EArdaRHIResult::Unsupported);
-			EXPECT_NE(ForeignStatus.mMessage.find(bCiG ? "source metadata" : "qualified CiG context"),
-			    eastl::string::npos);
 			if (!bCiG)
 			{
-				EXPECT_EQ(Registry.CheckSupport(Id.c_str(), Context).mCode, EArdaRHIResult::Unsupported);
+				EXPECT_EQ(Registry.CheckSupport(Id, Context).mCode, EArdaRHIResult::Unsupported);
 				Context.mRequiredProviderId.clear();
 			}
-			ASSERT_TRUE(Registry.CheckSupport(Id.c_str(), Context));
+			ASSERT_TRUE(Registry.CheckSupport(Id, Context));
 			auto OtherQueue = Context;
 			OtherQueue.mQueue = EArdaRHIQueueType::Copy;
-			EXPECT_EQ(Registry.CheckSupport(Id.c_str(), OtherQueue).mCode, EArdaRHIResult::Unsupported);
+			EXPECT_EQ(Registry.CheckSupport(Id, OtherQueue).mCode, EArdaRHIResult::Unsupported);
 			OtherQueue.mQueue = EArdaRHIQueueType::Compute;
-			EXPECT_EQ(bool(Registry.CheckSupport(Id.c_str(), OtherQueue)),
-			    mDevice->GetCudaCapabilities().mLaunchMode != EArdaCudaLaunchMode::D3D12CiG);
+			EXPECT_EQ(bool(Registry.CheckSupport(Id, OtherQueue)),
+			    GetArdaCudaCapabilities(*mDevice).mLaunchMode != EArdaCudaLaunchMode::D3D12CiG);
 
 			FArdaRHIBufferDesc BufferDesc;
 			BufferDesc.mByteSize = (2 * Count + 3) * sizeof(uint32_t);
-			BufferDesc.mUsage = EArdaRHIBufferUsage::UnorderedAccess | EArdaRHIBufferUsage::ShaderResource;
+			BufferDesc.mUsage =
+			    EArdaRHIBufferUsage::UnorderedAccess | EArdaRHIBufferUsage::ShaderResource | EArdaRHIBufferUsage::Raw;
 			auto GraphicsBuffer = mDevice->CreateBuffer(BufferDesc);
 			ASSERT_TRUE(GraphicsBuffer);
 			FArdaNativeInvocation Inv;
@@ -311,31 +215,25 @@ extern "C" __global__ void ArdaNativeFill(unsigned int* Output, unsigned int Bas
 			Inv.mParameters.resize(16);
 			Inv.mLaunch.mBlockSize[0] = Count;
 			std::memcpy(Inv.mParameters.data() + 8, &Base, sizeof(Base));
-			const auto Handoff = Provider->QueryHandoff(Context, Slot, Inv.mResources.front());
+			const auto Handoff = Provider->QueryHandoff(Context, Operand->mResources.front(), Inv.mResources.front());
 			ASSERT_TRUE(Handoff);
 			EXPECT_EQ(Handoff.mValue.mKind, EArdaNativeHandoff::ConversionRequired);
-			EXPECT_EQ(Registry.Prepare("cuda-direct-only", Context, Inv).mStatus.mCode, EArdaRHIResult::Unsupported);
-			auto Staged = Registry.Prepare(Id.c_str(), Context, Inv);
-			ASSERT_TRUE(Staged);
+			auto Staged = Registry.Prepare(Id, Context, Inv);
+			ASSERT_TRUE(Staged) << Staged.mStatus.mMessage.c_str();
 
 			Provider->ConfigureBuffer(BufferDesc);
 			auto SharedBuffer = mDevice->CreateBuffer(BufferDesc);
 			ASSERT_TRUE(SharedBuffer);
 			Inv.mResources.front().mResource = SharedBuffer.mValue;
-			if (bInvalidCudaCpp)
-			{
-				const auto Failed = Registry.Prepare(BrokenId, Context, Inv);
-				ASSERT_EQ(Failed.mStatus.mCode, EArdaRHIResult::BackendFailure);
-				EXPECT_NE(Failed.mStatus.mMessage.find("CUDA C++ compilation failed"), eastl::string::npos);
-			}
-			auto Plan = Registry.Prepare(Id.c_str(), Context, Inv);
-			ASSERT_TRUE(Plan);
+			auto Plan = Registry.Prepare(Id, Context, Inv);
+			ASSERT_TRUE(Plan) << Plan.mStatus.mMessage.c_str();
 			ASSERT_EQ(Plan.mValue.GetRoute(), EArdaNativeComputeRoute::Native);
-			EXPECT_STREQ(Plan.mValue.GetVariantName().c_str(), bCiG ? "fill.cig" : "fill");
+			EXPECT_EQ(Plan.mValue.GetProviderId(), ProviderId);
+			EXPECT_EQ(Plan.mValue.GetSelectedBinaryId(), "fill.ptx");
 			EXPECT_EQ(Plan.mValue.GetExecutionMode(), ExpectedMode);
 			Inv.mResources.front().mBufferRange.mByteOffset = (Count + 2) * sizeof(uint32_t);
 			std::memcpy(Inv.mParameters.data() + 8, &SecondBase, sizeof(SecondBase));
-			auto Second = Registry.Prepare(Id.c_str(), Context, Inv);
+			auto Second = Registry.Prepare(Id, Context, Inv);
 			ASSERT_TRUE(Second);
 			Inv = {};
 
@@ -371,43 +269,115 @@ extern "C" __global__ void ArdaNativeFill(unsigned int* Output, unsigned int Bas
 				        ? Guard
 				        : (Index <= Count ? Base + Index - 1 : SecondBase + Index - Count - 2));
 			}
+
+#if defined(ARDA_TEST_PLUGIN_HAS_SHADERS)
+			// Verify the plugin-packaged SPIR-V / DXIL compute shader fallback executes cleanly on the graphics RHI.
+			{
+				FArdaRHIBufferDesc FallbackBufDesc;
+				FallbackBufDesc.mByteSize = Count * sizeof(uint32_t);
+				FallbackBufDesc.mUsage = EArdaRHIBufferUsage::UnorderedAccess | EArdaRHIBufferUsage::Raw;
+				auto FallbackBuf = mDevice->CreateBuffer(FallbackBufDesc);
+				ASSERT_TRUE(FallbackBuf);
+				FArdaNativeInvocation FallbackInv;
+				FallbackInv.mResources = {{FallbackBuf.mValue, {0, FallbackBufDesc.mByteSize}}};
+				FallbackInv.mParameters.resize(16);
+				constexpr uint32_t FallbackBase = 9001;
+				std::memcpy(FallbackInv.mParameters.data() + 8, &FallbackBase, sizeof(FallbackBase));
+				FArdaNativeComputeContext ShaderCtx{mDevice,
+				    EArdaRHIQueueType::Graphics,
+				    EArdaNativeComputePreference::ShaderOnly};
+				auto ShaderPlan = Registry.Prepare(Id, ShaderCtx, FallbackInv);
+				ASSERT_TRUE(ShaderPlan) << ShaderPlan.mStatus.mMessage.c_str();
+				EXPECT_EQ(ShaderPlan.mValue.GetRoute(), EArdaNativeComputeRoute::ComputeShader);
+
+				auto FallbackCmds = mDevice->CreateCommandList(EArdaRHIQueueType::Graphics);
+				ASSERT_TRUE(FallbackCmds && FallbackCmds.mValue->Open());
+				ASSERT_TRUE(
+				    FallbackCmds.mValue->SetBufferState(*FallbackBuf.mValue, EArdaRHIResourceState::UnorderedAccess));
+				FallbackCmds.mValue->CommitBarriers();
+				ASSERT_TRUE(ShaderPlan.mValue.Record(*FallbackCmds.mValue));
+				eastl::vector<uint8_t> FallbackBytes;
+				ASSERT_TRUE(FallbackCmds.mValue->CopyBufferDeviceToHost(*FallbackBuf.mValue, FallbackBytes) &&
+				    FallbackCmds.mValue->Close());
+				ASSERT_TRUE(mDevice->ExecuteCommandList(FallbackCmds.mValue) && mDevice->WaitForIdle());
+				ASSERT_EQ(FallbackBytes.size(), FallbackBufDesc.mByteSize);
+				for (uint32_t I = 0; I < Count; ++I)
+				{
+					uint32_t Word = 0;
+					std::memcpy(&Word, FallbackBytes.data() + I * sizeof(Word), sizeof(Word));
+					EXPECT_EQ(Word, FallbackBase + I);
+				}
+			}
+#endif
 		}
 	};
 
-	TEST_P(FArdaNativeCudaGpu, ExecutesImportedPtxAndCopiesTextureMipThroughPitchedBuffer)
+	TEST_P(FArdaNativeCudaGpu, ExecutesExternalPluginPtxShaderFallbackAndPitchedTextureMip)
 	{
-		RunFill(EArdaNativeCudaTestMode::Ptx);
+		RunExternalPluginFill();
 
 		constexpr uint32_t Width = 13, Height = 3, Addend = 71;
 		ASSERT_TRUE(LoadArdaNativeKernelLibrary(
 		    std::filesystem::path(ARDA_NATIVE_TEST_KERNEL_DIR) / "arda-native-test.ardakernels"));
+		auto TextureAddBin =
+		    FindArdaNativeKernelBinary({"arda-native-test", ArdaNativeCudaProviderId, "texture-add", "texture-add-v1"});
+		ASSERT_TRUE(TextureAddBin);
+
 		FArdaNativeComputeRegistry Registry;
 		ASSERT_TRUE(RegisterArdaCudaNativeComputeProvider(Registry));
-		FArdaNativeOperand Operand;
-		Operand.mId = "cuda-pitched-texture-test";
-		Operand.mResources = {
-		    {"Image", EArdaRHIResourceType::Texture, EArdaComputeAccess::ReadWrite, EArdaRHIFormat::R32UInt}};
-		Operand.mParameterSize = 16;
-		UseArdaNativeCudaResources(Operand);
-		const FArdaNativeKernelLayout Layout{16,
-		    8,
-		    {{0, 8, 8, EArdaNativeArgumentKind::Buffer},
-		        {8, 4, 4, EArdaNativeArgumentKind::Value},
-		        {12, 4, 4, EArdaNativeArgumentKind::Value}}};
-		auto Packaged = MakeArdaPackagedNativeOperand(
-		    {"arda-native-test", ArdaNativeCudaProviderId, "texture-add", "texture-add-v1"},
-		    Layout,
-		    eastl::move(Operand));
-		ASSERT_TRUE(Packaged);
-		const auto Id = Packaged.mValue.mId;
-		auto& Variant = Packaged.mValue.mVariants.front();
-		Variant.mNativeResources = {{"Image",
-		    EArdaRHIResourceType::Buffer,
-		    EArdaComputeAccess::ReadWrite,
-		    EArdaRHIFormat::Unknown,
+
+		const FArdaNativePluginSlotDescV1 Slots[] = {{"Image",
+		    EArdaNativePluginResourceKind::Texture,
+		    EArdaNativePluginAccess::ReadWrite,
+		    static_cast<uint32_t>(EArdaRHIFormat::R32UInt),
+		    nullptr}};
+		const FArdaNativePluginSlotDescV1 NativeSlots[] = {{"Image",
+		    EArdaNativePluginResourceKind::Buffer,
+		    EArdaNativePluginAccess::ReadWrite,
+		    0,
 		    ArdaNativeCudaBufferCategory}};
-		Variant.mGraphicsStates = {EArdaRHIResourceState::UnorderedAccess};
-		ASSERT_TRUE(Registry.RegisterOperand(eastl::move(Packaged.mValue)));
+		const FArdaNativePluginArgLayoutV1 Args[] = {{0, 8, 8, EArdaNativePluginArgKind::Buffer},
+		    {8, 4, 4, EArdaNativePluginArgKind::Value},
+		    {12, 4, 4, EArdaNativePluginArgKind::Value}};
+		const uint32_t States[] = {static_cast<uint32_t>(EArdaNativePluginResourceState::UnorderedAccess)};
+		const char* const Providers[] = {ArdaNativeCudaProviderId};
+		const FArdaNativePluginBinaryDescV1 Binaries[] = {{"texture-add.ptx",
+		    ArdaNativeCudaProviderId,
+		    TextureAddBin.mValue->mFormat.c_str(),
+		    75,
+		    0,
+		    TextureAddBin.mValue->mEntryPoint.c_str(),
+		    TextureAddBin.mValue->mBytes.data(),
+		    TextureAddBin.mValue->mBytes.size(),
+		    TextureAddBin.mValue->mAttributes.data(),
+		    static_cast<uint32_t>(TextureAddBin.mValue->mAttributes.size())}};
+
+		FArdaNativePluginOperatorDescV1 Op;
+		Op.mOperatorId = "cuda-pitched-texture-test";
+		Op.mSignature = "texture-add-v1";
+		Op.mParameterSize = 16;
+		Op.mParameterAlignment = 8;
+		Op.mSlots = Slots;
+		Op.mSlotCount = 1;
+		Op.mArgLayouts = Args;
+		Op.mArgLayoutCount = 3;
+		Op.mGraphicsStates = States;
+		Op.mGraphicsStateCount = 1;
+		Op.mNativeSlots = NativeSlots;
+		Op.mNativeSlotCount = 1;
+		Op.mbUseProviderConversions = 1;
+		Op.mSupportedProviders = Providers;
+		Op.mSupportedProviderCount = 1;
+		Op.mBinaries = Binaries;
+		Op.mBinaryCount = 1;
+		Op.mSelectKernel = SelectFirstBinary;
+
+		FArdaNativeComputePluginDescriptorV1 Plugin;
+		Plugin.mPluginId = "test.pitched.texture";
+		Plugin.mPluginVersion = "1.0.0";
+		Plugin.mOperators = &Op;
+		Plugin.mOperatorCount = 1;
+		ASSERT_TRUE(Registry.RegisterPlugin(&Plugin));
 
 		FArdaRHITextureDesc TextureDesc;
 		TextureDesc.mWidth = Width * 2;
@@ -446,8 +416,8 @@ extern "C" __global__ void ArdaNativeFill(unsigned int* Output, unsigned int Bas
 		const FArdaNativeComputeContext Context{mDevice,
 		    EArdaRHIQueueType::Graphics,
 		    EArdaNativeComputePreference::NativeOnly};
-		auto Plan = Registry.Prepare(Id.c_str(), Context, Inv);
-		ASSERT_TRUE(Plan);
+		auto Plan = Registry.Prepare("cuda-pitched-texture-test", Context, Inv);
+		ASSERT_TRUE(Plan) << Plan.mStatus.mMessage.c_str();
 
 		auto Commands = mDevice->CreateCommandList(Context.mQueue);
 		ASSERT_TRUE(Commands && Commands.mValue->Open());
@@ -487,24 +457,18 @@ extern "C" __global__ void ArdaNativeFill(unsigned int* Output, unsigned int Bas
 		}
 	}
 
-	TEST_P(FArdaNativeCudaGpu, CompilesCudaCppAndFallsBackToPtxAfterNvrtcFailure)
-	{
-		RunFill(EArdaNativeCudaTestMode::CudaCpp);
-		RunFill(EArdaNativeCudaTestMode::InvalidCudaCppWithPtxAlternative);
-	}
-
 	class FArdaNativeCudaInGraphicsGpu : public FArdaNativeCudaGpu
 	{
 	protected:
-		EArdaCudaExecutionMode GetExecutionMode() const override
+		EArdaNativeInteropMode GetExecutionMode() const override
 		{
-			return EArdaCudaExecutionMode::GraphicsQueue;
+			return EArdaNativeInteropMode::InlineGraphics;
 		}
 	};
 
-	TEST_P(FArdaNativeCudaInGraphicsGpu, RecordsImportedPtxOnTheQualifiedGraphicsQueue)
+	TEST_P(FArdaNativeCudaInGraphicsGpu, RecordsExternalPluginPtxOnTheQualifiedGraphicsQueue)
 	{
-		RunFill(EArdaNativeCudaTestMode::Ptx);
+		RunExternalPluginFill();
 	}
 
 	ARDA_INSTANTIATE_NATIVE_BACKENDS(Native, FArdaNativeCudaGpu);
@@ -521,37 +485,93 @@ extern "C" __global__ void ArdaNativeFill(unsigned int* Output, unsigned int Bas
 		ASSERT_FALSE(SourceDesc.mDxil.empty());
 		const auto Source = CreateArdaNativeNvapiSource(SourceDesc);
 		ASSERT_TRUE(Source);
-		ASSERT_TRUE(LoadArdaNativeKernelLibrary(
-		    std::filesystem::path(ARDA_NATIVE_TEST_KERNEL_DIR) / "arda-native-test.ardakernels"));
+
 		FArdaNativeComputeRegistry Registry;
 		ASSERT_TRUE(RegisterArdaNvapiNativeComputeProvider(Registry));
 		const auto Provider = Registry.FindProvider(ArdaNativeNvapiProviderId);
 		ASSERT_TRUE(Provider);
-		FArdaNativeOperandDesc Operand;
-		Operand.mId = "nvapi-lane-id";
-		Operand.mResources = {{"Output", EArdaRHIResourceType::Buffer, EArdaComputeAccess::Write}};
-		Operand.mParameterSize = 4;
-		UseArdaNativeNvapiResources(Operand);
-		const FArdaNativeKernelLayout Layout{4, 4, {{0, 4, 4, EArdaNativeArgumentKind::Value}}};
-		auto Packaged =
-		    MakeArdaPackagedNativeOperand({"arda-native-test", ArdaNativeNvapiProviderId, "lane-id", "lane-id-v1"},
-		        Layout,
-		        eastl::move(Operand));
-		ASSERT_TRUE(Packaged);
-		Operand = eastl::move(Packaged.mValue);
-		Operand.mVariants.front().mNativeResources = Operand.mResources;
-		Operand.mVariants.front().mNativeResources.front().mCategory = ArdaNativeNvapiRawBufferCategory;
-		Operand.mVariants.front().mGraphicsStates = {EArdaRHIResourceState::UnorderedAccess};
-		ASSERT_TRUE(Registry.RegisterOperand(Operand));
+
+		const FArdaNativePluginSlotDescV1 Slots[] = {
+		    {"Output", EArdaNativePluginResourceKind::Buffer, EArdaNativePluginAccess::Write, 0, nullptr}};
+		const FArdaNativePluginArgLayoutV1 Args[] = {{0, 4, 4, EArdaNativePluginArgKind::Value}};
+		const uint32_t States[] = {static_cast<uint32_t>(EArdaNativePluginResourceState::UnorderedAccess)};
+		const char* const Categories[] = {ArdaNativeNvapiRawBufferCategory};
+		const char* const Providers[] = {ArdaNativeNvapiProviderId};
+		const uint32_t ValidAttrs[] = {0, 1, 8};
+		const uint32_t BadOpcodeAttrs[] = {0, 1, 0xffffffffu};
+
+		const FArdaNativePluginBinaryDescV1 ValidBinaries[] = {{"lane-id.dxil",
+		    ArdaNativeNvapiProviderId,
+		    "nvapi-dxil",
+		    0,
+		    0,
+		    "main",
+		    SourceDesc.mDxil.data(),
+		    SourceDesc.mDxil.size(),
+		    ValidAttrs,
+		    3}};
+		const FArdaNativePluginBinaryDescV1 BadBinaries[] = {{"lane-id.bad.dxil",
+		    ArdaNativeNvapiProviderId,
+		    "nvapi-dxil",
+		    0,
+		    0,
+		    "main",
+		    SourceDesc.mDxil.data(),
+		    SourceDesc.mDxil.size(),
+		    BadOpcodeAttrs,
+		    3}};
+
+		FArdaNativePluginOperatorDescV1 Ops[2];
+		Ops[0].mOperatorId = "nvapi-lane-id";
+		Ops[0].mSignature = "lane-id-v1";
+		Ops[0].mParameterSize = 4;
+		Ops[0].mParameterAlignment = 4;
+		Ops[0].mSlots = Slots;
+		Ops[0].mSlotCount = 1;
+		Ops[0].mArgLayouts = Args;
+		Ops[0].mArgLayoutCount = 1;
+		Ops[0].mGraphicsStates = States;
+		Ops[0].mGraphicsStateCount = 1;
+		Ops[0].mNativeCategories = Categories;
+		Ops[0].mNativeCategoryCount = 1;
+		Ops[0].mbUseProviderConversions = 1;
+		Ops[0].mSupportedProviders = Providers;
+		Ops[0].mSupportedProviderCount = 1;
+		Ops[0].mBinaries = ValidBinaries;
+		Ops[0].mBinaryCount = 1;
+		Ops[0].mSelectKernel = SelectFirstBinary;
+
+		Ops[1] = Ops[0];
+		Ops[1].mOperatorId = "unsupported-nvapi";
+		Ops[1].mBinaries = BadBinaries;
+
+		FArdaNativeComputePluginDescriptorV1 Plugin;
+		Plugin.mPluginId = "test.nvapi.lane-id";
+		Plugin.mPluginVersion = "1.0.0";
+		Plugin.mOperators = Ops;
+		Plugin.mOperatorCount = 2;
+		ASSERT_TRUE(Registry.RegisterPlugin(&Plugin));
+		ASSERT_TRUE(Registry.AttachOperandFallback("unsupported-nvapi",
+		    "lane-id-v1",
+		    {EArdaNativeComputeRoute::ComputeShader,
+		        [](const FArdaNativeComputeContext&, const FArdaNativeInvocation&) -> TArdaRHIResult<FArdaNativeWorkRef>
+		        {
+			        return {MakeArdaNativeWork(
+			                    [](IArdaRHICommandList&)
+			                    {
+				                    return FArdaRHIStatus{};
+			                    }),
+			            {}};
+		        }}));
 
 		const FArdaNativeComputeContext Context{mDevice,
 		    EArdaRHIQueueType::Graphics,
 		    EArdaNativeComputePreference::NativeOnly};
 		const auto Probe = Registry.QueryProviderSupport(ArdaNativeNvapiProviderId, Context);
-		auto Large = Operand;
+		auto Large = *Registry.FindOperand("nvapi-lane-id");
 		Large.mParameterSize = 252;
 		EXPECT_EQ(Provider->CheckSupport(Context, Large, *Source.mValue).mCode, EArdaRHIResult::Unsupported);
-		const auto Supported = Registry.CheckSupport(Operand.mId.c_str(), Context);
+		const auto Supported = Registry.CheckSupport("nvapi-lane-id", Context);
 		if (std::strcmp(GetParam(), "native-vulkan") == 0)
 		{
 			EXPECT_EQ(Probe.mStatus.mCode, EArdaRHIResult::Unsupported);
@@ -564,7 +584,6 @@ extern "C" __global__ void ArdaNativeFill(unsigned int* Output, unsigned int Bas
 		}
 		ASSERT_TRUE(Probe);
 		EXPECT_EQ(Probe.mValue.mMode, EArdaNativeExecutionMode::Direct);
-		EXPECT_FALSE(Probe.mValue.mbRuntimeCompilation);
 
 		constexpr uint32_t Base = 4331, Guard = 93711, Count = 32;
 		FArdaRHIBufferDesc Desc;
@@ -576,26 +595,11 @@ extern "C" __global__ void ArdaNativeFill(unsigned int* Output, unsigned int Bas
 		Inv.mResources.push_back({Buffer.mValue, {16, Count * sizeof(uint32_t)}});
 		auto Misaligned = Inv.mResources.front();
 		Misaligned.mBufferRange.mByteOffset = 1;
-		EXPECT_EQ(Provider->QueryHandoff(Context, Operand.mResources.front(), Misaligned).mValue.mKind,
+		EXPECT_EQ(Provider->QueryHandoff(Context, Large.mResources.front(), Misaligned).mValue.mKind,
 		    EArdaNativeHandoff::ConversionRequired);
 		Inv.mParameters.resize(sizeof(Base));
 		std::memcpy(Inv.mParameters.data(), &Base, sizeof(Base));
-		SourceDesc.mRequiredOpcodes = {0xffffffffu};
-		const auto UnknownOpcode = CreateArdaNativeNvapiSource(eastl::move(SourceDesc));
-		ASSERT_TRUE(UnknownOpcode);
-		Operand.mId = "unsupported-nvapi";
-		Operand.mVariants.front().mSource = UnknownOpcode.mValue;
-		Operand.mFallback.mPrepare = [](const FArdaNativeComputeContext&,
-		                                 const FArdaNativeInvocation&) -> TArdaRHIResult<FArdaNativeWorkRef>
-		{
-			return {MakeArdaNativeWork(
-			            [](IArdaRHICommandList&)
-			            {
-				            return FArdaRHIStatus{};
-			            }),
-			    {}};
-		};
-		ASSERT_TRUE(Registry.RegisterOperand(Operand));
+
 		EXPECT_EQ(Registry.CheckSupport("unsupported-nvapi", Context).mCode, EArdaRHIResult::Unsupported);
 		const auto Fallback = Registry.Prepare("unsupported-nvapi", {mDevice}, Inv);
 		ASSERT_TRUE(Fallback);

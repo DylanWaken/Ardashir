@@ -1581,7 +1581,7 @@ namespace arda::vk_detail
 					const auto Handle = static_cast<uintptr_t>(static_cast<VkImage>(Images[Index]));
 #endif
 					if (!ImportSwapChainImage(Handle,
-					        EArdaRHINativeResourceType::VulkanImage,
+					        "vulkan.image",
 					        EArdaRHIResourceState::Discard,
 					        "Vulkan swap-chain image",
 					        mTextures[Index],
@@ -1795,7 +1795,22 @@ namespace arda::vk_detail
 					eastl::vector<const char*> Extensions;
 					if (WindowSurface)
 					{
-						Extensions = WindowSurface->GetVulkanInstanceExtensions();
+						const FArdaNativeWindowDesc WindowDesc = WindowSurface->GetNativeWindowDesc();
+						if (WindowDesc.mType == EArdaNativeWindowType::Win32)
+						{
+#if defined(_WIN32)
+							Extensions.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
+							Extensions.push_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
+#else
+							mError = "Win32 Vulkan presentation is unsupported on this platform.";
+							return EArdaInitializeResult::Failure;
+#endif
+						}
+						else
+						{
+							mError = "Vulkan presentation does not support this native window surface type.";
+							return EArdaInitializeResult::Failure;
+						}
 					}
 					eastl::vector<const char*> Layers;
 					bool bDebugUtilsEnabled = false;
@@ -1888,15 +1903,20 @@ namespace arda::vk_detail
 				}
 				if (WindowSurface)
 				{
-					eastl::string SurfaceError;
-					const FArdaNativeObject Surface = WindowSurface->CreateVulkanSurface(
-					    FArdaNativeObject(static_cast<VkInstance>(mContext->mInstance)),
-					    SurfaceError);
-					mContext->mSurface = vk::SurfaceKHR(Surface.As<VkSurfaceKHR>());
+					const FArdaNativeWindowDesc WindowDesc = WindowSurface->GetNativeWindowDesc();
+					if (WindowDesc.mType == EArdaNativeWindowType::Win32 && WindowDesc.mWindow)
+					{
+#if defined(_WIN32)
+						vk::Win32SurfaceCreateInfoKHR SurfaceInfo;
+						SurfaceInfo.hinstance =
+						    WindowDesc.mDisplay ? WindowDesc.mDisplay.As<HINSTANCE>() : GetModuleHandleW(nullptr);
+						SurfaceInfo.hwnd = WindowDesc.mWindow.As<HWND>();
+						mContext->mSurface = mContext->mInstance.createWin32SurfaceKHR(SurfaceInfo);
+#endif
+					}
 					if (!mContext->mSurface)
 					{
-						mError =
-						    SurfaceError.empty() ? "Failed to create the Vulkan presentation surface." : SurfaceError;
+						mError = "Failed to create the Vulkan presentation surface from native window handles.";
 						return EArdaInitializeResult::Failure;
 					}
 				}
@@ -2114,7 +2134,7 @@ namespace arda::vk_detail
 				// External hosts must explicitly configure their external queue capacity;
 				// the borrowed-device contract does not currently describe that capacity.
 				mContext->mbCudaExternalQueue = !bExternal &&
-				    Configuration.mCudaExecutionMode != EArdaCudaExecutionMode::ContextSwitch &&
+				    Configuration.mNativeInteropMode != EArdaNativeInteropMode::ContextSwitch &&
 				    HasExtension(VK_NV_EXTERNAL_COMPUTE_QUEUE_EXTENSION_NAME);
 				if (mContext->mbCudaExternalQueue)
 				{
@@ -2506,7 +2526,7 @@ namespace arda::vk_detail
 					mContext->mPhysicalDevice.getProperties2(&IdentityQuery);
 					auto Cuda = CreateArdaVulkanCudaContext(Identity.deviceUUID.data(),
 					    mContext->mExternalComputeData.empty() ? nullptr : mContext->mExternalComputeData.data(),
-					    Configuration.mCudaExecutionMode);
+					    Configuration.mNativeInteropMode);
 					if (Cuda)
 					{
 						mContext->mCudaContext = eastl::move(Cuda.mValue);
@@ -2532,7 +2552,7 @@ namespace arda::vk_detail
 				if (mContext->mCudaContext)
 				{
 					FArdaRHITextureDesc Probe;
-					Probe.mbCudaInterop = true;
+					Probe.mbExternalComputeInterop = true;
 					Probe.mWidth = Probe.mHeight = 64;
 					Probe.mFormat = EArdaRHIFormat::R32UInt;
 					Probe.mUsage = EArdaRHITextureUsage::UnorderedAccess;
@@ -2541,9 +2561,21 @@ namespace arda::vk_detail
 					mContext->mCudaCapabilities.mSurfaceUnavailableReason =
 					    Image ? eastl::string{} : Image.mStatus.mMessage;
 				}
-				if (auto Status =
-				        Configuration.EvaluateDevice(*mProviderDevice->GetCapabilities().GetBackendFeatureList())
-				            .ToStatus();
+				FArdaRHIFeatureRequirements GraphicsRequirements;
+				for (const auto& Entry : Configuration.mRequiredFeatures.GetEntries())
+				{
+					if (Entry.mName.compare(0, 15, "native-compute.") != 0)
+					{
+						GraphicsRequirements.Require(Entry.mName,
+						    Entry.mMinimumValue,
+						    Entry.mRequiredBits,
+						    Entry.mMaximumValue);
+					}
+				}
+				if (auto Status = mProviderDevice->GetCapabilities()
+				        .GetBackendFeatureList()
+				        ->Evaluate(GraphicsRequirements)
+				        .ToStatus();
 				    !Status)
 				{
 					mError = Status.mMessage;
@@ -2657,5 +2689,10 @@ namespace arda
 	bool RegisterArdaVulkanBackend()
 	{
 		return RegisterBackendModule(vk_detail::GetVulkanModule());
+	}
+
+	bool UnregisterArdaVulkanBackend()
+	{
+		return UnregisterBackendModule(vk_detail::GetVulkanModule());
 	}
 }

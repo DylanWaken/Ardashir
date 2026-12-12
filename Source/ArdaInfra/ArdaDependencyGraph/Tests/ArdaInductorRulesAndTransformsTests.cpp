@@ -433,7 +433,7 @@ namespace arda::inductor_rules_and_transforms_tests
 		    EArdaRHIResourceType Type,
 		    EArdaComputeAccess Access,
 		    const eastl::vector<FArdaInductorNativeResourceAccess>& Declared,
-		    EArdaInductorNativeBindingDomain Domain = EArdaInductorNativeBindingDomain::Cuda)
+		    EArdaInductorNativeBindingDomain Domain = EArdaInductorNativeBindingDomain::ExternalCompute)
 		{
 			FArdaNativeOperandDesc Op;
 			Op.mResources = {{"resource", Type, Access}};
@@ -864,7 +864,7 @@ namespace arda::inductor_rules_and_transforms_tests
 		    EArdaComputeAccess::Write,
 		    {DeclareNative(B1, EArdaDependencyAccess::ReadWrite)}));
 		EXPECT_FALSE(ValidateNativeOne({}, EArdaRHIResourceType::Buffer, EArdaComputeAccess::Read, {}));
-		EXPECT_TRUE(ValidateArdaInductorNativeBindings({}, {}, {}, EArdaInductorNativeBindingDomain::Cuda));
+		EXPECT_TRUE(ValidateArdaInductorNativeBindings({}, {}, {}, EArdaInductorNativeBindingDomain::ExternalCompute));
 
 		// Buffer range unions and split read/write coverage.
 		auto Rw = DeclareNative(B1, EArdaDependencyAccess::ReadWrite);

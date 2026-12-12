@@ -1,6 +1,5 @@
 #pragma once
 #include "RHI/Config/ArdaRHICapabilities.h"
-#include "RHI/Config/ArdaCudaConfig.h"
 #include <EASTL/functional.h>
 
 namespace arda
@@ -28,24 +27,10 @@ namespace arda
 	 */
 	struct FArdaDependencyNodeRequirements
 	{
-		/** Structured portable D3D12/Vulkan features and limits. */
+		/** Structured portable backend and native-compute features and limits (for example "native-compute.cuda"). */
 		FArdaRHIFeatureRequirements mFeatures;
-		/** Requires a qualified CUDA execution mode on this device, independently of graphics compute. */
-		bool mbRequireCuda = false;
-		/** Requires ordinary CUDA surface access as well as a qualified CUDA execution mode. */
-		bool mbRequireCudaSurfaces = false;
-		/** Requires layered CUDA surfaces, ordinary surface support and a qualified execution mode. */
-		bool mbRequireCudaLayeredSurfaces = false;
-		/** Minimum major*10+minor architecture; zero imposes no architecture requirement. */
-		uint32_t mMinCudaComputeCapability = 0;
-		/** Per-block thread capacity needed by the node; zero imposes no requirement. */
-		uint32_t mMinCudaThreadsPerBlock = 0;
-		/** Dynamic shared-memory capacity needed per block in bytes; zero imposes no requirement. */
-		uint32_t mMinCudaSharedMemoryBytes = 0;
-		/** Empty accepts any qualified CUDA launch mode; a nonempty list also requires CUDA.
-		 * None is not a supported launch mode and is invalid in this list.
-		 */
-		eastl::vector<EArdaCudaLaunchMode> mAllowedCudaLaunchModes;
+		/** Native compute provider IDs (for example "cuda", "cuda-in-graphics", "nvapi") that must be supported. */
+		eastl::vector<eastl::string> mRequiredNativeProviders;
 		/** Additional named constraints, all of which must succeed; evaluated on every attachment. */
 		eastl::vector<FArdaDependencyEnvironmentRequirement> mEnvironment;
 
@@ -53,8 +38,8 @@ namespace arda
 		[[nodiscard]] FArdaRHIStatus Validate() const;
 
 		/** Read-only admission, without GPU work or waits.
-		 * Returns Unsupported with all missing portable/CUDA abilities and named environment failures.
-		 * Malformed feature requirements, predicates or launch-mode declarations return InvalidArgument.
+		 * Returns Unsupported with all missing backend/provider abilities and named environment failures.
+		 * Malformed feature requirements, provider names, or predicates return InvalidArgument.
 		 * A throwing environment predicate returns BackendFailure with its diagnostic name.
 		 * A null device is useful only for requirements which do not request environment capabilities.
 		 */
@@ -63,7 +48,7 @@ namespace arda
 
 	/** Adds requirements intrinsic to the selected execution domain and typed shader stage.
 	 * Native compute/copy work may use the graphics queue, so this does not require independent queues.
-	 * A selected compute alternative must pass Compute rather than the original CUDA domain.
+	 * A selected compute alternative must pass Compute rather than the original Native domain.
 	 */
 	void AddArdaNodeIntrinsicRequirements(FArdaDependencyNodeRequirements& Requirements,
 	    EArdaDependencyNodeKind Kind,

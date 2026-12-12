@@ -389,7 +389,7 @@ namespace arda
 		bool mbNativeFloat16 = false;
 		/** Packed signed/unsigned 8-bit dot product with a 32-bit accumulator. */
 		bool mbNativeInt8 = false;
-		/** The provider supports shader/native buffer addresses; not a general CUDA-runtime pointer promise. */
+		/** The provider supports shader/native buffer addresses; not a general external-compute pointer promise. */
 		bool mbBufferDeviceAddress = false;
 		/** Smallest qualified native subgroup width, in shader lanes. */
 		uint32_t mSubgroupMinSize = 0;

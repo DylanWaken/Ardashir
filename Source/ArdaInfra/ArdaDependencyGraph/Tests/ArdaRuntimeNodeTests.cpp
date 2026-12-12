@@ -424,36 +424,28 @@ done:
 		ASSERT_TRUE(FArdaNodeRegistry::Get().Unregister(ArchDef.mName));
 	}
 
-	TEST(ArdaRuntimeNode, AdmissionHandlesMissingProviderCulledNodesStateMismatchAndBindingOverride)
+	TEST(ArdaRuntimeNode, CompileTimeRejectionHandlesMissingOperandsCulledNodesStateMismatchAndDiscovery)
 	{
-		// Missing provider rejects commit cleanly without altering prior graph state.
+		// Missing provider commits cleanly during authoring and rejects at Compile() with diagnostic context.
 		const auto MissingDef = MakeRuntimeTestDefinition("test.runtime.commit-missing");
 		ASSERT_TRUE(FArdaRuntimeNodeDefinition::Register(MissingDef));
 		FArdaDependencyGraph Graph(MakeRuntimeTestDevice());
 		{
 			FArdaGraphEdit Edit(Graph);
-			ASSERT_TRUE(AllocateBuffer(Edit, RuntimeTestBufferDesc(), "retained"));
-			ASSERT_TRUE(Edit.Commit());
-		}
-		const auto Before = Graph.Serialize();
-		ASSERT_TRUE(Before);
-		{
-			FArdaGraphEdit Edit(Graph);
-			const auto Input = AllocateBuffer(Edit, RuntimeTestBufferDesc());
+			const auto Input = AllocateInitializedBuffer(Edit, RuntimeTestBufferDesc(), eastl::vector<uint8_t>(64, 0));
 			const auto Output = AllocateBuffer(Edit, RuntimeTestBufferDesc());
 			ASSERT_TRUE(FArdaRuntimeNodeDefinition::Invoke(Edit,
 			    MissingDef.mName,
 			    MakeRuntimeTestParameters(Input, Output),
 			    "missing-kernel"));
 			Edit.Keep(Output);
-			const auto Status = Edit.Commit();
-			EXPECT_EQ(Status.mCode, EArdaRHIResult::Unsupported);
-			EXPECT_NE(Status.mMessage.find("missing-kernel"), eastl::string::npos);
-			ASSERT_TRUE(Edit.Cancel());
+			ASSERT_TRUE(Edit.Commit());
 		}
-		EXPECT_EQ(Before.mValue, Graph.Serialize().mValue);
+		const auto Status = Graph.Compile();
+		EXPECT_EQ(Status.mCode, EArdaRHIResult::Unsupported);
+		EXPECT_NE(Status.mMessage.find("missing-kernel"), eastl::string::npos);
 
-		// Culled operand commits even without a provider.
+		// Culled operand compiles cleanly even without a provider.
 		{
 			FArdaDependencyGraph CulledGraph(MakeRuntimeTestDevice());
 			FArdaGraphEdit Edit(CulledGraph);
@@ -461,11 +453,12 @@ done:
 			const auto Output = AllocateBuffer(Edit, RuntimeTestBufferDesc());
 			ASSERT_TRUE(
 			    FArdaRuntimeNodeDefinition::Invoke(Edit, MissingDef.mName, MakeRuntimeTestParameters(Input, Output)));
-			EXPECT_TRUE(Edit.Commit());
+			ASSERT_TRUE(Edit.Commit());
+			EXPECT_TRUE(CulledGraph.Compile());
 		}
 		ASSERT_TRUE(FArdaNodeRegistry::Get().Unregister(MissingDef.mName));
 
-		// Incompatible shader state fails commit admission; archive preserves state & graphics binding override.
+		// Incompatible shader state fails Compile(); archive preserves state & graphics binding override.
 		auto StateDef = MakeRuntimeTestDefinition("test.runtime.state-mismatch");
 		StateDef.mArguments[0].mState = EArdaRHIResourceState::CopySource;
 		ASSERT_TRUE(RegisterTestFallback(StateDef));
@@ -482,10 +475,11 @@ done:
 			ASSERT_TRUE(
 			    FArdaRuntimeNodeDefinition::Invoke(Edit, StateDef.mName, MakeRuntimeTestParameters(Input, Output)));
 			Edit.Keep(Output);
-			EXPECT_EQ(Edit.Commit().mCode, EArdaRHIResult::Unsupported);
-			ASSERT_TRUE(Edit.Cancel());
+			ASSERT_TRUE(Edit.Commit());
+			EXPECT_EQ(StateGraph.Compile().mCode, EArdaRHIResult::Unsupported);
 		}
 		ASSERT_TRUE(FArdaNodeRegistry::Get().Unregister(StateDef.mName));
+		(void)GetArdaNativeComputeRegistry().UnregisterOperand(StateDef.mName.c_str());
 
 		auto OverrideDef = MakeRuntimeTestDefinition("test.runtime.graphics-binding-override");
 		OverrideDef.mArguments[0].mResourceType = EArdaRHIResourceType::Texture;
@@ -500,11 +494,132 @@ done:
 		EXPECT_TRUE(Decoded.mValue.mbRequiresRegisteredConversions);
 		Encoded.mValue[Encoded.mValue.size() - 2] = 3;
 		EXPECT_FALSE(FArdaRuntimeNodeDefinition::Deserialize(Encoded.mValue));
+
+		// Saved operand ID & functionality discovery serialize, fail Compile() when missing/unloaded,
+		// succeed when plugin registers them, and invalidate cached revisions on UnloadPlugin.
+		{
+			FArdaRuntimeNodeDesc NamedOp;
+			NamedOp.mName = "test.runtime.saved-operand";
+			NamedOp.mOperandId = "plugin.saved.op";
+			NamedOp.mExpectedSignature = "saved-v1";
+			NamedOp.mLayout = {24,
+			    8,
+			    {{0, 8, 8, EArdaNativeArgumentKind::Buffer},
+			        {8, 8, 8, EArdaNativeArgumentKind::Buffer},
+			        {16, 4, 4, EArdaNativeArgumentKind::Value}}};
+			NamedOp.mArguments = {{"Input", EArdaComputeAccess::Read},
+			    {"Output", EArdaComputeAccess::Write},
+			    {"Count", EArdaComputeAccess::Read}};
+
+			const auto EncodedV5 = FArdaRuntimeNodeDefinition::Serialize(NamedOp);
+			ASSERT_TRUE(EncodedV5);
+			const auto DecodedV5 = FArdaRuntimeNodeDefinition::Deserialize(EncodedV5.mValue);
+			ASSERT_TRUE(DecodedV5);
+			EXPECT_EQ(DecodedV5.mValue.mOperandId, "plugin.saved.op");
+			EXPECT_EQ(DecodedV5.mValue.mExpectedSignature, "saved-v1");
+			ASSERT_TRUE(FArdaRuntimeNodeDefinition::Register(DecodedV5.mValue));
+
+			FArdaRuntimeNodeDesc FuncOp = NamedOp;
+			FuncOp.mName = "test.runtime.func-discovery";
+			FuncOp.mOperandId.clear();
+			FuncOp.mRequiredFunctionality = "test-unique-func-v1";
+			const auto DecodedFunc =
+			    FArdaRuntimeNodeDefinition::Deserialize(FArdaRuntimeNodeDefinition::Serialize(FuncOp).mValue);
+			ASSERT_TRUE(DecodedFunc);
+			EXPECT_EQ(DecodedFunc.mValue.mRequiredFunctionality, "test-unique-func-v1");
+			ASSERT_TRUE(FArdaRuntimeNodeDefinition::Register(DecodedFunc.mValue));
+
+			FArdaDependencyGraph DiscoveryGraph(MakeRuntimeTestDevice());
+			{
+				FArdaGraphEdit Edit(DiscoveryGraph);
+				const auto Input =
+				    AllocateInitializedBuffer(Edit, RuntimeTestBufferDesc(), eastl::vector<uint8_t>(64, 0));
+				const auto Mid = AllocateBuffer(Edit, RuntimeTestBufferDesc());
+				const auto Output = AllocateBuffer(Edit, RuntimeTestBufferDesc());
+				ASSERT_TRUE(FArdaRuntimeNodeDefinition::Invoke(Edit,
+				    NamedOp.mName,
+				    MakeRuntimeTestParameters(Input, Mid),
+				    "saved-op-node"));
+				ASSERT_TRUE(FArdaRuntimeNodeDefinition::Invoke(Edit,
+				    FuncOp.mName,
+				    MakeRuntimeTestParameters(Mid, Output),
+				    "func-op-node"));
+				Edit.Keep(Output);
+				ASSERT_TRUE(Edit.Commit());
+			}
+			// Missing operand fails Compile() cleanly.
+			const auto MissingStatus = DiscoveryGraph.Compile();
+			EXPECT_EQ(MissingStatus.mCode, EArdaRHIResult::Unsupported);
+			EXPECT_NE(MissingStatus.mMessage.find("plugin.saved.op"), eastl::string::npos);
+
+			// Admit a plugin providing "plugin.saved.op" with functionality "test-unique-func-v1" and an
+			// unsupported native provider; without a shader fallback Compile() must still reject.
+			ASSERT_TRUE(GetRuntimeTestNativeProvider());
+			static const uint8_t FakeBytes[] = {1, 2, 3, 4};
+			static const FArdaNativePluginSlotDescV1 PluginSlots[] = {
+			    {"Input", EArdaNativePluginResourceKind::Buffer, EArdaNativePluginAccess::Read, 0, nullptr},
+			    {"Output", EArdaNativePluginResourceKind::Buffer, EArdaNativePluginAccess::Write, 0, nullptr}};
+			static const FArdaNativePluginArgLayoutV1 PluginArgs[] = {{0, 8, 8, EArdaNativePluginArgKind::Buffer},
+			    {8, 8, 8, EArdaNativePluginArgKind::Buffer},
+			    {16, 4, 4, EArdaNativePluginArgKind::Value}};
+			static const char* const AbsentProviders[] = {"absent.native.provider"};
+			static const char* const LiveProviders[] = {BatchProviderId};
+			static const char* const Tags[] = {"test-unique-func-v1"};
+			static const FArdaNativePluginBinaryDescV1 Bins[] = {
+			    {"bin0", "*", "test-kernel", 0, 0, "fixture", FakeBytes, sizeof(FakeBytes), nullptr, 0}};
+			const auto Select0 = [](const FArdaNativePluginSelectInputV1* In,
+			                         FArdaNativePluginSelectionV1* Out) -> EArdaNativePluginStatus
+			{
+				Out->mBinaryIndex = 0;
+				Out->mLaunch = In->mDefaultLaunch;
+				return EArdaNativePluginStatus::Ok;
+			};
+
+			FArdaNativePluginOperatorDescV1 OpDesc;
+			OpDesc.mOperatorId = "plugin.saved.op";
+			OpDesc.mSignature = "saved-v1";
+			OpDesc.mFunctionalities = Tags;
+			OpDesc.mFunctionalityCount = 1;
+			OpDesc.mParameterSize = 24;
+			OpDesc.mParameterAlignment = 8;
+			OpDesc.mSlots = PluginSlots;
+			OpDesc.mSlotCount = 2;
+			OpDesc.mArgLayouts = PluginArgs;
+			OpDesc.mArgLayoutCount = 3;
+			OpDesc.mSupportedProviders = AbsentProviders;
+			OpDesc.mSupportedProviderCount = 1;
+			OpDesc.mBinaries = Bins;
+			OpDesc.mBinaryCount = 1;
+			OpDesc.mSelectKernel = Select0;
+
+			FArdaNativeComputePluginDescriptorV1 PluginDesc;
+			PluginDesc.mPluginId = "test.discovery.plugin";
+			PluginDesc.mPluginVersion = "1.0.0";
+			PluginDesc.mOperators = &OpDesc;
+			PluginDesc.mOperatorCount = 1;
+
+			ASSERT_TRUE(GetArdaNativeComputeRegistry().RegisterPlugin(&PluginDesc));
+			EXPECT_EQ(DiscoveryGraph.Compile().mCode, EArdaRHIResult::Unsupported);
+			ASSERT_TRUE(GetArdaNativeComputeRegistry().UnloadPlugin("test.discovery.plugin"));
+
+			// Re-admit with the supported provider: Compile() now succeeds and caches revision.
+			OpDesc.mSupportedProviders = LiveProviders;
+			ASSERT_TRUE(GetArdaNativeComputeRegistry().RegisterPlugin(&PluginDesc));
+			ASSERT_TRUE(DiscoveryGraph.Compile());
+			(void)DiscoveryGraph.Execute();
+			ASSERT_FALSE(DiscoveryGraph.GetRevisionStats().mbEditQueueLocked);
+			// Unloading the plugin immediately causes cached revision Compile() to reject.
+			ASSERT_TRUE(GetArdaNativeComputeRegistry().UnloadPlugin("test.discovery.plugin"));
+			EXPECT_EQ(DiscoveryGraph.Compile().mCode, EArdaRHIResult::Unsupported);
+
+			ASSERT_TRUE(FArdaNodeRegistry::Get().Unregister(NamedOp.mName));
+			ASSERT_TRUE(FArdaNodeRegistry::Get().Unregister(FuncOp.mName));
+		}
 	}
 
-	TEST(ArdaRuntimeNode, NestedSubgraphAdmissionLateBatchingAndRequiredConversionEnforcement)
+	TEST(ArdaRuntimeNode, NestedSubgraphCompileRejectionLateBatchingAndRequiredConversionEnforcement)
 	{
-		// Bound graph validates nested operands and reuses admission preprocessing.
+		// Bound graph validates nested operands during Compile() rather than Commit().
 		FArdaRuntimeNodeDesc NestedDef;
 		NestedDef.mName = "test.runtime.nested-operand";
 		NestedDef.mKernel = {"test.runtime-nested", "missing-test-provider", "fixture", "no-arguments"};
@@ -516,20 +631,13 @@ done:
 			FArdaGraphEdit Edit(NestedGraph);
 			ASSERT_TRUE(Edit.SetOptions(KeepAll));
 			ASSERT_TRUE(FArdaNativeAdmissionSubgraph::Invoke(Edit, FArdaNativeAdmissionSubgraphParameters{}, "nested"));
-			EXPECT_EQ(Edit.Commit().mCode, EArdaRHIResult::Unsupported);
-			ASSERT_TRUE(Edit.Cancel());
-		}
-		ASSERT_TRUE(RegisterTestFallback(NestedDef));
-		{
-			FArdaGraphEdit Edit(NestedGraph);
-			ASSERT_TRUE(Edit.SetOptions(KeepAll));
-			ASSERT_TRUE(FArdaNativeAdmissionSubgraph::Invoke(Edit, FArdaNativeAdmissionSubgraphParameters{}, "nested"));
 			ASSERT_TRUE(Edit.Commit());
 		}
-		EXPECT_EQ(FArdaNativeAdmissionSubgraph::sBuilds, 2u);
-		ASSERT_TRUE(NestedGraph.Preprocess());
-		EXPECT_EQ(FArdaNativeAdmissionSubgraph::sBuilds, 2u);
+		EXPECT_EQ(NestedGraph.Compile().mCode, EArdaRHIResult::Unsupported);
+		ASSERT_TRUE(RegisterTestFallback(NestedDef));
+		ASSERT_TRUE(NestedGraph.Compile());
 		ASSERT_TRUE(FArdaNodeRegistry::Get().Unregister(NestedDef.mName));
+		(void)GetArdaNativeComputeRegistry().UnregisterOperand(NestedDef.mName.c_str());
 
 		// Late kernel registration batches compatible packaged operands into one dispatch.
 		FArdaRuntimeNodeDesc First;
@@ -544,19 +652,20 @@ done:
 			FArdaGraphEdit Edit(BatchGraph);
 			ASSERT_TRUE(Edit.SetOptions(KeepAll));
 			ASSERT_TRUE(FArdaRuntimeNodeDefinition::Invoke(Edit, First.mName, {}, "first"));
-			EXPECT_EQ(Edit.Commit().mCode, EArdaRHIResult::Unsupported);
-			ASSERT_TRUE(Edit.Cancel());
+			ASSERT_TRUE(Edit.Commit());
 		}
+		EXPECT_EQ(BatchGraph.Compile().mCode, EArdaRHIResult::Unsupported);
 		ASSERT_TRUE(RegisterArdaNativeKernelBinary(First.mKernel, {"test-kernel", "fixture", {}, {42}}));
+		FArdaDependencyGraph ReadyBatchGraph(MakeRuntimeTestDevice());
 		{
-			FArdaGraphEdit Edit(BatchGraph);
+			FArdaGraphEdit Edit(ReadyBatchGraph);
 			ASSERT_TRUE(Edit.SetOptions(KeepAll));
 			const auto A = FArdaRuntimeNodeDefinition::Invoke(Edit, First.mName, {}, "first");
 			const auto B = FArdaRuntimeNodeDefinition::Invoke(Edit, Second.mName, {}, "second");
 			Edit.Order(A, B);
 			ASSERT_TRUE(Edit.Commit());
 		}
-		const auto Compiled = FArdaInductor::Compile(*BatchGraph.Preprocess().mValue);
+		const auto Compiled = FArdaInductor::Compile(*ReadyBatchGraph.Preprocess().mValue);
 		ASSERT_TRUE(Compiled);
 		ASSERT_EQ(Compiled.mValue.mDispatches.size(), 1u);
 		EXPECT_EQ(Compiled.mValue.mDispatches.front().mNodes.size(), 2u);
@@ -574,13 +683,15 @@ done:
 		ASSERT_TRUE(RegisterArdaNativeKernelBinary(ConvDecoded.mValue.mKernel, {"test-kernel", "fixture", {}, {47}}));
 		ASSERT_TRUE(FArdaRuntimeNodeDefinition::Register(ConvDecoded.mValue));
 		FArdaDependencyGraph ConvGraph(MakeRuntimeTestDevice());
-		FArdaGraphEdit ConvEdit(ConvGraph);
-		ASSERT_TRUE(ConvEdit.SetOptions(KeepAll));
-		ASSERT_TRUE(FArdaRuntimeNodeDefinition::Invoke(ConvEdit, ConvDef.mName, {}, "converted"));
-		const auto Status = ConvEdit.Commit();
+		{
+			FArdaGraphEdit ConvEdit(ConvGraph);
+			ASSERT_TRUE(ConvEdit.SetOptions(KeepAll));
+			ASSERT_TRUE(FArdaRuntimeNodeDefinition::Invoke(ConvEdit, ConvDef.mName, {}, "converted"));
+			ASSERT_TRUE(ConvEdit.Commit());
+		}
+		const auto Status = ConvGraph.Compile();
 		EXPECT_EQ(Status.mCode, EArdaRHIResult::Unsupported);
 		EXPECT_NE(Status.mMessage.find("conversion"), eastl::string::npos);
-		ASSERT_TRUE(ConvEdit.Cancel());
 		ASSERT_TRUE(FArdaNodeRegistry::Get().Unregister(ConvDef.mName));
 	}
 
@@ -662,7 +773,7 @@ done:
 	protected:
 		void ConfigureTestBackend(FArdaBackendConfiguration& Config) override
 		{
-			Config.mCudaExecutionMode = EArdaCudaExecutionMode::ContextSwitch;
+			Config.mNativeInteropMode = EArdaNativeInteropMode::ContextSwitch;
 		}
 
 		void TearDown() override
@@ -687,80 +798,118 @@ done:
 		Def.mKernel = {"test.runtime-conversions", BatchProviderId, "fixture", "buffer-add-convert"};
 		ASSERT_TRUE(RegisterArdaNativeKernelBinary(Def.mKernel, {"test-kernel", "fixture", {}, {43}}));
 
-		FArdaNativeOperand Operand;
-		Operand.mId = Def.mName;
-		Operand.mSignature = Def.mKernel.mSignature;
-		Operand.mParameterSize = Def.mLayout.mParameterSize;
-		Operand.mResources = {{"Input", EArdaRHIResourceType::Buffer, EArdaComputeAccess::Read},
-		    {"Output", EArdaRHIResourceType::Buffer, EArdaComputeAccess::Write}};
-		FArdaNativeKernelVariant Variant{"fixture", eastl::make_shared<FArdaRuntimeBatchSource>()};
-		Variant.mGraphicsStates = {EArdaRHIResourceState::UnorderedAccess, EArdaRHIResourceState::UnorderedAccess};
-		Operand.mVariants.push_back(eastl::move(Variant));
-		Operand.mGraphicsToNative =
-		    [Trace](const FArdaNativeConversionContext& Context, FArdaNativeConversion& Conversion)
+		static const uint8_t ConvBytes[] = {43};
+		static const FArdaNativePluginSlotDescV1 ConvSlots[] = {
+		    {"Input", EArdaNativePluginResourceKind::Buffer, EArdaNativePluginAccess::Read, 0, nullptr},
+		    {"Output", EArdaNativePluginResourceKind::Buffer, EArdaNativePluginAccess::Write, 0, nullptr}};
+		static const FArdaNativePluginArgLayoutV1 ConvArgs[] = {{0, 8, 8, EArdaNativePluginArgKind::Buffer},
+		    {8, 8, 8, EArdaNativePluginArgKind::Buffer},
+		    {16, 4, 4, EArdaNativePluginArgKind::Value}};
+		static const uint32_t ConvStates[] = {static_cast<uint32_t>(EArdaNativePluginResourceState::UnorderedAccess),
+		    static_cast<uint32_t>(EArdaNativePluginResourceState::UnorderedAccess)};
+		static const char* const ConvProviders[] = {BatchProviderId};
+		static const FArdaNativePluginBinaryDescV1 ConvBins[] = {
+		    {"fixture", BatchProviderId, "test-kernel", 0, 0, "fixture", ConvBytes, sizeof(ConvBytes), nullptr, 0}};
+		const auto SelectConv = [](const FArdaNativePluginSelectInputV1* In,
+		                            FArdaNativePluginSelectionV1* Out) -> EArdaNativePluginStatus
 		{
-			auto Desc = RuntimeTestBufferDesc();
-			Desc.mInitialState = EArdaRHIResourceState::Common;
-			auto In = Context.mContext.mDevice->CreateBuffer(Desc);
-			auto Out = Context.mContext.mDevice->CreateBuffer(Desc);
-			if (!In || !Out)
-			{
-				return !In ? In.mStatus : Out.mStatus;
-			}
-			Conversion.mNative.mResources[0] = {In.mValue, {0, 64}};
-			Conversion.mNative.mResources[1] = {Out.mValue, {0, 64}};
-			Conversion.mBeforeNative.push_back(MakeArdaNativeWork(
-			    [Trace, Input = AsRuntimeTestBuffer(Context.mGraphics.mResources[0]), Staging = In.mValue](
-			        IArdaRHICommandList& Commands)
-			    {
-				    Trace->mEvents.push_back("graphics to native");
-				    if (Trace->mbFailBeforeNative)
-				    {
-					    return FArdaRHIStatus::Error(EArdaRHIResult::BackendFailure, "Conversion fixture rejected.");
-				    }
-				    return RecordConversionCopy(Commands,
-				        Input,
-				        Staging,
-				        EArdaRHIResourceState::UnorderedAccess,
-				        EArdaRHIResourceState::CopySource);
-			    }));
-			return FArdaRHIStatus{};
+			Out->mBinaryIndex = 0;
+			Out->mLaunch = In->mDefaultLaunch;
+			return EArdaNativePluginStatus::Ok;
 		};
-		Operand.mNativeToGraphics =
+		FArdaNativePluginOperatorDescV1 ConvOp;
+		ConvOp.mOperatorId = Def.mName.c_str();
+		ConvOp.mSignature = Def.mKernel.mSignature.c_str();
+		ConvOp.mParameterSize = static_cast<uint32_t>(Def.mLayout.mParameterSize);
+		ConvOp.mParameterAlignment = static_cast<uint32_t>(Def.mLayout.mParameterAlignment);
+		ConvOp.mSlots = ConvSlots;
+		ConvOp.mSlotCount = 2;
+		ConvOp.mArgLayouts = ConvArgs;
+		ConvOp.mArgLayoutCount = 3;
+		ConvOp.mGraphicsStates = ConvStates;
+		ConvOp.mGraphicsStateCount = 2;
+		ConvOp.mSupportedProviders = ConvProviders;
+		ConvOp.mSupportedProviderCount = 1;
+		ConvOp.mBinaries = ConvBins;
+		ConvOp.mBinaryCount = 1;
+		ConvOp.mSelectKernel = SelectConv;
+
+		const eastl::string PluginId = eastl::string("test.conv.plugin.") + GetParam();
+		FArdaNativeComputePluginDescriptorV1 ConvPlugin;
+		ConvPlugin.mPluginId = PluginId.c_str();
+		ConvPlugin.mPluginVersion = "1.0.0";
+		ConvPlugin.mOperators = &ConvOp;
+		ConvPlugin.mOperatorCount = 1;
+		ASSERT_TRUE(GetArdaNativeComputeRegistry().RegisterPlugin(&ConvPlugin));
+		ASSERT_TRUE(GetArdaNativeComputeRegistry().AttachOperandConversions(
+		    Def.mName.c_str(),
+		    Def.mKernel.mSignature.c_str(),
 		    [Trace](const FArdaNativeConversionContext& Context, FArdaNativeConversion& Conversion)
-		{
-			Conversion.mAfterNative.push_back(MakeArdaNativeWork(
-			    [Trace,
-			        Staging = AsRuntimeTestBuffer(Conversion.mNative.mResources[1]),
-			        Output = AsRuntimeTestBuffer(Context.mGraphics.mResources[1])](IArdaRHICommandList& Commands)
+		    {
+			    auto Desc = RuntimeTestBufferDesc();
+			    Desc.mInitialState = EArdaRHIResourceState::Common;
+			    auto In = Context.mContext.mDevice->CreateBuffer(Desc);
+			    auto Out = Context.mContext.mDevice->CreateBuffer(Desc);
+			    if (!In || !Out)
 			    {
-				    Trace->mEvents.push_back("native to graphics");
-				    return RecordConversionCopy(Commands,
-				        Staging,
-				        Output,
-				        EArdaRHIResourceState::CopySource,
-				        EArdaRHIResourceState::UnorderedAccess);
-			    }));
-			return FArdaRHIStatus{};
-		};
-		Operand.mFallback.mPrepare = [Trace](const auto&, const FArdaNativeInvocation& Invocation)
-		{
-			return TArdaRHIResult<FArdaNativeWorkRef>{
-			    MakeArdaNativeWork(
-			        [Trace,
-			            Input = AsRuntimeTestBuffer(Invocation.mResources[0]),
-			            Output = AsRuntimeTestBuffer(Invocation.mResources[1])](IArdaRHICommandList& Commands)
+				    return !In ? In.mStatus : Out.mStatus;
+			    }
+			    Conversion.mNative.mResources[0] = {In.mValue, {0, 64}};
+			    Conversion.mNative.mResources[1] = {Out.mValue, {0, 64}};
+			    Conversion.mBeforeNative.push_back(MakeArdaNativeWork(
+			        [Trace, Input = AsRuntimeTestBuffer(Context.mGraphics.mResources[0]), Staging = In.mValue](
+			            IArdaRHICommandList& Commands)
 			        {
-				        Trace->mEvents.push_back("shader fallback");
+				        Trace->mEvents.push_back("graphics to native");
+				        if (Trace->mbFailBeforeNative)
+				        {
+					        return FArdaRHIStatus::Error(EArdaRHIResult::BackendFailure,
+					            "Conversion fixture rejected.");
+				        }
 				        return RecordConversionCopy(Commands,
 				            Input,
-				            Output,
+				            Staging,
 				            EArdaRHIResourceState::UnorderedAccess,
+				            EArdaRHIResourceState::CopySource);
+			        }));
+			    return FArdaRHIStatus{};
+		    },
+		    [Trace](const FArdaNativeConversionContext& Context, FArdaNativeConversion& Conversion)
+		    {
+			    Conversion.mAfterNative.push_back(MakeArdaNativeWork(
+			        [Trace,
+			            Staging = AsRuntimeTestBuffer(Conversion.mNative.mResources[1]),
+			            Output = AsRuntimeTestBuffer(Context.mGraphics.mResources[1])](IArdaRHICommandList& Commands)
+			        {
+				        Trace->mEvents.push_back("native to graphics");
+				        return RecordConversionCopy(Commands,
+				            Staging,
+				            Output,
+				            EArdaRHIResourceState::CopySource,
 				            EArdaRHIResourceState::UnorderedAccess);
-			        }),
-			    {}};
-		};
-		ASSERT_TRUE(GetArdaNativeComputeRegistry().RegisterOperand(eastl::move(Operand)));
+			        }));
+			    return FArdaRHIStatus{};
+		    }));
+		ASSERT_TRUE(GetArdaNativeComputeRegistry().AttachOperandFallback(Def.mName.c_str(),
+		    Def.mKernel.mSignature.c_str(),
+		    {EArdaNativeComputeRoute::ComputeShader,
+		        [Trace](const auto&, const FArdaNativeInvocation& Invocation)
+		        {
+			        return TArdaRHIResult<FArdaNativeWorkRef>{
+			            MakeArdaNativeWork(
+			                [Trace,
+			                    Input = AsRuntimeTestBuffer(Invocation.mResources[0]),
+			                    Output = AsRuntimeTestBuffer(Invocation.mResources[1])](IArdaRHICommandList& Commands)
+			                {
+				                Trace->mEvents.push_back("shader fallback");
+				                return RecordConversionCopy(Commands,
+				                    Input,
+				                    Output,
+				                    EArdaRHIResourceState::UnorderedAccess,
+				                    EArdaRHIResourceState::UnorderedAccess);
+			                }),
+			            {}};
+		        }}));
 		ASSERT_TRUE(FArdaRuntimeNodeDefinition::Register(Def));
 
 		const auto Dir = fileops::TemporaryPath(std::filesystem::temp_directory_path() / "arda-native-conv", "test");
@@ -816,6 +965,8 @@ done:
 		EXPECT_EQ(Trace->mEvents, (eastl::vector<eastl::string>{"graphics to native"}));
 		EXPECT_TRUE(Bytes->empty());
 		ASSERT_TRUE(FArdaNodeRegistry::Get().Unregister(Def.mName));
+		ASSERT_TRUE(GetArdaNativeComputeRegistry().UnloadPlugin(PluginId.c_str()));
+		(void)GetArdaNativeComputeRegistry().UnregisterOperand(Def.mName.c_str());
 
 		// Adjacent direct bindings share one native session.
 		Trace->mEvents.clear();

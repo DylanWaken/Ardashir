@@ -1,5 +1,6 @@
 #include "ArdaTestValidation.h"
 #include "ArdaBackend.h"
+#include "CUDA/ArdaCudaExtensions.h"
 #include "RHI/Interop/ArdaExternalInterop.h"
 #include <gtest/gtest.h>
 
@@ -501,7 +502,7 @@ namespace
 		auto Device = GetDevice();
 		EXPECT_FALSE(Device->GetFeatures()->Supports("resource.sparse-binding"));
 		EXPECT_FALSE(Device->GetFeatures()->Supports("descriptor.runtime-arrays"));
-		EXPECT_FALSE(Device->GetCudaCapabilities());
+		EXPECT_FALSE(GetArdaCudaCapabilities(*Device));
 		FArdaRHIBufferDesc Desc;
 		Desc.mUsage = EArdaRHIBufferUsage::None;
 		Desc.mByteSize = 1024;

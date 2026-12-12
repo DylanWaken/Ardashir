@@ -10,11 +10,31 @@
 #include "RHI/Resources/ArdaHash.h"
 #include "RHI/Shaders/ArdaGlobalShaderMap.h"
 #include <EASTL/algorithm.h>
+#include <EASTL/unordered_map.h>
+#include <mutex>
 
 namespace arda
 {
 	namespace
 	{
+		struct FArdaComputePipelineExtensionRegistry
+		{
+			std::mutex mMutex;
+			eastl::unordered_map<eastl::string, eastl::shared_ptr<const IArdaComputePipelineExtensionHandler>>
+			    mHandlers;
+		};
+
+		FArdaComputePipelineExtensionRegistry& ComputeExtensionRegistry()
+		{
+			static FArdaComputePipelineExtensionRegistry Instance;
+			return Instance;
+		}
+
+		eastl::string MakeComputeExtensionKey(const char* BackendName, const char* ExtensionId)
+		{
+			return eastl::string(BackendName ? BackendName : "") + "|" + (ExtensionId ? ExtensionId : "");
+		}
+
 		bool HasValidOptionalStage(const FArdaRHIShaderRef& Shader, EArdaRHIShaderStage Expected) noexcept
 		{
 			return !Shader || Shader->GetStage() == Expected;
@@ -258,5 +278,66 @@ namespace arda
 		AddUniqueShaderLayouts(Result.mDesc.mBindingLayouts, AmplificationShader);
 		AddUniqueShaderLayouts(Result.mDesc.mBindingLayouts, PixelShader);
 		return Result;
+	}
+
+	FArdaRHIStatus RegisterArdaComputePipelineExtension(
+	    eastl::shared_ptr<const IArdaComputePipelineExtensionHandler> Handler)
+	{
+		if (!Handler || !Handler->GetBackendName() || !*Handler->GetBackendName() || !Handler->GetExtensionId() ||
+		    !*Handler->GetExtensionId())
+		{
+			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
+			    "Compute pipeline extension registration requires a valid handler with backend name and extension ID.");
+		}
+		const auto Key = MakeComputeExtensionKey(Handler->GetBackendName(), Handler->GetExtensionId());
+		auto& Registry = ComputeExtensionRegistry();
+		std::lock_guard<std::mutex> Lock(Registry.mMutex);
+		const auto Existing = Registry.mHandlers.find(Key);
+		if (Existing != Registry.mHandlers.end())
+		{
+			if (Existing->second == Handler)
+			{
+				return {};
+			}
+			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
+			    "Duplicate compute pipeline extension handler for this backend and extension ID.");
+		}
+		Registry.mHandlers.emplace(Key, eastl::move(Handler));
+		return {};
+	}
+
+	FArdaRHIStatus UnregisterArdaComputePipelineExtension(const char* BackendName, const char* ExtensionId)
+	{
+		if (!BackendName || !*BackendName || !ExtensionId || !*ExtensionId)
+		{
+			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
+			    "UnregisterArdaComputePipelineExtension requires a backend name and extension ID.");
+		}
+		const auto Key = MakeComputeExtensionKey(BackendName, ExtensionId);
+		auto& Registry = ComputeExtensionRegistry();
+		std::lock_guard<std::mutex> Lock(Registry.mMutex);
+		const auto Existing = Registry.mHandlers.find(Key);
+		if (Existing == Registry.mHandlers.end())
+		{
+			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
+			    "Unknown compute pipeline extension handler.");
+		}
+		Registry.mHandlers.erase(Existing);
+		return {};
+	}
+
+	eastl::shared_ptr<const IArdaComputePipelineExtensionHandler> FindArdaComputePipelineExtension(
+	    const char* BackendName,
+	    const char* ExtensionId)
+	{
+		if (!BackendName || !*BackendName || !ExtensionId || !*ExtensionId)
+		{
+			return {};
+		}
+		const auto Key = MakeComputeExtensionKey(BackendName, ExtensionId);
+		auto& Registry = ComputeExtensionRegistry();
+		std::lock_guard<std::mutex> Lock(Registry.mMutex);
+		const auto Existing = Registry.mHandlers.find(Key);
+		return Existing == Registry.mHandlers.end() ? nullptr : Existing->second;
 	}
 }

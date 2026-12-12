@@ -27,6 +27,12 @@ namespace arda
 		    const FArdaNativeInvocation& Invocation,
 		    EArdaNativeComputePreference Preference) const;
 
+		/** Freeze one implementation with explicit route preference and provider constraints. */
+		TArdaRHIResult<FArdaNativeComputePlan> PrepareNativeCompute(const FArdaNativeComputeRegistry& Registry,
+		    const char* OperandId,
+		    const FArdaNativeInvocation& Invocation,
+		    FArdaNativeComputeContext Selection) const;
+
 		/** Selects an implementation compatible with the node's declared accesses and records on its command list. */
 		FArdaRHIStatus RecordNativeCompute(const FArdaNativeComputeRegistry& Registry,
 		    const char* OperandId,
@@ -94,10 +100,6 @@ namespace arda
 		FArdaGraphNodeHandle GetNode() const;
 
 	private:
-		TArdaRHIResult<FArdaNativeComputePlan> PrepareNativeCompute(const FArdaNativeComputeRegistry& Registry,
-		    const char* OperandId,
-		    const FArdaNativeInvocation& Invocation,
-		    FArdaNativeComputeContext Selection) const;
 		eastl::vector<FArdaInductorNativeResourceAccess> GetNativeResourceAccesses() const;
 		TArdaRHIResult<eastl::shared_ptr<const void>> ResolveExternalValue(const eastl::string& Name,
 		    const void* Type) const;

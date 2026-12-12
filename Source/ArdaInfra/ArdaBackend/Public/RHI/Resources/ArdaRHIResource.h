@@ -4,7 +4,6 @@
 
 #pragma once
 
-#include "RHI/Interop/ArdaRHICudaResourceInfo.h"
 #include "RHI/Memory/ArdaRHIMemoryTypes.h"
 #include "RHI/Resources/ArdaRHIFwd.h"
 
@@ -70,27 +69,63 @@ namespace arda
 
 		[[nodiscard]] virtual const char* GetDebugName() const noexcept = 0;
 
+		/** Non-RTTI downcasts to buffer/texture interfaces for bUseRTTI=false host modules. */
+		[[nodiscard]] virtual IArdaRHIBuffer* AsBuffer() noexcept
+		{
+			return nullptr;
+		}
+
+		[[nodiscard]] virtual const IArdaRHIBuffer* AsBuffer() const noexcept
+		{
+			return nullptr;
+		}
+
+		[[nodiscard]] virtual IArdaRHITexture* AsTexture() noexcept
+		{
+			return nullptr;
+		}
+
+		[[nodiscard]] virtual const IArdaRHITexture* AsTexture() const noexcept
+		{
+			return nullptr;
+		}
+
 		/** Allocation metadata without GPU work or allocation; unknown is not a zero-byte allocation. */
 		[[nodiscard]] virtual FArdaRHIMemoryAllocationInfo GetMemoryAllocationInfo() const noexcept
 		{
 			return {};
 		}
 
-		/** Reads CUDA representation facts qualified for this particular native allocation.
-         * @return An owned value containing representation kind, sharing admission and available
-         * domains. Opaque AS/pipeline objects and ordinary nonshared allocations do not become
-         * CUDA-addressable merely because the device supports CUDA. The default is None/Graphics.
-         * @ownership Does not import, map, transfer ownership, or return a CUDA pointer.
-         * @threading Read-only allocation metadata; keep the resource alive during the call.
-         * @errors Unsupported representations return the default value without failing or throwing.
-         */
-		[[nodiscard]] virtual FArdaCudaResourceInfo GetCudaResourceInfo() const noexcept
+		/** Query an optional backend or provider extension interface by its stable string ID. */
+		[[nodiscard]] virtual void* QueryExtension(const char* ExtensionId) noexcept
 		{
-			return {};
+			(void)ExtensionId;
+			return nullptr;
+		}
+
+		/** Query a read-only backend or provider extension interface by its stable string ID. */
+		[[nodiscard]] virtual const void* QueryExtension(const char* ExtensionId) const noexcept
+		{
+			(void)ExtensionId;
+			return nullptr;
 		}
 
 	protected:
 		/** Releases the retained resource object. */
 		virtual ~IArdaRHIResource() = default;
 	};
+
+	/** Typed helper to query an optional extension interface from any extensible Arda object. */
+	template <typename TExtension, typename TTarget>
+	[[nodiscard]] TExtension* QueryArdaExtension(TTarget& Target, const char* ExtensionId) noexcept
+	{
+		return static_cast<TExtension*>(Target.QueryExtension(ExtensionId));
+	}
+
+	/** Typed const helper to query an optional extension interface from any extensible Arda object. */
+	template <typename TExtension, typename TTarget>
+	[[nodiscard]] const TExtension* QueryArdaExtension(const TTarget& Target, const char* ExtensionId) noexcept
+	{
+		return static_cast<const TExtension*>(Target.QueryExtension(ExtensionId));
+	}
 }

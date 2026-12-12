@@ -29,11 +29,12 @@ namespace arda
 		struct FArdaOptions
 		{
 			FArdaExampleCommonOptions mCommon;
-			EArdaCudaExecutionMode mMode = EArdaCudaExecutionMode::Automatic;
+			EArdaNativeInteropMode mMode = EArdaNativeInteropMode::Automatic;
 			uint32_t mChannel = 0, mThreshold = 48;
 			float mTime = 0;
 			bool mbVerify = false, mbResizeTest = false, mbFixedTime = false, mbRequireCuda = false;
 			std::filesystem::path mCapture;
+			std::filesystem::path mPluginPath;
 
 			FArdaOptions()
 			{
@@ -110,6 +111,10 @@ namespace arda
 				{
 					O.mCapture = Next();
 				}
+				else if (A == "--plugin")
+				{
+					O.mPluginPath = Next();
+				}
 				else if (A == "--require-cuda")
 				{
 					O.mbRequireCuda = true;
@@ -119,15 +124,15 @@ namespace arda
 					const auto V = Next();
 					if (V == "auto")
 					{
-						O.mMode = EArdaCudaExecutionMode::Automatic;
+						O.mMode = EArdaNativeInteropMode::Automatic;
 					}
 					else if (V == "context")
 					{
-						O.mMode = EArdaCudaExecutionMode::ContextSwitch;
+						O.mMode = EArdaNativeInteropMode::ContextSwitch;
 					}
 					else if (V == "graphics")
 					{
-						O.mMode = EArdaCudaExecutionMode::GraphicsQueue;
+						O.mMode = EArdaNativeInteropMode::InlineGraphics;
 					}
 					else
 					{
@@ -142,8 +147,8 @@ namespace arda
 			if (O.mCommon.mbHelp)
 			{
 				std::puts(
-				    "PixelSort [--backend d3d12|vulkan] [--cuda-mode auto|context|graphics] [--require-cuda]\n"
-				    "          [--width N --height N]\n"
+				    "PixelSort [--backend d3d12|vulkan] [--plugin path/to/ArdaPixelSortPlugin.dll]\n"
+				    "          [--cuda-mode auto|context|graphics] [--require-cuda] [--width N --height N]\n"
 				    "  [--frames N --hidden --verify --resize-test --validation] [--channel 0|1|2 --threshold 0..255] [--time T --capture image.png]\n"
 				    "--verify compares pixels with the CPU reference without native validation layers.\n"
 				    "--validation explicitly enables native GPU validation and requires its debug layers.\n"
@@ -171,7 +176,7 @@ namespace arda
 			// requires CUDA-in-graphics. Application recording is identical for both.
 			FArdaBackendConfiguration Config;
 			Config.mBackendName = O.mCommon.mBackendName;
-			Config.mCudaExecutionMode = O.mMode;
+			Config.mNativeInteropMode = O.mMode;
 			Config.mbEnableValidation = O.mCommon.mbValidation;
 			Config.mMessageCallback = &Diagnostics;
 
@@ -200,10 +205,25 @@ namespace arda
 					return GetArdaExampleInitExitCode(Init);
 				}
 				const auto Device = GetDevice();
+				if (!O.mPluginPath.empty())
+				{
+					if (auto Status = LoadPixelSortPlugin(O.mPluginPath); !Status)
+					{
+						throw std::runtime_error(Status.mMessage.c_str());
+					}
+				}
+				else if (const auto DefaultPlugin = ExampleDirectory / "ArdaPixelSortPlugin.dll";
+				    std::filesystem::exists(DefaultPlugin))
+				{
+					if (auto Status = LoadPixelSortPlugin(DefaultPlugin); !Status)
+					{
+						throw std::runtime_error(Status.mMessage.c_str());
+					}
+				}
 				const auto NativeSort = CheckPixelSortNativeSupport(Device.Get());
 				if (!NativeSort &&
 				    (NativeSort.mCode != EArdaRHIResult::Unsupported || O.mbRequireCuda ||
-				        O.mMode != EArdaCudaExecutionMode::Automatic))
+				        O.mMode != EArdaNativeInteropMode::Automatic))
 				{
 					std::fprintf(stderr, "%s\n", NativeSort.mMessage.c_str());
 					return NativeSort.mCode == EArdaRHIResult::Unsupported ? ArdaExampleSkippedExitCode : 1;
@@ -211,16 +231,20 @@ namespace arda
 
 				FArdaPixelSortRenderer Renderer(Device);
 				const char* Mode = "compute shader";
+				eastl::string ProviderName;
 				if (NativeSort)
 				{
-					const auto Caps = Device->GetCudaCapabilities();
-					Mode = Caps.mLaunchMode == EArdaCudaLaunchMode::D3D12CiG ? "D3D12 CiG"
-					    : Caps.mLaunchMode == EArdaCudaLaunchMode::VulkanCiG ? "Vulkan CiG"
-					                                                         : "CUDA context";
-					std::printf("PixelSort: %s, %s, SM %u\n",
+					const auto Execution = GetArdaNativeComputeRegistry().QueryExecutionMode(ArdaPixelSortOperandId,
+					    {Device, EArdaRHIQueueType::Graphics, EArdaNativeComputePreference::NativeOnly},
+					    &ProviderName);
+					const uint64_t ComputeArch =
+					    Device->GetFeatures()->GetValueOr("native-compute.cuda.compute-capability", 0);
+					Mode = !ProviderName.empty() ? ProviderName.c_str() : "native plugin";
+					std::printf("PixelSort: %s, %s (%s), arch %llu\n",
 					    O.mCommon.mBackendName.c_str(),
 					    Mode,
-					    Caps.mComputeCapability);
+					    Execution && Execution.mValue == EArdaNativeExecutionMode::Direct ? "direct" : "context-switch",
+					    static_cast<unsigned long long>(ComputeArch));
 				}
 				else
 				{

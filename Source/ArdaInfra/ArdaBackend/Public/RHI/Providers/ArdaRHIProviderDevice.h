@@ -4,7 +4,6 @@
 #include "RHI/Providers/ArdaRHIProviderCommandList.h"
 #include "RHI/Providers/ArdaProviderResourceTypes.h"
 #include "RHI/Providers/ArdaProviderPipelineTypes.h"
-#include "RHI/Config/ArdaCudaConfig.h"
 #include "RHI/Config/ArdaRHICapabilities.h"
 #include "RHI/Device/ArdaRHIDiagnostics.h"
 #include "RHI/Interop/ArdaRHINativeResourceImports.h"
@@ -41,9 +40,31 @@ namespace arda
 			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Compute pipeline extension unavailable.");
 		}
 
-		[[nodiscard]] virtual FArdaCudaCapabilities GetCudaCapabilities() const
+		/** Query an optional provider device extension interface by its stable string ID. */
+		[[nodiscard]] virtual void* QueryExtension(const char* ExtensionId) noexcept
 		{
-			return {};
+			(void)ExtensionId;
+			return nullptr;
+		}
+
+		[[nodiscard]] virtual const void* QueryExtension(const char* ExtensionId) const noexcept
+		{
+			(void)ExtensionId;
+			return nullptr;
+		}
+
+		/** Validate an external native-compute interop texture descriptor before allocation. */
+		[[nodiscard]] virtual FArdaRHIStatus ValidateExternalComputeTexture(const FArdaRHITextureDesc&) const
+		{
+			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
+			    "External compute texture interop is unavailable on this backend provider.");
+		}
+
+		/** Validate an external native-compute interop buffer descriptor before allocation. */
+		[[nodiscard]] virtual FArdaRHIStatus ValidateExternalComputeBuffer(const FArdaRHIBufferDesc&) const
+		{
+			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
+			    "External compute buffer interop is unavailable on this backend provider.");
 		}
 
 		virtual ~IArdaRHIProviderDevice() = default;
@@ -62,8 +83,8 @@ namespace arda
 			return {};
 		}
 
-		[[nodiscard]] virtual EArdaRHINativeResourceType GetTextureImportType() const noexcept = 0;
-		[[nodiscard]] virtual EArdaRHINativeResourceType GetBufferImportType() const noexcept = 0;
+		[[nodiscard]] virtual const char* GetTextureImportTypeName() const noexcept = 0;
+		[[nodiscard]] virtual const char* GetBufferImportTypeName() const noexcept = 0;
 
 		// ================================
 		// Texture and buffer creation

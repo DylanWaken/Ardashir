@@ -813,7 +813,7 @@ namespace arda::vk_detail
 		const FArdaAccelStructTracking Tracking = ReadTrackedAccelStructState(mAccelStructStates, AccelStruct);
 		FArdaRHINativeResourceState Snapshot;
 		Snapshot.mState = Tracking.mState;
-		Snapshot.mNativeType = EArdaRHINativeResourceType::VulkanAccelerationStructure;
+		Snapshot.mNativeTypeName = "vulkan.acceleration-structure";
 		Snapshot.mPipelineStageMask = VulkanStageMask(vk::PipelineStageFlagBits2::eAccelerationStructureBuildKHR |
 		    vk::PipelineStageFlagBits2::eRayTracingShaderKHR);
 		Snapshot.mAccessMask = VulkanAccessMask(HasAnyFlags(Tracking.mState, EArdaRHIResourceState::AccelStructWrite)
@@ -833,7 +833,7 @@ namespace arda::vk_detail
 		const FArdaVulkanSyncState Sync = ToVulkanSyncState(Tracking.mState);
 		FArdaRHINativeResourceState Snapshot;
 		Snapshot.mState = Tracking.mState;
-		Snapshot.mNativeType = EArdaRHINativeResourceType::VulkanOpacityMicromap;
+		Snapshot.mNativeTypeName = "vulkan.opacity-micromap";
 		Snapshot.mPipelineStageMask = VulkanStageMask(Sync.mStages);
 		Snapshot.mAccessMask = VulkanAccessMask(Sync.mAccess);
 		Snapshot.mbKnown = true;

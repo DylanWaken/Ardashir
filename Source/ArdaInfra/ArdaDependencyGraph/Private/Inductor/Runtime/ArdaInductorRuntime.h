@@ -220,7 +220,7 @@ namespace arda
 	enum class EArdaInductorNativeBindingDomain : uint8_t
 	{
 		Any,
-		Cuda,
+		ExternalCompute,
 		ComputeShader,
 		GraphicsShader
 	};

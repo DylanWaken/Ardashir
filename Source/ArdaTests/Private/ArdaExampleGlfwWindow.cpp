@@ -11,9 +11,6 @@
 #include <Windows.h>
 #endif
 
-#if defined(ARDA_TEST_WITH_VULKAN)
-#include <vulkan/vulkan.h>
-#endif
 #include <GLFW/glfw3.h>
 #if defined(_WIN32)
 #define GLFW_EXPOSE_NATIVE_WIN32
@@ -199,64 +196,14 @@ namespace arda
 		return true;
 	}
 
-	FArdaNativeObject FArdaExampleGlfwWindow::GetD3D12WindowHandle() const noexcept
+	FArdaNativeWindowDesc FArdaExampleGlfwWindow::GetNativeWindowDesc() const noexcept
 	{
 #if defined(_WIN32)
-		return FArdaNativeObject(mWindow ? glfwGetWin32Window(mWindow) : nullptr);
-#else
-		return FArdaNativeObject(nullptr);
-#endif
-	}
-
-	eastl::vector<const char*> FArdaExampleGlfwWindow::GetVulkanInstanceExtensions() const
-	{
-#if defined(ARDA_TEST_WITH_VULKAN)
-		uint32_t ExtensionCount = 0;
-		const char** Extensions = glfwGetRequiredInstanceExtensions(&ExtensionCount);
-		return Extensions && ExtensionCount ? eastl::vector<const char*>(Extensions, Extensions + ExtensionCount)
-		                                    : eastl::vector<const char*>();
+		return {EArdaNativeWindowType::Win32,
+		    FArdaNativeObject(mWindow ? glfwGetWin32Window(mWindow) : nullptr),
+		    FArdaNativeObject(GetModuleHandleW(nullptr))};
 #else
 		return {};
-#endif
-	}
-
-	FArdaNativeObject FArdaExampleGlfwWindow::CreateVulkanSurface(FArdaNativeObject VulkanInstance,
-	    eastl::string& OutError)
-	{
-#if defined(ARDA_TEST_WITH_VULKAN)
-		OutError.clear();
-		const VkInstance Instance = VulkanInstance.As<VkInstance>();
-		if (!mWindow || Instance == VK_NULL_HANDLE)
-		{
-			OutError = "GLFW received an invalid window or Vulkan instance.";
-			return FArdaNativeObject(nullptr);
-		}
-		VkSurfaceKHR Surface = VK_NULL_HANDLE;
-		const VkResult Result = glfwCreateWindowSurface(Instance, mWindow, nullptr, &Surface);
-		if (Result != VK_SUCCESS)
-		{
-			const char* GlfwError = nullptr;
-			glfwGetError(&GlfwError);
-			char ResultText[32];
-			std::snprintf(ResultText, sizeof(ResultText), "%d", static_cast<int>(Result));
-			OutError = "glfwCreateWindowSurface failed with VkResult ";
-			OutError += ResultText;
-			if (GlfwError && GlfwError[0] != '\0')
-			{
-				OutError += ": ";
-				OutError += GlfwError;
-			}
-			return FArdaNativeObject(nullptr);
-		}
-#if VK_USE_64_BIT_PTR_DEFINES
-		return FArdaNativeObject(Surface);
-#else
-		return FArdaNativeObject(static_cast<uintptr_t>(Surface));
-#endif
-#else
-		static_cast<void>(VulkanInstance);
-		OutError = "The Vulkan backend module is not linked.";
-		return FArdaNativeObject(nullptr);
 #endif
 	}
 

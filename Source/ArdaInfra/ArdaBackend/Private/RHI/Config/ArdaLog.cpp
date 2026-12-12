@@ -19,11 +19,20 @@ namespace arda
 			    Record.mMessage ? Record.mMessage : "");
 		}
 
+		struct FArdaLogSinkEntry
+		{
+			std::uint64_t mId = 0;
+			FArdaLogOutput mOutput = nullptr;
+			void* mUserData = nullptr;
+		};
+
 		struct FArdaLogContext
 		{
 			std::mutex mMutex;
 			FArdaLogOutput mOutput = &DefaultLogOutput;
 			void* mUserData = nullptr;
+			std::uint64_t mNextSinkId = 1;
+			eastl::vector<FArdaLogSinkEntry> mSinks;
 		};
 
 		FArdaLogContext& GetLogState()
@@ -36,14 +45,23 @@ namespace arda
 		{
 			FArdaLogOutput output = nullptr;
 			void* userData = nullptr;
+			eastl::vector<FArdaLogSinkEntry> sinks;
 			{
 				auto& state = GetLogState();
 				std::lock_guard<std::mutex> lock(state.mMutex);
 				output = state.mOutput;
 				userData = state.mUserData;
+				sinks = state.mSinks;
 			}
 
 			output(Record, userData);
+			for (const auto& Sink : sinks)
+			{
+				if (Sink.mOutput)
+				{
+					Sink.mOutput(Record, Sink.mUserData);
+				}
+			}
 		}
 
 	}
@@ -87,6 +105,37 @@ namespace arda
 	void ResetLogOutput() noexcept
 	{
 		SetLogOutput(nullptr);
+	}
+
+	std::uint64_t AddLogSink(FArdaLogOutput sink, void* userData) noexcept
+	{
+		if (!sink)
+		{
+			return 0;
+		}
+		auto& state = GetLogState();
+		std::lock_guard<std::mutex> lock(state.mMutex);
+		const std::uint64_t Id = state.mNextSinkId++;
+		state.mSinks.push_back({Id, sink, userData});
+		return Id;
+	}
+
+	void RemoveLogSink(std::uint64_t sinkId) noexcept
+	{
+		if (!sinkId)
+		{
+			return;
+		}
+		auto& state = GetLogState();
+		std::lock_guard<std::mutex> lock(state.mMutex);
+		for (auto It = state.mSinks.begin(); It != state.mSinks.end(); ++It)
+		{
+			if (It->mId == sinkId)
+			{
+				state.mSinks.erase(It);
+				return;
+			}
+		}
 	}
 
 	const char* ToString(EArdaLogVerbosity verbosity) noexcept

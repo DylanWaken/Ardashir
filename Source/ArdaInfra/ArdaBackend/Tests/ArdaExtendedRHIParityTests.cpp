@@ -289,55 +289,11 @@ namespace
 			return mWindow != nullptr;
 		}
 
-		[[nodiscard]] FArdaNativeObject GetD3D12WindowHandle() const noexcept override
+		[[nodiscard]] FArdaNativeWindowDesc GetNativeWindowDesc() const noexcept override
 		{
-			return FArdaNativeObject(mWindow);
-		}
-
-		[[nodiscard]] eastl::vector<const char*> GetVulkanInstanceExtensions() const override
-		{
-#if defined(ARDA_TEST_NATIVE_VULKAN)
-			return {VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME};
-#else
-			return {};
-#endif
-		}
-
-		[[nodiscard]] FArdaNativeObject CreateVulkanSurface(FArdaNativeObject NativeInstance,
-		    eastl::string& OutError) override
-		{
-#if defined(ARDA_TEST_NATIVE_VULKAN)
-			const HMODULE Loader = GetModuleHandleW(L"vulkan-1.dll");
-			const auto GetProc = Loader
-			    ? reinterpret_cast<PFN_vkGetInstanceProcAddr>(GetProcAddress(Loader, "vkGetInstanceProcAddr"))
-			    : nullptr;
-			const VkInstance Instance = NativeInstance.As<VkInstance>();
-			const auto CreateSurf = GetProc
-			    ? reinterpret_cast<PFN_vkCreateWin32SurfaceKHR>(GetProc(Instance, "vkCreateWin32SurfaceKHR"))
-			    : nullptr;
-			if (!Instance || !CreateSurf)
-			{
-				OutError = "VK_KHR_win32_surface is unavailable.";
-				return {};
-			}
-			VkWin32SurfaceCreateInfoKHR Info{VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR,
-			    nullptr,
-			    0,
-			    GetModuleHandleW(nullptr),
-			    mWindow};
-			VkSurfaceKHR Surface = VK_NULL_HANDLE;
-			if (CreateSurf(Instance, &Info, nullptr, &Surface) != VK_SUCCESS || Surface == VK_NULL_HANDLE)
-			{
-				OutError = "vkCreateWin32SurfaceKHR failed.";
-				return {};
-			}
-			OutError.clear();
-			return FArdaNativeObject(reinterpret_cast<uintptr_t>(Surface));
-#else
-			(void)NativeInstance;
-			OutError = "Vulkan test support was not compiled.";
-			return {};
-#endif
+			return {EArdaNativeWindowType::Win32,
+			    FArdaNativeObject(mWindow),
+			    FArdaNativeObject(GetModuleHandleW(nullptr))};
 		}
 
 	private:
@@ -1995,7 +1951,7 @@ namespace
 			    EXPECT_TRUE(Cmd.BuildOpacityMicromap(*Micromap.mValue));
 			    auto Built = Cmd.QueryOpacityMicromapState(*Micromap.mValue);
 			    EXPECT_TRUE(Built && Built.mValue.IsConsistent() && Built.mValue.mNative.mbNativeCompatible);
-			    EXPECT_EQ(Built.mValue.mNative.mNativeType, EArdaRHINativeResourceType::VulkanOpacityMicromap);
+			    EXPECT_EQ(Built.mValue.mNative.mNativeTypeName, "vulkan.opacity-micromap");
 			    EXPECT_EQ(Built.mValue.mFacadeState, EArdaRHIResourceState::OpacityMicromapBuildInput);
 			    EXPECT_TRUE(
 			        Cmd.BuildBottomLevelAccelStruct(*Blas, {Geom}, EArdaRHIAccelStructBuildFlags::PreferFastTrace));

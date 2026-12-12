@@ -20,7 +20,7 @@ namespace arda
 		    Value.mbVirtual,
 		    Value.mbTiled,
 		    Value.mDebugName,
-		    Value.mbCudaInterop);
+		    Value.mbExternalComputeInterop);
 	}
 
 	template <class FieldSink, class Descriptor>
@@ -45,7 +45,7 @@ namespace arda
 		    Value.mClearValue.mA,
 		    Value.mbUseClearValue,
 		    Value.mDebugName,
-		    Value.mbCudaInterop);
+		    Value.mbExternalComputeInterop);
 	}
 
 	template <class FieldSink, class Descriptor>
@@ -58,8 +58,7 @@ namespace arda
 		    Value.mMinimumAsyncSlack,
 		    Value.mMaxSearchStates,
 		    Value.mFramesInFlight,
-		    Value.mCudaGraphMode,
-		    Value.mCudaHandoffCost,
+		    Value.mNativeHandoffCost,
 		    Value.mAliasSubmissionCost,
 		    Value.mbEnableGpuTiming,
 		    Value.mGpuTimingEmaAlpha,

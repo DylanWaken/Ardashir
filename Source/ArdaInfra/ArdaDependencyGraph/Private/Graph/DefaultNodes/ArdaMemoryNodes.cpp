@@ -238,7 +238,7 @@ namespace arda
 		Description.mFormat = Source->mFormat;
 		Description.mUsage = static_cast<EArdaRHIBufferUsage>(
 		    static_cast<uint16_t>(Source->mUsage) & ~static_cast<uint16_t>(EArdaRHIBufferUsage::Volatile));
-		Description.mbCudaInterop = Source->mbCudaInterop;
+		Description.mbExternalComputeInterop = Source->mbExternalComputeInterop;
 		if (Parameters.mDestination)
 		{
 			const auto* Destination = FindBuffer(Context, Parameters.mDestination);

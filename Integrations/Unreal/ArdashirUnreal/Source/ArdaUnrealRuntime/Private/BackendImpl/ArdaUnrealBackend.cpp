@@ -134,7 +134,7 @@ namespace arda
 		}
 
 		/** Object classes are private to this provider; the core rejects cross-device references. */
-		class FArdaUnrealObject final : public IArdaProviderObject
+		class FArdaUnrealObject final : public IArdaProviderObject, public IArdaCudaResourceExtension
 		{
 		public:
 			const void* GetIdentity() const noexcept override
@@ -148,6 +148,20 @@ namespace arda
 					return mBuffer.GetReference();
 				}
 				return this;
+			}
+
+			void* QueryExtension(const char* ExtensionId) noexcept override
+			{
+				return ExtensionId && std::strcmp(ExtensionId, ArdaCudaResourceExtensionId) == 0
+				    ? static_cast<IArdaCudaResourceExtension*>(this)
+				    : nullptr;
+			}
+
+			const void* QueryExtension(const char* ExtensionId) const noexcept override
+			{
+				return ExtensionId && std::strcmp(ExtensionId, ArdaCudaResourceExtensionId) == 0
+				    ? static_cast<const IArdaCudaResourceExtension*>(this)
+				    : nullptr;
 			}
 
 			FArdaCudaResourceInfo GetCudaResourceInfo() const noexcept override
@@ -180,7 +194,7 @@ namespace arda
 			FRHIComputeShader* mShader = nullptr;
 		};
 
-		class FArdaUnrealCommands final : public FArdaUnrealUnsupportedCommands
+		class FArdaUnrealCommands final : public FArdaUnrealUnsupportedCommands, public IArdaCudaCommandListExtension
 		{
 		public:
 			explicit FArdaUnrealCommands(uint64 ScopeGeneration,
@@ -319,6 +333,20 @@ namespace arda
 					    return FArdaRHIStatus{};
 				    });
 				return mStatus;
+			}
+
+			void* QueryExtension(const char* ExtensionId) noexcept override
+			{
+				return ExtensionId && std::strcmp(ExtensionId, ArdaCudaCommandListExtensionId) == 0
+				    ? static_cast<IArdaCudaCommandListExtension*>(this)
+				    : nullptr;
+			}
+
+			const void* QueryExtension(const char* ExtensionId) const noexcept override
+			{
+				return ExtensionId && std::strcmp(ExtensionId, ArdaCudaCommandListExtensionId) == 0
+				    ? static_cast<const IArdaCudaCommandListExtension*>(this)
+				    : nullptr;
 			}
 
 			FArdaRHIStatus DispatchCuda(const eastl::vector<FArdaProviderCudaBinding>& Bindings,
@@ -846,6 +874,7 @@ namespace arda
 				}
 				FArdaRHINativeResourceState State;
 				State.mState = GetTrackedState(Resource);
+				State.mNativeTypeName = "unreal-rhi.resource";
 				State.mPrimaryState = static_cast<uint64>(ToUnrealAccess(State.mState));
 				State.mbKnown = State.mState != EArdaRHIResourceState::Unknown;
 				State.mbNativeCompatible = ToUnrealAccess(State.mState) != ERHIAccess::Unknown;
@@ -877,7 +906,7 @@ namespace arda
 			eastl::vector<FArdaCudaKernel> mKernels;
 		};
 
-		class FArdaUnrealDevice final : public FArdaUnrealUnsupportedDevice
+		class FArdaUnrealDevice final : public FArdaUnrealUnsupportedDevice, public IArdaCudaDeviceExtension
 		{
 		public:
 			FArdaUnrealDevice()
@@ -898,6 +927,30 @@ namespace arda
 			const FArdaRHICapabilities& GetCapabilities() const noexcept override
 			{
 				return mCapabilities;
+			}
+
+			void* QueryExtension(const char* ExtensionId) noexcept override
+			{
+				return ExtensionId && std::strcmp(ExtensionId, ArdaCudaDeviceExtensionId) == 0
+				    ? static_cast<IArdaCudaDeviceExtension*>(this)
+				    : nullptr;
+			}
+
+			const void* QueryExtension(const char* ExtensionId) const noexcept override
+			{
+				return ExtensionId && std::strcmp(ExtensionId, ArdaCudaDeviceExtensionId) == 0
+				    ? static_cast<const IArdaCudaDeviceExtension*>(this)
+				    : nullptr;
+			}
+
+			FArdaRHIStatus ValidateExternalComputeTexture(const FArdaRHITextureDesc& Desc) const override
+			{
+				return ValidateArdaCudaTextureForCapabilities(Desc, GetCudaCapabilities());
+			}
+
+			FArdaRHIStatus ValidateExternalComputeBuffer(const FArdaRHIBufferDesc& Desc) const override
+			{
+				return ValidateArdaCudaBufferForCapabilities(Desc, GetCudaCapabilities());
 			}
 
 			FArdaCudaCapabilities GetCudaCapabilities() const override
@@ -948,7 +1001,7 @@ namespace arda
 			    const FArdaRHITextureDesc& Desc) override
 			{
 				if (!GDynamicRHI || Desc.mDimension != EArdaRHITextureDimension::Texture2D || Desc.mSampleCount != 1 ||
-				    Desc.mbVirtual || Desc.mbTiled || Desc.mbCudaInterop || ToUnrealFormat(Desc.mFormat) == PF_Unknown)
+				    Desc.mbVirtual || Desc.mbTiled || Desc.mbExternalComputeInterop || ToUnrealFormat(Desc.mFormat) == PF_Unknown)
 				{
 					return {{},
 					    Unsupported(
@@ -994,7 +1047,7 @@ namespace arda
 					        "Texture creation requires an explicit qualified Unreal access state; Common is not portable.")};
 				}
 				if (Desc.mDimension != EArdaRHITextureDimension::Texture2D || Desc.mSampleCount != 1 ||
-				    Desc.mbVirtual || Desc.mbTiled || Desc.mbCudaInterop || Desc.mbUseClearValue ||
+				    Desc.mbVirtual || Desc.mbTiled || Desc.mbExternalComputeInterop || Desc.mbUseClearValue ||
 				    Desc.mbKeepInitialState || ToUnrealFormat(Desc.mFormat) == PF_Unknown ||
 				    HasAnyFlags(Desc.mUsage, EArdaRHITextureUsage::DepthStencil | EArdaRHITextureUsage::Typeless))
 				{
@@ -1041,7 +1094,7 @@ namespace arda
 				}
 				constexpr auto Supported = EArdaRHIBufferUsage::ShaderResource | EArdaRHIBufferUsage::UnorderedAccess |
 				    EArdaRHIBufferUsage::Raw | EArdaRHIBufferUsage::Structured;
-				if (Desc.mByteSize > MAX_uint32 || Desc.mbVirtual || Desc.mbTiled || Desc.mbCudaInterop ||
+				if (Desc.mByteSize > MAX_uint32 || Desc.mbVirtual || Desc.mbTiled || Desc.mbExternalComputeInterop ||
 				    Desc.mbKeepInitialState || Desc.mCpuAccess != EArdaRHICpuAccess::None ||
 				    (static_cast<uint32>(Desc.mUsage) & ~static_cast<uint32>(Supported)) != 0)
 				{
@@ -1502,16 +1555,16 @@ namespace arda
 					    "Initialize Unreal RHI first and configure Arda's unreal-rhi external device provider.";
 					return Result;
 				}
-				Result.mProviderDevice = eastl::make_shared<FArdaUnrealDevice>();
-				if (Configuration.mCudaExecutionMode == EArdaCudaExecutionMode::GraphicsQueue &&
-				    Result.mProviderDevice->GetCudaCapabilities().mLaunchMode != EArdaCudaLaunchMode::D3D12CiG &&
-				    Result.mProviderDevice->GetCudaCapabilities().mLaunchMode != EArdaCudaLaunchMode::VulkanCiG)
+				auto UnrealDevice = eastl::make_shared<FArdaUnrealDevice>();
+				if (Configuration.mNativeInteropMode == EArdaNativeInteropMode::InlineGraphics &&
+				    UnrealDevice->GetCudaCapabilities().mLaunchMode != EArdaCudaLaunchMode::D3D12CiG &&
+				    UnrealDevice->GetCudaCapabilities().mLaunchMode != EArdaCudaLaunchMode::VulkanCiG)
 				{
-					Result.mProviderDevice.reset();
 					Result.mError =
 					    "Unreal's portable RHI does not expose CUDA-in-Graphics capture; use a qualified ContextSwitch host bridge.";
 					return Result;
 				}
+				Result.mProviderDevice = eastl::move(UnrealDevice);
 				Result.mBackendRuntime = eastl::make_unique<FArdaUnrealRuntime>();
 				Result.mAdapter.mId.mBackendName = "unreal-rhi";
 				Result.mAdapter.mId.mValue = TCHAR_TO_UTF8(*GRHIAdapterName);

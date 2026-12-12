@@ -162,7 +162,7 @@ namespace arda::detail
 		{
 			return Failure<FArdaRHIMemoryRequirements>(eastl::move(Status));
 		}
-		if (auto Status = ValidateCudaTextureAccess(Desc); !Status)
+		if (auto Status = ValidateExternalComputeTextureAccess(Desc); !Status)
 		{
 			return Failure<FArdaRHIMemoryRequirements>(eastl::move(Status));
 		}
@@ -177,7 +177,7 @@ namespace arda::detail
 		{
 			return Failure<FArdaRHIMemoryRequirements>(eastl::move(Status));
 		}
-		if (auto Status = ValidateCudaBufferAccess(Desc); !Status)
+		if (auto Status = ValidateExternalComputeBufferAccess(Desc); !Status)
 		{
 			return Failure<FArdaRHIMemoryRequirements>(eastl::move(Status));
 		}

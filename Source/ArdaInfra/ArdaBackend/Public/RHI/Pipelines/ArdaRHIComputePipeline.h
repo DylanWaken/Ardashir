@@ -11,6 +11,7 @@
 #include "RHI/Shaders/ArdaRHIBindingSet.h"
 #include "RHI/Shaders/ArdaRHIShader.h"
 
+#include <EASTL/shared_ptr.h>
 #include <EASTL/string.h>
 #include <EASTL/vector.h>
 #include <cstddef>
@@ -84,4 +85,55 @@ namespace arda
 	[[nodiscard]] size_t HashValue(const FArdaRHIComputePipelineDesc& Value) noexcept;
 
 	[[nodiscard]] FArdaRHIStatus Validate(const FArdaRHIComputePipelineDesc& Value);
+
+	// ================================
+	// Pluggable compute pipeline extensions
+	// ================================
+
+	/** Backend-opaque compute pipeline extension handler registered dynamically by vendor/provider modules. */
+	class IArdaComputePipelineExtensionHandler
+	{
+	public:
+		virtual ~IArdaComputePipelineExtensionHandler() = default;
+		/** Extension ID matched against FArdaRHIComputePipelineExtension::mId. */
+		[[nodiscard]] virtual const char* GetExtensionId() const noexcept = 0;
+		/** Target graphics backend name (for example "native-d3d12"). */
+		[[nodiscard]] virtual const char* GetBackendName() const noexcept = 0;
+
+		/** Required hardware PCI vendor ID, or 0 for any adapter. */
+		[[nodiscard]] virtual uint32_t GetRequiredVendorId() const noexcept
+		{
+			return 0;
+		}
+
+		/** True when the underlying driver/runtime extension library is available on this host. */
+		[[nodiscard]] virtual bool IsAvailable() const noexcept = 0;
+		/** Validate extension arguments against a backend-native device handle. */
+		[[nodiscard]] virtual FArdaRHIStatus Check(void* NativeDevice,
+		    const FArdaRHIComputePipelineExtension& Extension) const = 0;
+
+		/** Optionally describe one hidden binding layout appended to the compute pipeline layout. */
+		[[nodiscard]] virtual bool GetHiddenBindingLayout(const FArdaRHIComputePipelineExtension&,
+		    FArdaRHIBindingLayoutDesc&) const
+		{
+			return false;
+		}
+
+		/** Create the backend-native compute pipeline handle using the extension API. */
+		[[nodiscard]] virtual FArdaRHIStatus CreateNativePipeline(void* NativeDevice,
+		    const FArdaRHIComputePipelineExtension& Extension,
+		    const void* NativeDesc,
+		    void* OutNativePipeline) const = 0;
+	};
+
+	/** Register a backend compute pipeline extension handler (idempotent for the same extension ID). */
+	[[nodiscard]] FArdaRHIStatus RegisterArdaComputePipelineExtension(
+	    eastl::shared_ptr<const IArdaComputePipelineExtensionHandler> Handler);
+	/** Unregister a previously registered backend compute pipeline extension handler. */
+	[[nodiscard]] FArdaRHIStatus UnregisterArdaComputePipelineExtension(const char* BackendName,
+	    const char* ExtensionId);
+	/** Look up a compute pipeline extension handler for a graphics backend. */
+	[[nodiscard]] eastl::shared_ptr<const IArdaComputePipelineExtensionHandler> FindArdaComputePipelineExtension(
+	    const char* BackendName,
+	    const char* ExtensionId);
 }

@@ -1,5 +1,6 @@
 #include "Inductor/Rules/ArdaInductorGraphInternal.h"
 #include "Graph/Node/ArdaDependencyRequirements.h"
+#include "NativeCompute/ArdaNativeCompute.h"
 #include "RHI/Device/ArdaRHIDevice.h"
 #include <EASTL/algorithm.h>
 #include <EASTL/unordered_set.h>
@@ -447,12 +448,12 @@ namespace arda
 				return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, Message.c_str());
 			}
 		}
-		for (const auto Mode : mAllowedCudaLaunchModes)
+		for (const auto& ProviderId : mRequiredNativeProviders)
 		{
-			if (Mode <= EArdaCudaLaunchMode::None || Mode > EArdaCudaLaunchMode::ContextSwitch)
+			if (ProviderId.empty())
 			{
 				return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
-				    "A CUDA launch-mode requirement must name a qualified execution mode.");
+				    "A native compute provider requirement must specify a nonempty provider ID.");
 			}
 		}
 		for (const auto& Requirement : mEnvironment)
@@ -473,45 +474,16 @@ namespace arda
 			return Status;
 		}
 		auto Report = Device ? Device->CheckFeatureSupport(mFeatures) : FArdaBackendFeatureList{}.Evaluate(mFeatures);
-		const bool NeedsCuda = mbRequireCuda || mbRequireCudaSurfaces || mbRequireCudaLayeredSurfaces ||
-		    mMinCudaComputeCapability || mMinCudaThreadsPerBlock || mMinCudaSharedMemoryBytes ||
-		    !mAllowedCudaLaunchModes.empty();
-		if (NeedsCuda)
+		for (const auto& ProviderId : mRequiredNativeProviders)
 		{
-			const auto Cuda = Device ? Device->GetCudaCapabilities() : FArdaCudaCapabilities{};
-			const auto Need = [&](bool Required, bool Available, const char* Name)
+			if (!Device)
 			{
-				if (Required && !Available)
-				{
-					Report.mMissingAbilities.push_back(Name);
-				}
-			};
-			Need(true, bool(Cuda), "CUDA launch support");
-			Need(mbRequireCudaSurfaces, bool(Cuda) && Cuda.mbSurfaceAccess, "CUDA surface access");
-			Need(mbRequireCudaLayeredSurfaces,
-			    bool(Cuda) && Cuda.mbSurfaceAccess && Cuda.mbLayeredSurfaceAccess,
-			    "CUDA layered surface access");
-			Need(mMinCudaComputeCapability != 0,
-			    bool(Cuda) && Cuda.mComputeCapability >= mMinCudaComputeCapability,
-			    "minimum CUDA compute capability");
-			Need(mMinCudaThreadsPerBlock != 0,
-			    bool(Cuda) && Cuda.mMaxThreadsPerBlock >= mMinCudaThreadsPerBlock,
-			    "CUDA threads-per-block limit");
-			Need(mMinCudaSharedMemoryBytes != 0,
-			    bool(Cuda) && Cuda.mMaxSharedMemoryBytes >= mMinCudaSharedMemoryBytes,
-			    "CUDA dynamic shared-memory limit");
-			Need(!mAllowedCudaLaunchModes.empty(),
-			    eastl::find(mAllowedCudaLaunchModes.begin(), mAllowedCudaLaunchModes.end(), Cuda.mLaunchMode) !=
-			        mAllowedCudaLaunchModes.end(),
-			    "required CUDA launch mode");
-			if (!Cuda && !Cuda.mUnavailableReason.empty())
-			{
-				Report.mMissingAbilities.push_back(Cuda.mUnavailableReason);
+				Report.mMissingAbilities.push_back("native provider '" + ProviderId + "' (no device)");
 			}
-			if ((mbRequireCudaSurfaces || mbRequireCudaLayeredSurfaces) && !Cuda.mbSurfaceAccess &&
-			    !Cuda.mSurfaceUnavailableReason.empty())
+			else if (auto Support = GetArdaNativeComputeRegistry().QueryProviderSupport(ProviderId.c_str(), *Device);
+			    !Support)
 			{
-				Report.mMissingAbilities.push_back(Cuda.mSurfaceUnavailableReason);
+				Report.mMissingAbilities.push_back("native provider '" + ProviderId + "': " + Support.mStatus.mMessage);
 			}
 		}
 		for (const auto& Requirement : mEnvironment)

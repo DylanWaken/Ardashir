@@ -1,4 +1,3 @@
-#include "CUDA/ArdaRHICuda.h"
 #include "RHI/Device/ArdaRHIDeviceImpl.h"
 #include "RHI/Resources/ArdaRHITextureBufferImpl.h"
 #include <mutex>
@@ -84,43 +83,19 @@ namespace arda::detail
 		return {eastl::move(Native), {}};
 	}
 
-	FArdaRHIStatus FArdaRHIDeviceImpl::ValidateCudaTextureAccess(const FArdaRHITextureDesc& Desc) const
+	FArdaRHIStatus FArdaRHIDeviceImpl::ValidateExternalComputeTextureAccess(const FArdaRHITextureDesc& Desc) const
 	{
-		if (!Desc.mbCudaInterop)
-		{
-			return {};
-		}
-		const auto Cuda = GetCudaCapabilities();
-		if ((Desc.mDimension == EArdaRHITextureDimension::Texture1DArray ||
-		        Desc.mDimension == EArdaRHITextureDimension::Texture2DArray) &&
-		    !Cuda.mbLayeredSurfaceAccess)
-		{
-			return Unsupported("Layered CUDA surfaces are not qualified in this execution mode.");
-		}
-		if (!Cuda)
-		{
-			return Unsupported(Cuda.mUnavailableReason.c_str());
-		}
-		if (!Cuda.mbSurfaceAccess)
-		{
-			return Unsupported(Cuda.mSurfaceUnavailableReason.c_str());
-		}
-		return ValidateArdaCudaTexture(Desc);
+		return Desc.mbExternalComputeInterop ? mDevice->ValidateExternalComputeTexture(Desc) : FArdaRHIStatus{};
 	}
 
-	FArdaRHIStatus FArdaRHIDeviceImpl::ValidateCudaBufferAccess(const FArdaRHIBufferDesc& Desc) const
+	FArdaRHIStatus FArdaRHIDeviceImpl::ValidateExternalComputeBufferAccess(const FArdaRHIBufferDesc& Desc) const
 	{
-		if (!Desc.mbCudaInterop)
-		{
-			return {};
-		}
-		const auto Cuda = GetCudaCapabilities();
-		return Cuda ? ValidateArdaCudaBuffer(Desc) : Unsupported(Cuda.mUnavailableReason.c_str());
+		return Desc.mbExternalComputeInterop ? mDevice->ValidateExternalComputeBuffer(Desc) : FArdaRHIStatus{};
 	}
 
 	TArdaRHIResult<FArdaRHITextureRef> FArdaRHIDeviceImpl::CreateTexture(const FArdaRHITextureDesc& Desc)
 	{
-		if (auto Status = ValidateCudaTextureAccess(Desc); !Status)
+		if (auto Status = ValidateExternalComputeTextureAccess(Desc); !Status)
 		{
 			return Failure<FArdaRHITextureRef>(eastl::move(Status));
 		}
@@ -139,7 +114,7 @@ namespace arda::detail
 
 	TArdaRHIResult<FArdaRHIBufferRef> FArdaRHIDeviceImpl::CreateBuffer(const FArdaRHIBufferDesc& Desc)
 	{
-		if (auto Status = ValidateCudaBufferAccess(Desc); !Status)
+		if (auto Status = ValidateExternalComputeBufferAccess(Desc); !Status)
 		{
 			return Failure<FArdaRHIBufferRef>(eastl::move(Status));
 		}

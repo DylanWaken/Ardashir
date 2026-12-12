@@ -196,7 +196,8 @@ namespace arda
 				}
 			}
 
-			if (Configuration.mShaderCacheDirectory.empty())
+			if (Configuration.mShaderCompilationMode != EArdaShaderCompilationMode::LoadOnly &&
+			    Configuration.mShaderCacheDirectory.empty())
 			{
 				State.mError = "The shader cache directory must not be empty.";
 				return false;
@@ -210,12 +211,15 @@ namespace arda
 				}
 			}
 			std::error_code Error;
-			Configuration.mShaderCacheDirectory =
-			    std::filesystem::absolute(Configuration.mShaderCacheDirectory, Error).lexically_normal();
-			if (Error || Configuration.mShaderCacheDirectory.empty())
+			if (!Configuration.mShaderCacheDirectory.empty())
 			{
-				State.mError = "The shader cache directory could not be resolved to an absolute path.";
-				return false;
+				Configuration.mShaderCacheDirectory =
+				    std::filesystem::absolute(Configuration.mShaderCacheDirectory, Error).lexically_normal();
+				if (Error || Configuration.mShaderCacheDirectory.empty())
+				{
+					State.mError = "The shader cache directory could not be resolved to an absolute path.";
+					return false;
+				}
 			}
 			if (!Configuration.mPipelineCacheDirectory.empty())
 			{
@@ -267,9 +271,9 @@ namespace arda
 				return false;
 			}
 
-			if (Configuration.mCudaExecutionMode > EArdaCudaExecutionMode::ContextSwitch)
+			if (Configuration.mNativeInteropMode > EArdaNativeInteropMode::ContextSwitch)
 			{
-				State.mError = "Invalid CUDA execution mode.";
+				State.mError = "Invalid native interop execution mode.";
 				return false;
 			}
 
@@ -362,18 +366,27 @@ namespace arda
 				FArdaOwnedBackendDevice Device;
 				Device.mRuntime = eastl::move(Result.mBackendRuntime);
 				Device.mPublic.mAdapter = eastl::move(Result.mAdapter);
-				Device.mPublic.mDevice =
-				    CreateArdaRHIDevice(eastl::move(Result.mProviderDevice), Configuration.mBackendName);
+				eastl::string ShaderBinaryFormat;
+				switch (Module.GetDescriptor().mShaderBinaryFormat)
+				{
+				case EArdaShaderBinaryFormat::Dxil:
+					ShaderBinaryFormat = "dxil";
+					break;
+				case EArdaShaderBinaryFormat::Spirv:
+					ShaderBinaryFormat = "spirv";
+					break;
+				case EArdaShaderBinaryFormat::BackendDefined:
+				default:
+					ShaderBinaryFormat = Module.GetDescriptor().mName;
+					break;
+				}
+				Device.mPublic.mDevice = CreateArdaRHIDevice(eastl::move(Result.mProviderDevice),
+				    Configuration.mBackendName,
+				    eastl::move(ShaderBinaryFormat));
 				if (!Device.mPublic.mDevice)
 				{
 					State.mError = "The backend module returned an invalid RHI provider device.";
 					return EArdaInitializeResult::Failure;
-				}
-				Device.mPublic.mFeatures = Device.mPublic.mDevice->GetFeatures();
-				if (auto Report = Configuration.EvaluateDevice(*Device.mPublic.mFeatures); !Report.IsSupported())
-				{
-					State.mError = Report.ToStatus().mMessage;
-					return EArdaInitializeResult::Unavailable;
 				}
 				if (auto Status = GetArdaNativeComputeModuleStatus(); !Status)
 				{
@@ -381,6 +394,12 @@ namespace arda
 					return EArdaInitializeResult::Failure;
 				}
 				GetArdaNativeComputeRegistry().ProbeDeviceProviders(Device.mPublic.mDevice);
+				Device.mPublic.mFeatures = Device.mPublic.mDevice->GetFeatures();
+				if (auto Report = Configuration.EvaluateDevice(*Device.mPublic.mFeatures); !Report.IsSupported())
+				{
+					State.mError = Report.ToStatus().mMessage;
+					return EArdaInitializeResult::Unavailable;
+				}
 				Devices.push_back(eastl::move(Device));
 			}
 			return EArdaInitializeResult::Success;

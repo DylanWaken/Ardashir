@@ -5,7 +5,6 @@
 
 #include <mutex>
 
-#include "RHI/Config/ArdaCudaConfig.h"
 #include "RHI/Config/ArdaRHICapabilities.h"
 #include "RHI/Device/ArdaRHIDiagnostics.h"
 #include "RHI/Interop/ArdaRHINativeResourceImports.h"
@@ -81,16 +80,33 @@ namespace arda
 		/** Release provider state after GPU completion while the graphics device is still alive. */
 		void ReleaseNativeComputeContexts()
 		{
+			std::lock_guard Lock(mNativeProviderMutex);
 			mNativeProviders.reset();
 		}
 
+		/** Merge provider-published native compute features onto the device's base feature list. */
+		[[nodiscard]] FArdaBackendFeatureListRef ResolveDeviceFeatures(FArdaBackendFeatureListRef BaseFeatures) const;
+
 	public:
+		/** Evict cached native compute provider probes and provider-contributed features on this device. */
+		void InvalidateNativeComputeProviders() const
+		{
+			std::lock_guard Lock(mNativeProviderMutex);
+			mNativeProviders.reset();
+		}
+
 		// ================================
 		// Capabilities and diagnostics
 		// ================================
 
 		/** Registered graphics backend that created this device. Custom facades may return an empty name. */
 		[[nodiscard]] virtual const char* GetBackendName() const noexcept
+		{
+			return "";
+		}
+
+		/** Shader bytecode format accepted by CreateShader (for example "spirv" or "dxil"). Empty if unreported. */
+		[[nodiscard]] virtual const char* GetShaderBinaryFormat() const noexcept
 		{
 			return "";
 		}
@@ -108,23 +124,10 @@ namespace arda
 			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Compute pipeline extension unavailable.");
 		}
 
-		/** Reads this device's qualified CUDA launch mode, architecture, limits and surface support.
-         * @return An owned snapshot. A false boolean conversion means no CUDA launch mode;
-         * mUnavailableReason explains why. Surface support and its diagnostic are independent.
-         * CUDA-disabled builds return an unavailable snapshot while graphics compute remains usable.
-         * @ownership The returned value owns its strings; it contains no CUDA handles or mapped memory.
-         * @threading Read-only after device initialization; keep the device alive during the call.
-         * @errors Unavailable CUDA is reported in the snapshot, not as FArdaRHIStatus or an exception.
-         */
-		[[nodiscard]] virtual FArdaCudaCapabilities GetCudaCapabilities() const
-		{
-			return {};
-		}
-
 		/** Immutable Arda features for this device. Startup, graph and operand requirements read the same values. */
 		[[nodiscard]] virtual FArdaBackendFeatureListRef GetFeatures() const
 		{
-			return GetCapabilities().GetBackendFeatureList();
+			return ResolveDeviceFeatures(GetCapabilities().GetBackendFeatureList());
 		}
 
 		/** Dimensions, alignment and binding limits used to describe resources and dispatches. */
@@ -478,7 +481,7 @@ namespace arda
 		/**
          * Queries texture allocation requirements without allocating or binding GPU memory.
          * The backend may create a temporary unbound native resource. Creation flags, including
-         * virtual, sparse, and CUDA interoperability flags, are taken from the descriptor.
+         * virtual, sparse, and external compute interoperability flags, are taken from the descriptor.
          * @param Desc The proposed texture descriptor.
          * @return Required size, alignment, compatible memory types, and operation status.
          */

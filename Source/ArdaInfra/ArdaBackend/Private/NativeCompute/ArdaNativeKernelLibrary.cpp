@@ -144,6 +144,14 @@ namespace arda
 		}
 	}
 
+	void RemoveArdaNativeKernelDirectory(const std::filesystem::path& Directory)
+	{
+		auto& State = Catalog();
+		std::lock_guard Lock(State.mMutex);
+		State.mDirectories.erase(std::remove(State.mDirectories.begin(), State.mDirectories.end(), Directory),
+		    State.mDirectories.end());
+	}
+
 	FArdaRHIStatus RegisterArdaNativeKernelBinary(const FArdaNativeKernelKey& Key, FArdaNativeKernelBinary Binary)
 	{
 		if (!IsValidArdaNativeKernelKey(Key) || Binary.mFormat.empty() ||
@@ -153,6 +161,23 @@ namespace arda
 			return Invalid("A kernel needs a complete key, format, entry point and payload.");
 		}
 		return Publish({{IndexKey(Key), eastl::make_shared<const FArdaNativeKernelBinary>(eastl::move(Binary))}});
+	}
+
+	FArdaRHIStatus UnregisterArdaNativeKernelBinary(const FArdaNativeKernelKey& Key)
+	{
+		if (!IsValidArdaNativeKernelKey(Key))
+		{
+			return Invalid("Invalid native kernel key.");
+		}
+		auto& State = Catalog();
+		std::lock_guard Lock(State.mMutex);
+		const auto Found = State.mEntries.find(IndexKey(Key));
+		if (Found == State.mEntries.end())
+		{
+			return Invalid("Unknown native kernel binary key.");
+		}
+		State.mEntries.erase(Found);
+		return {};
 	}
 
 	static FArdaRHIStatus InstallKernelLibrary(const std::filesystem::path& File, const eastl::string& Data)

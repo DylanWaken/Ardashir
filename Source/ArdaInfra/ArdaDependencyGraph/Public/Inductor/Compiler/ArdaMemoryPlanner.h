@@ -42,7 +42,7 @@ namespace arda
 		eastl::vector<uint32_t> mFirstUseNodes;
 		eastl::vector<uint32_t> mLastUseNodes;
 		bool mbPersistent = false;
-		/** Allow descriptor qualification for native heap placement. CUDA calls can opt out. */
+		/** Allow descriptor qualification for native heap placement. External compute interop can opt out. */
 		bool mbAllowHeapPlacement = true;
 		/** Set by Describe after checking native capabilities and descriptor restrictions. */
 		bool mbUseHeapPlacement = false;
@@ -108,7 +108,7 @@ namespace arda
 	/**
 	 * Native heaps permit ordered byte-range aliasing. Optimal images additionally require
 	 * activation/discard and retirement helpers, and exactly one first-use node per image.
-	 * CUDA, persistent, CPU-visible, MSAA and render/depth target storage use committed objects.
+	 * External compute interop, persistent, CPU-visible, MSAA and render/depth target storage use committed objects.
 	 */
 	struct FArdaMemoryPlan
 	{

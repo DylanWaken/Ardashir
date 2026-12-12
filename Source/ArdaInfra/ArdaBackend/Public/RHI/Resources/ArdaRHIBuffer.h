@@ -120,8 +120,8 @@ namespace arda
 		bool mbTiled = false;
 		/** Stores the debug name. */
 		eastl::string mDebugName;
-		/** Request CUDA-compatible native allocation; not valid for transient placed storage. */
-		bool mbCudaInterop = false;
+		/** Request external native-compute-compatible allocation; not valid for transient placed storage. */
+		bool mbExternalComputeInterop = false;
 
 		bool operator==(const FArdaRHIBufferDesc& O) const noexcept;
 	};
@@ -140,6 +140,16 @@ namespace arda
 	class IArdaRHIBuffer : public virtual IArdaRHIResource
 	{
 	public:
+		[[nodiscard]] IArdaRHIBuffer* AsBuffer() noexcept override
+		{
+			return this;
+		}
+
+		[[nodiscard]] const IArdaRHIBuffer* AsBuffer() const noexcept override
+		{
+			return this;
+		}
+
 		[[nodiscard]] virtual const FArdaRHIBufferDesc& GetDesc() const noexcept = 0;
 
 		/** Returns the physical identity. */

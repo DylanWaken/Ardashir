@@ -1,5 +1,6 @@
 #pragma once
 
+#include <EASTL/shared_ptr.h>
 #include <EASTL/string.h>
 #include <cstdint>
 #include <filesystem>
@@ -48,6 +49,80 @@ namespace arda
 		std::uint32_t mId;
 	};
 
+	/** Pluggable sink receiving trace scopes, counters, bookmarks, and frame markers. */
+	class IArdaTraceSink
+	{
+	public:
+		virtual ~IArdaTraceSink() = default;
+
+		/** Stable identifier used for registration and unregistration. */
+		[[nodiscard]] virtual const char* GetSinkId() const noexcept = 0;
+
+		virtual void OnThreadName(std::uint32_t ThreadId, const char* ThreadName)
+		{
+			(void)ThreadId;
+			(void)ThreadName;
+		}
+
+		virtual void OnBeginScope(std::uint32_t ThreadId,
+		    std::uint32_t NameId,
+		    const char* Name,
+		    std::uint64_t TimestampNs)
+		{
+			(void)ThreadId;
+			(void)NameId;
+			(void)Name;
+			(void)TimestampNs;
+		}
+
+		virtual void OnEndScope(std::uint32_t ThreadId, std::uint64_t TimestampNs)
+		{
+			(void)ThreadId;
+			(void)TimestampNs;
+		}
+
+		virtual void OnCounter(std::uint32_t ThreadId,
+		    std::uint32_t NameId,
+		    const char* Name,
+		    double Value,
+		    std::uint64_t TimestampNs)
+		{
+			(void)ThreadId;
+			(void)NameId;
+			(void)Name;
+			(void)Value;
+			(void)TimestampNs;
+		}
+
+		virtual void OnMarker(std::uint32_t ThreadId, std::uint32_t NameId, const char* Name, std::uint64_t TimestampNs)
+		{
+			(void)ThreadId;
+			(void)NameId;
+			(void)Name;
+			(void)TimestampNs;
+		}
+
+		virtual void OnFrameBegin(std::uint32_t ThreadId, EArdaTraceFrameType FrameType, std::uint64_t TimestampNs)
+		{
+			(void)ThreadId;
+			(void)FrameType;
+			(void)TimestampNs;
+		}
+
+		virtual void OnFrameEnd(std::uint32_t ThreadId, EArdaTraceFrameType FrameType, std::uint64_t TimestampNs)
+		{
+			(void)ThreadId;
+			(void)FrameType;
+			(void)TimestampNs;
+		}
+	};
+
+	/** Registers a pluggable trace sink; replaces any existing sink with the same identifier. */
+	[[nodiscard]] bool RegisterTraceSink(eastl::shared_ptr<IArdaTraceSink> Sink);
+
+	/** Unregisters a previously registered trace sink by identifier. */
+	bool UnregisterTraceSink(const char* SinkId);
+
 	/** Starts writing an Unreal Insights-compatible .utrace file (Transport 4, Protocol 7). */
 	[[nodiscard]] bool StartTraceCapture(const std::filesystem::path& FilePath,
 	    EArdaTraceChannel Channels = EArdaTraceChannel::All);
@@ -57,6 +132,9 @@ namespace arda
 
 	/** Returns whether a trace capture is currently active. */
 	[[nodiscard]] bool IsTraceCaptureActive() noexcept;
+
+	/** Returns whether a file capture is active or at least one trace sink is registered. */
+	[[nodiscard]] bool IsTraceActive() noexcept;
 
 	/** Enables or disables trace channels at runtime. */
 	void SetTraceChannels(EArdaTraceChannel Channels) noexcept;

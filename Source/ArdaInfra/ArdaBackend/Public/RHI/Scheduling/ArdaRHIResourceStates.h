@@ -4,9 +4,9 @@
 
 #pragma once
 
-#include "RHI/Interop/ArdaRHINativeResourceTypes.h"
 #include "RHI/Scheduling/ArdaRHIQueueTypes.h"
 
+#include <EASTL/string.h>
 #include <cstdint>
 
 namespace arda
@@ -142,15 +142,15 @@ namespace arda
 	{
 		/** Abstract Arda state represented by the backend tracker. */
 		EArdaRHIResourceState mState = EArdaRHIResourceState::Unknown;
-		/** Native resource representation that owns the encoded state. */
-		EArdaRHINativeResourceType mNativeType = EArdaRHINativeResourceType::BackendDefined;
-		/** D3D12 state bits or Vulkan image layout, depending on native type. */
+		/** Backend-defined native resource type identifier (for example "vulkan.image" or "d3d12.resource"). */
+		eastl::string mNativeTypeName;
+		/** Backend-specific primary resource state or layout value. */
 		uint64_t mPrimaryState = 0;
 		/** Native synchronization pipeline-stage mask, when applicable. */
 		uint64_t mPipelineStageMask = 0;
 		/** Native synchronization access mask, when applicable. */
 		uint64_t mAccessMask = 0;
-		/** Owning Vulkan queue family, or 0xffffffff for APIs without families. */
+		/** Backend queue family or domain index, or 0xffffffff when unused. */
 		uint32_t mQueueFamily = 0xffffffffu;
 		/** Whether the backend has an authoritative state for the range. */
 		bool mbKnown = false;

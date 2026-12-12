@@ -7,8 +7,17 @@
 #include "RHI/Pipelines/ArdaRHIComputePipeline.h"
 #include "RHI/Providers/ArdaNvapiShaderExtension.h"
 #include <cstdio>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
 #include <d3d12.h>
 #include <windows.h>
+#ifndef D3D12_DRIVER_RESERVED_REGISTER_SPACE_VALUES_START
+#define D3D12_DRIVER_RESERVED_REGISTER_SPACE_VALUES_START 0xfffffff0u
+#endif
 #if __has_include(<nvapi.h>)
 #include <nvapi.h>
 #endif

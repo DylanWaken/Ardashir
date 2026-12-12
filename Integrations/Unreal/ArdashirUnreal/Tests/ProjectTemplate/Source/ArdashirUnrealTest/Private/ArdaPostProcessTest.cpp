@@ -372,7 +372,6 @@ namespace arda
 					    FArdaInductorOptions Options;
 					    Options.mbEnableAsyncCompute = false;
 					    Options.mbEnableCopyQueue = false;
-					    Options.mCudaGraphMode = EArdaCudaGraphMode::Disabled;
 					    Edit.SetOptions(Options);
 					    const FArdaGraphTexture Input = BindTexture(Edit, ImportedInput.mValue, "Unreal.SceneColor");
 					    const FArdaGraphTexture Output =

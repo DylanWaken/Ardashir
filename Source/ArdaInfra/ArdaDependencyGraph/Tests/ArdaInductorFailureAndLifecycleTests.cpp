@@ -162,14 +162,14 @@ namespace arda::inductor_failure_lifecycle_tests
 			mCapabilities.mRayTracing.mbAccelerationStructures = true;
 		}
 
-		EArdaRHINativeResourceType GetTextureImportType() const noexcept override
+		const char* GetTextureImportTypeName() const noexcept override
 		{
-			return EArdaRHINativeResourceType::BackendDefined;
+			return "";
 		}
 
-		EArdaRHINativeResourceType GetBufferImportType() const noexcept override
+		const char* GetBufferImportTypeName() const noexcept override
 		{
-			return EArdaRHINativeResourceType::BackendDefined;
+			return "";
 		}
 
 		FArdaProviderObjectResult CreateTexture(const FArdaRHITextureDesc&) override

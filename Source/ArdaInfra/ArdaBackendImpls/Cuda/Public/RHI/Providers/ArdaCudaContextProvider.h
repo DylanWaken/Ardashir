@@ -1,6 +1,7 @@
 /** Native backend entry points for creating matched CUDA execution contexts. */
 #pragma once
 
+#include "RHI/Config/ArdaBackendConfiguration.h"
 #include "RHI/Context/ArdaCudaContext.h"
 
 namespace arda
@@ -10,10 +11,10 @@ namespace arda
 	TArdaRHIResult<eastl::shared_ptr<IArdaCudaContext>> CreateArdaD3D12CudaContext(void* Queue,
 	    const void* Luid,
 	    eastl::shared_ptr<void> Lifetime,
-	    EArdaCudaExecutionMode Mode);
+	    EArdaNativeInteropMode Mode);
 
 	/** Matches the Vulkan physical-device UUID and imports dedicated opaque OS handles. */
 	TArdaRHIResult<eastl::shared_ptr<IArdaCudaContext>> CreateArdaVulkanCudaContext(const void* DeviceUuid,
 	    void* ExternalQueueData,
-	    EArdaCudaExecutionMode Mode);
+	    EArdaNativeInteropMode Mode);
 }

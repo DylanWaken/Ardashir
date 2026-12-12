@@ -108,6 +108,15 @@ namespace arda
 	void ResetLogOutput() noexcept;
 
 	/**
+     * Registers an additional structured log sink invoked alongside the primary log output.
+     * @return Nonzero handle used to remove the sink, or 0 if sink is null.
+     */
+	[[nodiscard]] std::uint64_t AddLogSink(FArdaLogOutput sink, void* userData = nullptr) noexcept;
+
+	/** Removes a log sink previously added with AddLogSink. */
+	void RemoveLogSink(std::uint64_t sinkId) noexcept;
+
+	/**
      * Returns a readable name for a log verbosity.
      * @param verbosity Verbosity to name.
      * @return A stable null-terminated verbosity name.

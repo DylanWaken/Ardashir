@@ -8,10 +8,9 @@ namespace arda
 	class FArdaScopeTimer final
 	{
 	public:
-		/** Begins a timed CPU scope if capture and the CPU channel are active. */
+		/** Begins a timed CPU scope if capture or a trace sink and the CPU channel are active. */
 		explicit FArdaScopeTimer(const FArdaTraceName& Name) noexcept
-		    : mbRecording(
-		          IsTraceCaptureActive() && (GetTraceChannels() & EArdaTraceChannel::Cpu) != EArdaTraceChannel::None)
+		    : mbRecording(IsTraceActive() && (GetTraceChannels() & EArdaTraceChannel::Cpu) != EArdaTraceChannel::None)
 		{
 			if (mbRecording)
 			{

@@ -536,13 +536,7 @@ namespace arda
 		void RequirementFields(Archive& A, Requirements& R)
 		{
 			FeatureFields(A, R.mFeatures);
-			A.Fields(R.mbRequireCuda,
-			    R.mbRequireCudaSurfaces,
-			    R.mbRequireCudaLayeredSurfaces,
-			    R.mMinCudaComputeCapability,
-			    R.mMinCudaThreadsPerBlock,
-			    R.mMinCudaSharedMemoryBytes,
-			    R.mAllowedCudaLaunchModes);
+			A.Fields(R.mRequiredNativeProviders);
 			VisitValues(A,
 			    R.mEnvironment,
 			    [&](auto& E)

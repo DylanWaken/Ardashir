@@ -661,8 +661,7 @@ namespace arda
 		Original.mMinimumAsyncSlack = 9;
 		Original.mMaxSearchStates = 567;
 		Original.mFramesInFlight = 3;
-		Original.mCudaGraphMode = EArdaCudaGraphMode::Require;
-		Original.mCudaHandoffCost = 13;
+		Original.mNativeHandoffCost = 13;
 		Original.mAliasSubmissionCost = 17;
 		Original.mbEnableGpuTiming = true;
 		Original.mGpuTimingEmaAlpha = 0.625;
@@ -690,8 +689,7 @@ namespace arda
 		ARDA_EXPECT_OPT(mMinimumAsyncSlack);
 		ARDA_EXPECT_OPT(mMaxSearchStates);
 		ARDA_EXPECT_OPT(mFramesInFlight);
-		ARDA_EXPECT_OPT(mCudaGraphMode);
-		ARDA_EXPECT_OPT(mCudaHandoffCost);
+		ARDA_EXPECT_OPT(mNativeHandoffCost);
 		ARDA_EXPECT_OPT(mAliasSubmissionCost);
 		ARDA_EXPECT_OPT(mbEnableGpuTiming);
 		ARDA_EXPECT_OPT(mGpuTimingEmaAlpha);

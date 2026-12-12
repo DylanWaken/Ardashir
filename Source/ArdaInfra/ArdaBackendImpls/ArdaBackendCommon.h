@@ -458,7 +458,7 @@ namespace arda::backend_detail
 		}
 
 		bool ImportSwapChainImage(uintptr_t NativeHandle,
-		    EArdaRHINativeResourceType NativeType,
+		    const char* NativeTypeName,
 		    EArdaRHIResourceState InitialState,
 		    const char* DebugName,
 		    FArdaRHITextureRef& OutTexture,
@@ -466,7 +466,7 @@ namespace arda::backend_detail
 		{
 			FArdaRHINativeTextureImportDesc Import;
 			Import.mNativeObject = NativeHandle;
-			Import.mNativeType = NativeType;
+			Import.mNativeTypeName = NativeTypeName ? NativeTypeName : "";
 			Import.mOwnership = EArdaRHINativeOwnership::Borrowed;
 			Import.mInitialState = InitialState;
 			Import.mTexture.mWidth = mWidth;

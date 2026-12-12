@@ -27,7 +27,6 @@ set(ARDASHIR_BUILD_CORNELL_BOX OFF CACHE BOOL "Disable standalone windows" FORCE
 set(ARDASHIR_BUILD_PIXEL_SORT OFF CACHE BOOL "Disable standalone windows" FORCE)
 set(ARDASHIR_ENABLE_TRACE OFF CACHE BOOL "Unreal owns tracing" FORCE)
 set(ARDASHIR_ENABLE_CUDA OFF CACHE BOOL "Host provider owns CUDA interop" FORCE)
-set(ARDASHIR_BUILD_CUDA_KERNELS OFF CACHE BOOL "Test project builds its CUDA kernel" FORCE)
 add_subdirectory("${ARDA_UNREAL_SOURCE}" Ardashir EXCLUDE_FROM_ALL)
 get_target_property(ARDA_EABASE_INCLUDE EABase INTERFACE_INCLUDE_DIRECTORIES)
 file(WRITE "${CMAKE_BINARY_DIR}/ArdaEABaseInclude.txt" "${ARDA_EABASE_INCLUDE}")
@@ -91,7 +90,6 @@ target_compile_definitions(ArdaUnrealCore PRIVATE
     # Automatic symbol exports avoid forcing dllexport emission of EASTL's
     # unused built-in allocator, whose definitions the Arda allocator disables.
     "EASTL_API="
-    EIGEN_DEFAULT_TO_ROW_MAJOR
     ARDASHIR_ENABLE_TRACE=0
     NOMINMAX WIN32_LEAN_AND_MEAN)
 set_target_properties(ArdaUnrealCore PROPERTIES
@@ -115,6 +113,6 @@ target_include_directories(ArdaUnrealAbiTests PRIVATE
 target_compile_definitions(ArdaUnrealAbiTests PRIVATE
     EASTL_USER_CONFIG_HEADER="ArdaEASTLConfig.h"
     EASTL_STD_ITERATOR_CATEGORY_ENABLED=1 EASTL_OPENSOURCE=1 EASTL_DLL=1
-    EIGEN_DEFAULT_TO_ROW_MAJOR ARDASHIR_ENABLE_TRACE=0)
+    ARDASHIR_ENABLE_TRACE=0)
 set_target_properties(ArdaUnrealAbiTests PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")

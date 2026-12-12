@@ -19,8 +19,8 @@ namespace arda
 
 	TEST(ArdaMath, DefaultMatricesAreEigenRowMajorAndWorkInProjectContainers)
 	{
-		static_assert(Eigen::Matrix4f::IsRowMajor);
 		static_assert(FArdaMatrix2f::IsRowMajor && FArdaMatrix3f::IsRowMajor && FArdaMatrix4f::IsRowMajor);
+		static_assert(FArdaMatrix3x4f::IsRowMajor);
 		static_assert(FArdaMatrix3d::IsRowMajor && FArdaMatrix4d::IsRowMajor);
 		static_assert(FArdaAffineTransform3f::MatrixType::IsRowMajor);
 		static_assert(std::is_same_v<FArdaModelMatrix, FArdaMatrix4f>);

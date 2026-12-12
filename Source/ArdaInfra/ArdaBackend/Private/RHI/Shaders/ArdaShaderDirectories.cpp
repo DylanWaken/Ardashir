@@ -312,6 +312,72 @@ namespace arda
 		return AddDirectory(RealDirectory, VirtualRoot, true);
 	}
 
+	FArdaShaderDirectoryStatus RemoveShaderSourceDirectory(const std::filesystem::path& RealDirectory,
+	    const eastl::string& VirtualRoot)
+	{
+		FArdaShaderDirectoryContext& Registry = GetRegistry();
+		std::lock_guard<std::mutex> Lock(Registry.mMutex);
+		if (auto MutationStatus = RegistryMutationStatus(Registry); !MutationStatus)
+		{
+			return Publish(Registry, eastl::move(MutationStatus));
+		}
+		if (Registry.mbFrozen)
+		{
+			return Publish(Registry,
+			    MakeStatus(EArdaShaderDirectoryError::Frozen,
+			        "Shader source directories are frozen until backend shutdown."));
+		}
+		if (auto VirtualStatus = ValidateVirtualPath(VirtualRoot, true); !VirtualStatus)
+		{
+			return Publish(Registry, eastl::move(VirtualStatus));
+		}
+		std::filesystem::path CanonicalDirectory;
+		if (auto PhysicalStatus = CanonicalizeDirectory(RealDirectory, CanonicalDirectory); !PhysicalStatus)
+		{
+			return Publish(Registry, eastl::move(PhysicalStatus));
+		}
+		const eastl::string RootKey = PortableKey(VirtualRoot);
+		const auto It = eastl::remove_if(Registry.mDirectories.begin(),
+		    Registry.mDirectories.end(),
+		    [&](const FArdaShaderSourceDirectory& Entry)
+		    {
+			    return !Entry.mbExclusiveMapping && PortableKey(Entry.mVirtualRoot) == RootKey &&
+			        fileops::IsPathContainedBy(CanonicalDirectory, Entry.mPhysicalDirectory, true) &&
+			        fileops::IsPathContainedBy(Entry.mPhysicalDirectory, CanonicalDirectory, true);
+		    });
+		Registry.mDirectories.erase(It, Registry.mDirectories.end());
+		return Publish(Registry, {});
+	}
+
+	FArdaShaderDirectoryStatus RemoveShaderSourceDirectoryMapping(const eastl::string& VirtualRoot)
+	{
+		FArdaShaderDirectoryContext& Registry = GetRegistry();
+		std::lock_guard<std::mutex> Lock(Registry.mMutex);
+		if (auto MutationStatus = RegistryMutationStatus(Registry); !MutationStatus)
+		{
+			return Publish(Registry, eastl::move(MutationStatus));
+		}
+		if (Registry.mbFrozen)
+		{
+			return Publish(Registry,
+			    MakeStatus(EArdaShaderDirectoryError::Frozen,
+			        "Shader source directories are frozen until backend shutdown."));
+		}
+		if (auto VirtualStatus = ValidateVirtualPath(VirtualRoot, true); !VirtualStatus)
+		{
+			return Publish(Registry, eastl::move(VirtualStatus));
+		}
+		const eastl::string RootKey = PortableKey(VirtualRoot);
+		const auto It = eastl::remove_if(Registry.mDirectories.begin(),
+		    Registry.mDirectories.end(),
+		    [&](const FArdaShaderSourceDirectory& Entry)
+		    {
+			    return Entry.mbExclusiveMapping && PortableKey(Entry.mVirtualRoot) == RootKey;
+		    });
+		Registry.mDirectories.erase(It, Registry.mDirectories.end());
+		return Publish(Registry, {});
+	}
+
 	namespace
 	{
 		FArdaShaderDirectoryStatus ScanAndFreezeImpl(bool BackendAccess)

@@ -107,13 +107,13 @@ namespace arda
 
 		bool Cacheable(const FArdaRHIBufferDesc& Desc)
 		{
-			return !Desc.mbCudaInterop && !Desc.mbTiled && Desc.mMaxVersions <= 1 &&
+			return !Desc.mbExternalComputeInterop && !Desc.mbTiled && Desc.mMaxVersions <= 1 &&
 			    (!Desc.mbVirtual || Desc.mCpuAccess == EArdaRHICpuAccess::None);
 		}
 
 		bool Cacheable(const FArdaRHITextureDesc& Desc)
 		{
-			return !Desc.mbCudaInterop && !Desc.mbTiled;
+			return !Desc.mbExternalComputeInterop && !Desc.mbTiled;
 		}
 	}
 

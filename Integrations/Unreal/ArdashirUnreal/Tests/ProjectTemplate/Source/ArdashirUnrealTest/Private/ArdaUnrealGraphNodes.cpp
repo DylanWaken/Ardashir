@@ -62,8 +62,8 @@ namespace arda
 	FArdaDependencyNodeRequirements FArdaUnrealCudaNode::GetRequirements(const FArdaParameters&)
 	{
 		FArdaDependencyNodeRequirements Requirements;
-		Requirements.mbRequireCuda = true;
-		Requirements.mbRequireCudaSurfaces = true;
+		Requirements.mFeatures.Require("native-compute.cuda");
+		Requirements.mFeatures.Require("native-compute.cuda.surfaces");
 		return Requirements;
 	}
 
@@ -94,6 +94,6 @@ namespace arda
 		FMemory::Memcpy(Kernel.mParameters.data(), &Args, sizeof(Args));
 		Kernel.mPatches.push_back({0, offsetof(FArdaUnrealCudaArgs, mSurface)});
 		Dispatch.mKernels.push_back(eastl::move(Kernel));
-		return Context.GetCommands().DispatchCuda(Dispatch);
+		return DispatchArdaCuda(Context.GetCommands(), Dispatch);
 	}
 }

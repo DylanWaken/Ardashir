@@ -1,5 +1,4 @@
 #include "ArdaBackend.h"
-#include "CUDA/ArdaNativeCudaProvider.h"
 #include "Graph/DefaultNodes/ArdaGraphOperations.h"
 #include "Graph/Node/ArdaDependencyGraph.h"
 #include "Graph/Node/ArdaRuntimeNodeDefinition.h"
@@ -9,6 +8,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <stdexcept>
 
 namespace
@@ -50,28 +50,25 @@ namespace
 		return Desc;
 	}
 
-	FArdaRHIStatus ValidateFill(const FArdaNativeInvocation& Call)
+	void LoadAndRegisterFill(const std::filesystem::path& PluginPath)
 	{
-		const auto& View = Call.mResources[0];
-		const auto& Range = View.mBufferRange;
-		const auto& Buffer = dynamic_cast<const IArdaRHIBuffer&>(*View.mResource);
-		const auto Bytes =
-		    Range.mByteSize == ArdaRHIWholeBuffer ? Buffer.GetDesc().mByteSize - Range.mByteOffset : Range.mByteSize;
-		const auto& Launch = Call.mLaunch;
-		if (Range.mByteOffset % alignof(uint32_t) || Bytes != uint64_t(Launch.mBlockSize[0]) * sizeof(uint32_t) ||
-		    Launch.mBlockSize[1] != 1 || Launch.mBlockSize[2] != 1 || Launch.mGridSize[0] != 1 ||
-		    Launch.mGridSize[1] != 1 || Launch.mGridSize[2] != 1)
-		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
-			    "Fill needs one 1D block with one thread per word in the aligned output range.");
-		}
-		return {};
-	}
+		auto Loaded = Require(GetArdaNativeComputeRegistry().LoadPlugin(PluginPath));
+		std::printf("Loaded external native compute plugin: %s\n", Loaded.c_str());
 
-	void RegisterFill()
-	{
-		const FArdaNativeKernelKey Key{"example-cig-fill", ArdaNativeCudaInGraphicsProviderId, "fill", "fill-u32-v1"};
-		const FArdaNativeKernelLayout Layout{sizeof(FArdaFillParameters),
+		// Discover the admitted operand by functionality tag to verify plugin metadata.
+		const auto Discovered = GetArdaNativeComputeRegistry().FindOperandsByFunctionality("example-cig-fill");
+		if (Discovered.empty() || Discovered.front()->mId != OperandId)
+		{
+			throw std::runtime_error(
+			    "Expected external plugin to register Example.CiG.Fill with tag example-cig-fill.");
+		}
+
+		// Publish a graph node definition that saves and discovers the operand by ID.
+		FArdaRuntimeNodeDesc Node;
+		Node.mName = OperandId;
+		Node.mOperandId = OperandId;
+		Node.mExpectedSignature = "fill-u32-v1";
+		Node.mLayout = {sizeof(FArdaFillParameters),
 		    alignof(FArdaFillParameters),
 		    {{offsetof(FArdaFillParameters, mOutput),
 		         sizeof(uint64_t),
@@ -81,29 +78,7 @@ namespace
 		            sizeof(uint32_t),
 		            alignof(uint32_t),
 		            EArdaNativeArgumentKind::Value}}};
-
-		FArdaNativeOperand Operand;
-		Operand.mId = OperandId;
-		Operand.mParameterSize = Layout.mParameterSize;
-		FArdaNativeResourceSlotsCreator ResourceSlots;
-		ResourceSlots.AddBuffer("Output", EArdaComputeAccess::Write);
-		Operand.mResources = ResourceSlots.Finalize();
-		Operand.mValidate = ValidateFill;
-		UseArdaNativeCudaResources(Operand); // Install graphics-to-native and native-to-graphics conversions.
-		Operand = Require(MakeArdaPackagedNativeOperand(Key, Layout, eastl::move(Operand)));
-		auto& Variant = Operand.mVariants.back();
-		Variant.mNativeResources = Operand.mResources;
-		Variant.mNativeResources[0].mCategory = ArdaNativeCudaBufferCategory;
-		Variant.mGraphicsStates = {EArdaRHIResourceState::UnorderedAccess};
-		Check(GetArdaNativeComputeRegistry().RegisterOperand(eastl::move(Operand)));
-
-		// Publish the graph binding schema under the same operand ID and kernel signature.
-		FArdaRuntimeNodeDesc Node;
-		Node.mName = OperandId;
-		Node.mKernel = Key;
-		Node.mLayout = Layout;
 		Node.mArguments = {{"Output", EArdaComputeAccess::Write}, {"Base", EArdaComputeAccess::Read}};
-		Node.mbRequiresRegisteredConversions = true;
 		Check(FArdaRuntimeNodeDefinition::Register(Node));
 	}
 
@@ -186,7 +161,9 @@ int main(int argc, char** argv)
 	{
 		Config.mBackendName = argv[1];
 	}
-	Config.mCudaExecutionMode = EArdaCudaExecutionMode::GraphicsQueue;
+	const std::filesystem::path PluginPath =
+	    argc > 2 ? std::filesystem::path(argv[2]) : std::filesystem::path(ARDA_CIG_PLUGIN_PATH);
+	Config.mNativeInteropMode = EArdaNativeInteropMode::InlineGraphics;
 	Config.mbEnableValidation = false;
 	if (!ConfigureBackend(Config) || !InitializeBackend())
 	{
@@ -195,7 +172,7 @@ int main(int argc, char** argv)
 	}
 	try
 	{
-		RegisterFill();
+		LoadAndRegisterFill(PluginPath);
 		const auto Device = GetDevice();
 		Verify("Direct", FillDirect(Device, 40), 40);
 		Verify("Graph ", FillGraph(Device, 100), 100);

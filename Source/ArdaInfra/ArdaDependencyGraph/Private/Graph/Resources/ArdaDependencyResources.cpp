@@ -316,7 +316,7 @@ namespace arda
 				    A.mFormat != B.mFormat || A.mSampleCount != B.mSampleCount ||
 				    (!HasAnyFlags(A.mUsage, EArdaRHITextureUsage::AutoDeduction) &&
 				        (A.mUsage & TextureUsage) != TextureUsage) ||
-				    (B.mbCudaInterop && !A.mbCudaInterop))
+				    (B.mbExternalComputeInterop && !A.mbExternalComputeInterop))
 				{
 					return GraphInvalid("Supplied texture does not satisfy node output requirements.");
 				}
@@ -329,7 +329,7 @@ namespace arda
 				    (B.mFormat != EArdaRHIFormat::Unknown && A.mFormat != B.mFormat) ||
 				    (!HasAnyFlags(A.mUsage, EArdaRHIBufferUsage::AutoDeduction) &&
 				        (A.mUsage & BufferUsage) != BufferUsage) ||
-				    (B.mbCudaInterop && !A.mbCudaInterop))
+				    (B.mbExternalComputeInterop && !A.mbExternalComputeInterop))
 				{
 					return GraphInvalid("Supplied buffer does not satisfy node output requirements.");
 				}

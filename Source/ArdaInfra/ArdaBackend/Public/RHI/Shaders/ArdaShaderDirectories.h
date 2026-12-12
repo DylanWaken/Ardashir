@@ -124,6 +124,13 @@ namespace arda
 	[[nodiscard]] FArdaShaderDirectoryStatus AddShaderSourceDirectoryMapping(const eastl::string& VirtualRoot,
 	    const std::filesystem::path& RealDirectory);
 
+	/** Removes a previously registered overlay shader directory while the registry is unfrozen. */
+	[[nodiscard]] FArdaShaderDirectoryStatus RemoveShaderSourceDirectory(const std::filesystem::path& RealDirectory,
+	    const eastl::string& VirtualRoot = "/");
+
+	/** Removes a previously registered exclusive virtual root mapping while the registry is unfrozen. */
+	[[nodiscard]] FArdaShaderDirectoryStatus RemoveShaderSourceDirectoryMapping(const eastl::string& VirtualRoot);
+
 	/**
      * Virtual components are restricted to portable ASCII letters, digits,
      * underscore, hyphen, and period. Scanning validates every shader path,

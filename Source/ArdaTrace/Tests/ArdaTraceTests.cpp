@@ -4,7 +4,9 @@
 
 #include <gtest/gtest.h>
 
+#include <EASTL/shared_ptr.h>
 #include <EASTL/string.h>
+#include <EASTL/vector.h>
 #include <filesystem>
 #include <fstream>
 #include <thread>
@@ -132,4 +134,92 @@ TEST(ArdaTrace, StreamsCpuBatchesFromIndependentThreads)
 	EXPECT_TRUE(bFoundWorkerA);
 	EXPECT_TRUE(bFoundWorkerB);
 	std::filesystem::remove(CapturePath);
+}
+
+TEST(ArdaTrace, DispatchesEventsToPluggableTraceSinkWithoutFileCapture)
+{
+	using namespace arda;
+
+	class FArdaTestTraceSink final : public IArdaTraceSink
+	{
+	public:
+		const char* GetSinkId() const noexcept override
+		{
+			return "test.trace.sink";
+		}
+
+		void OnThreadName(std::uint32_t, const char* ThreadName) override
+		{
+			mThreadName = ThreadName ? ThreadName : "";
+		}
+
+		void OnBeginScope(std::uint32_t, std::uint32_t, const char* Name, std::uint64_t) override
+		{
+			mScopes.push_back(Name ? Name : "");
+		}
+
+		void OnEndScope(std::uint32_t, std::uint64_t) override
+		{
+			++mScopeEndCount;
+		}
+
+		void OnCounter(std::uint32_t, std::uint32_t, const char* Name, double Value, std::uint64_t) override
+		{
+			mCounterName = Name ? Name : "";
+			mCounterValue = Value;
+		}
+
+		void OnMarker(std::uint32_t, std::uint32_t, const char* Name, std::uint64_t) override
+		{
+			mMarkerName = Name ? Name : "";
+		}
+
+		void OnFrameBegin(std::uint32_t, EArdaTraceFrameType, std::uint64_t) override
+		{
+			++mFrameBegins;
+		}
+
+		void OnFrameEnd(std::uint32_t, EArdaTraceFrameType, std::uint64_t) override
+		{
+			++mFrameEnds;
+		}
+
+		eastl::string mThreadName;
+		eastl::vector<eastl::string> mScopes;
+		std::uint32_t mScopeEndCount = 0;
+		eastl::string mCounterName;
+		double mCounterValue = 0.0;
+		eastl::string mMarkerName;
+		std::uint32_t mFrameBegins = 0;
+		std::uint32_t mFrameEnds = 0;
+	};
+
+	auto Sink = eastl::make_shared<FArdaTestTraceSink>();
+	EXPECT_FALSE(IsTraceActive());
+	ASSERT_TRUE(RegisterTraceSink(Sink));
+	EXPECT_TRUE(IsTraceActive());
+	EXPECT_FALSE(IsTraceCaptureActive());
+
+	SetCurrentTraceThreadName("Sink Thread");
+	ARDA_TRACE_FRAME_BEGIN(EArdaTraceFrameType::Rendering);
+	{
+		ARDA_NAMED_SCOPE_TIMER("Sink Scope");
+		ARDA_TRACE_COUNTER("Sink Metric", 13.5);
+		ARDA_TRACE_MARKER("Sink Bookmark");
+	}
+	ARDA_TRACE_FRAME_END(EArdaTraceFrameType::Rendering);
+
+	EXPECT_TRUE(UnregisterTraceSink("test.trace.sink"));
+	EXPECT_FALSE(UnregisterTraceSink("test.trace.sink"));
+	EXPECT_FALSE(IsTraceActive());
+
+	EXPECT_STREQ(Sink->mThreadName.c_str(), "Sink Thread");
+	ASSERT_EQ(Sink->mScopes.size(), 1u);
+	EXPECT_STREQ(Sink->mScopes.front().c_str(), "Sink Scope");
+	EXPECT_EQ(Sink->mScopeEndCount, 1u);
+	EXPECT_STREQ(Sink->mCounterName.c_str(), "Sink Metric");
+	EXPECT_DOUBLE_EQ(Sink->mCounterValue, 13.5);
+	EXPECT_STREQ(Sink->mMarkerName.c_str(), "Sink Bookmark");
+	EXPECT_EQ(Sink->mFrameBegins, 1u);
+	EXPECT_EQ(Sink->mFrameEnds, 1u);
 }

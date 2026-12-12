@@ -3,7 +3,6 @@
 
 #include "RHI/Config/ArdaBackendDiagnostics.h"
 #include "RHI/Config/ArdaBackendFeatures.h"
-#include "RHI/Config/ArdaCudaConfig.h"
 #include "RHI/Device/ArdaAdapter.h"
 #include <EASTL/vector.h>
 #include <filesystem>
@@ -28,6 +27,17 @@ namespace arda
 		Startup,
 		/** Defers compilation and RHI shader creation until a shader is first requested. */
 		OnDemand
+	};
+
+	/** Controls how external native compute providers interoperate with graphics queues. */
+	enum class EArdaNativeInteropMode : uint8_t
+	{
+		/** Prefer inline graphics-queue interop when supported; fall back to context switching otherwise. */
+		Automatic,
+		/** Require inline graphics-queue interop without cross-context switching. */
+		InlineGraphics,
+		/** Force cross-context switching even when inline graphics execution is available. */
+		ContextSwitch
 	};
 
 	/** Selects whether Arda creates the native device or wraps one supplied externally. */
@@ -76,8 +86,8 @@ namespace arda
 		eastl::vector<FArdaAdapterId> mAdapters;
 		/** Initial default device and presentation device index; zero for an empty adapter list. */
 		uint32_t mDefaultDeviceIndex = 0;
-		/** CUDA scheduling policy; fixed for the lifetime of this device and its mappings. */
-		EArdaCudaExecutionMode mCudaExecutionMode = EArdaCudaExecutionMode::Automatic;
+		/** Native compute interop scheduling policy; fixed for the lifetime of this device and its mappings. */
+		EArdaNativeInteropMode mNativeInteropMode = EArdaNativeInteropMode::Automatic;
 		/** Whether graphics API validation layers are enabled. */
 		bool mbEnableValidation = true;
 		/** Arda feature names required on every selected device, in the same vocabulary as GetBackendFeatures(). */

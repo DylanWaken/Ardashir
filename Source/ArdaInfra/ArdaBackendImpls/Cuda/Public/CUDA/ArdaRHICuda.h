@@ -3,6 +3,7 @@
  */
 #pragma once
 
+#include "CUDA/ArdaCudaExtensions.h"
 #include "RHI/Resources/ArdaComputeAccess.h"
 #include "RHI/Resources/ArdaRHIBuffer.h"
 #include "RHI/Resources/ArdaRHITensor.h"

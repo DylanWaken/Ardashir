@@ -374,7 +374,7 @@ namespace arda::inductor_detail
 					HavePrevious = true;
 					PreviousContextSwitch = ContextSwitch;
 				}
-				double Cost = double(Handoffs) * mGraph.mOptions.mCudaHandoffCost;
+				double Cost = double(Handoffs) * mGraph.mOptions.mNativeHandoffCost;
 				for (const auto& Activation : P.mValue.mAliasActivations)
 				{
 					if (Q[Activation.mResource].mKind == EArdaMemoryKind::Texture)
@@ -475,7 +475,7 @@ namespace arda::inductor_detail
 							    mGraph.mTopology.TryGetNode(mNodes[I])->mPayload.mDefinition->mKind ==
 							        EArdaDependencyNodeKind::Native)
 							{
-								Score += double(mGraph.mOptions.mCudaHandoffCost) * 2;
+								Score += double(mGraph.mOptions.mNativeHandoffCost) * 2;
 							}
 							if (Best == SIZE_MAX || Score > BestScore)
 							{

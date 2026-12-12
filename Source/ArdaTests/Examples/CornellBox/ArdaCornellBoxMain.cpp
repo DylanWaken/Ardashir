@@ -174,7 +174,7 @@ namespace arda
 			    {ArdaBackendFeature::AccelerationStructure}};
 			if (!Options.mRenderer.mDenoisingPackage.empty())
 			{
-				Configuration.mCudaExecutionMode = EArdaCudaExecutionMode::ContextSwitch;
+				Configuration.mNativeInteropMode = EArdaNativeInteropMode::ContextSwitch;
 			}
 
 			ConfigureArdaExampleShaderCompiler();

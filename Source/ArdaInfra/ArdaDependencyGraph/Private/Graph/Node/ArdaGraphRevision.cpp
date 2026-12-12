@@ -225,87 +225,6 @@ namespace arda
 			    });
 			AppendEdit(eastl::move(Record));
 		}
-		const auto& BoundDevice = Combined->mCompile.mExecution->mDevice;
-		auto Device = BoundDevice ? BoundDevice : arda::GetDevice();
-		const auto CheckNative = [&](const FArdaImpl& Candidate) -> FArdaRHIStatus
-		{
-			for (const auto Handle : Candidate.mTopology.GetNodes())
-			{
-				const auto& Node = Candidate.mTopology.TryGetNode(Handle)->mPayload;
-				if (Node.mbCulled || !Node.mDefinition->mSelectNativeExecutionMode)
-				{
-					continue;
-				}
-				if (!Device)
-				{
-					return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState,
-					    ("Node '" + Node.mName + "' needs a target device to validate its native compute operand.")
-					        .c_str());
-				}
-				eastl::string Provider;
-				auto Selection =
-				    Node.mDefinition->mSelectNativeExecutionMode({Device, EArdaRHIQueueType::Graphics}, Provider);
-				if (!Selection && Candidate.mOptions.mbEnableAsyncCompute &&
-				    Device->IsQueueSupported(EArdaRHIQueueType::Compute) &&
-				    Device->GetFeatures()->Supports("queue.gpu-waits"))
-				{
-					Selection =
-					    Node.mDefinition->mSelectNativeExecutionMode({Device, EArdaRHIQueueType::Compute}, Provider);
-				}
-				if (!Selection)
-				{
-					Selection.mStatus.mMessage =
-					    "Node '" + Node.mName + "' (" + Node.mDefinition->mName + "): " + Selection.mStatus.mMessage;
-					return Selection.mStatus;
-				}
-			}
-			return {};
-		};
-		if (!Edit.mbArchiveRestore || BoundDevice)
-		{
-			auto NativeStatus = CheckNative(*Combined);
-			const bool bHasSubgraphs = BoundDevice &&
-			    eastl::any_of(Combined->mTopology.GetNodes().begin(),
-			        Combined->mTopology.GetNodes().end(),
-			        [&](auto Handle)
-			        {
-				        return bool(Combined->mTopology.TryGetNode(Handle)->mPayload.mDefinition->mExpand);
-			        });
-			if (!NativeStatus || bHasSubgraphs)
-			{
-				FArdaDependencyGraph Candidate;
-				Candidate.mImpl = CloneArdaGraphConstruction(*Combined, true);
-				Candidate.mImpl->mCompile.mExecution->mDevice = Device;
-				Candidate.mImpl->mCompiledResourceAliases =
-				    CollectResourceAliases(*Candidate.mImpl, Candidate.mImpl->mResourceGenerations);
-				Candidate.mImpl->mCompiledResourceRemaps = Candidate.mImpl->mResourceRemaps;
-				Candidate.mRevisions->mbBuilding = true;
-				Candidate.mRevisions->mResourceGenerations = Combined->mResourceGenerationSource;
-				if (auto Status = FArdaPreprocessor::PreprocessPending(Candidate); Status)
-				{
-					NativeStatus = CheckNative(*Candidate.mImpl);
-					if (NativeStatus && Device)
-					{
-						Combined->mAdmissionPreprocessed = Candidate.mImpl;
-					}
-				}
-			}
-			if (!NativeStatus)
-			{
-				return NativeStatus;
-			}
-			if (Device && !BoundDevice &&
-			    eastl::any_of(Combined->mTopology.GetNodes().begin(),
-			        Combined->mTopology.GetNodes().end(),
-			        [&](auto Handle)
-			        {
-				        return bool(
-				            Combined->mTopology.TryGetNode(Handle)->mPayload.mDefinition->mSelectNativeExecutionMode);
-			        }))
-			{
-				Combined->mCompile.mExecution->mDevice = Device;
-			}
-		}
 		RefreshConstructionKeys(*Combined);
 		State.mEditKeys.push_back(BuildArdaGraphConstructionKey(*Combined));
 		mImpl = eastl::move(Combined);
@@ -429,6 +348,68 @@ namespace arda
 		{
 			return Status;
 		}
+		// Revalidate native compute routes on revision cache hits so plugin unload or provider
+		// unregistration immediately rejects unavailable operands or triggers fresh route selection.
+		if (Selected && Selected->mCompile.mExecution && Selected->mCompile.mExecution->mDevice)
+		{
+			const auto& Device = Selected->mCompile.mExecution->mDevice;
+			const bool bGraphicsSupported = Device->IsQueueSupported(EArdaRHIQueueType::Graphics);
+			const bool bComputeEligible = Device->IsQueueSupported(EArdaRHIQueueType::Compute) &&
+			    (!bGraphicsSupported ||
+			        (Selected->mOptions.mbEnableAsyncCompute && Device->GetFeatures()->Supports("queue.gpu-waits")));
+			bool bNativeRouteChanged = false;
+			for (const auto Handle : Selected->mTopology.GetNodes())
+			{
+				const auto& Node = Selected->mTopology.TryGetNode(Handle)->mPayload;
+				if (Node.mbCulled || !Node.mDefinition || !Node.mDefinition->mSelectNativeExecutionMode)
+				{
+					continue;
+				}
+				const auto StateIt = Selected->mCompile.mNodes.find(Handle);
+				bool bAnySupported = false;
+				FArdaRHIStatus FirstError = FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
+				    "No eligible queue supports this native compute operand.");
+				for (const auto Queue : {EArdaRHIQueueType::Graphics, EArdaRHIQueueType::Compute})
+				{
+					if ((Queue == EArdaRHIQueueType::Graphics && !bGraphicsSupported) ||
+					    (Queue == EArdaRHIQueueType::Compute && !bComputeEligible))
+					{
+						continue;
+					}
+					eastl::string LiveProvider;
+					auto LiveSelection = Node.mDefinition->mSelectNativeExecutionMode({Device, Queue}, LiveProvider);
+					if (LiveSelection)
+					{
+						bAnySupported = true;
+					}
+					else if (FirstError.mCode == EArdaRHIResult::Unsupported ||
+					    LiveSelection.mStatus.mCode != EArdaRHIResult::Unsupported)
+					{
+						FirstError = LiveSelection.mStatus;
+					}
+					if (StateIt != Selected->mCompile.mNodes.end())
+					{
+						const auto& CachedRoute = StateIt->second.mNativeRoutes[GetArdaRHIQueueIndex(Queue)];
+						if (bool(LiveSelection) != bool(CachedRoute.mSelection) ||
+						    LiveProvider != CachedRoute.mProviderId ||
+						    (LiveSelection && LiveSelection.mValue != CachedRoute.mSelection.mValue))
+						{
+							bNativeRouteChanged = true;
+						}
+					}
+				}
+				if (!bAnySupported)
+				{
+					FirstError.mMessage =
+					    "Node '" + Node.mName + "' (" + Node.mDefinition->mName + "): " + FirstError.mMessage;
+					return FirstError;
+				}
+			}
+			if (bNativeRouteChanged)
+			{
+				Selected.reset();
+			}
+		}
 		// A revision switch must retire shared imports and mutable node state before another runtime uses them.
 		if (State.mPersistent && State.mPersistent != Selected)
 		{
@@ -452,24 +433,13 @@ namespace arda
 			}
 			Selected->mCompile.mRevision = State.mNextRevision - 1;
 			mImpl = Selected;
-			const auto& Admission = Restore.mOriginal->mAdmissionPreprocessed;
-			if (!bForceRecompile && Admission &&
-			    Admission->mCompile.mExecution->mDevice == Selected->mCompile.mExecution->mDevice)
+			auto Preprocessed = FArdaPreprocessor::Preprocess(*this);
+			if (!Preprocessed)
 			{
-				auto Preprocessed = CloneArdaGraphConstruction(*Admission, true);
-				Preprocessed->mCompilerSource = Selected->mCompilerSource;
-				Selected = eastl::move(Preprocessed);
+				mImpl = Draft;
+				return Preprocessed.mStatus;
 			}
-			else
-			{
-				auto Preprocessed = FArdaPreprocessor::Preprocess(*this);
-				if (!Preprocessed)
-				{
-					mImpl = Draft;
-					return Preprocessed.mStatus;
-				}
-				Selected = Preprocessed.mValue->mImpl;
-			}
+			Selected = Preprocessed.mValue->mImpl;
 			Selected->mCompile.mRevision = State.mNextRevision - 1;
 			mImpl = Selected;
 			FArdaInductorExecutionState Reuse;

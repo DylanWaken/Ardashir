@@ -38,7 +38,7 @@ namespace arda
 	namespace
 	{
 		constexpr uint64_t ArdaGraphArchiveMagic = 0x4850415247414452ull;
-		constexpr uint32_t ArdaGraphArchiveVersion = 5;
+		constexpr uint32_t ArdaGraphArchiveVersion = 6;
 
 		FArdaRHIStatus ArchiveInvalid(const char* Message)
 		{

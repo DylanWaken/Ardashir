@@ -170,10 +170,9 @@ namespace arda
 		{
 			return GraphInvalid("Telemetry requires EMA alpha in (0,1].");
 		}
-		if (O.mSearchMode > EArdaInductorSearchMode::Exhaustive || O.mObjective > EArdaInductorObjective::Memory ||
-		    O.mCudaGraphMode > EArdaCudaGraphMode::Require)
+		if (O.mSearchMode > EArdaInductorSearchMode::Exhaustive || O.mObjective > EArdaInductorObjective::Memory)
 		{
-			return GraphInvalid("Invalid Inductor scheduling or capture mode.");
+			return GraphInvalid("Invalid Inductor scheduling mode.");
 		}
 		mImpl->mOptions = O;
 		mImpl->mbPreprocessed = false;

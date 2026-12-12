@@ -46,7 +46,7 @@ namespace
 			ShutdownBackend();
 			auto Configuration = MakeArdaTestBackendConfiguration();
 			Configuration.mBackendName = "native-d3d12";
-			Configuration.mCudaExecutionMode = mCudaExecutionMode;
+			Configuration.mNativeInteropMode = mNativeInteropMode;
 			Configuration.mMessageCallback = &mDiagnostics;
 			Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
 			ASSERT_TRUE(ConfigureBackend(Configuration));
@@ -119,7 +119,7 @@ namespace
 			BufferDesc.mUsage = EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::UnorderedAccess |
 			    EArdaRHIBufferUsage::ShaderResource;
 			BufferDesc.mInitialState = EArdaRHIResourceState::UnorderedAccess;
-			BufferDesc.mbCudaInterop = bAppendCuda;
+			BufferDesc.mbExternalComputeInterop = bAppendCuda;
 			auto Buffer = mDevice->CreateBuffer(BufferDesc);
 			ASSERT_TRUE(Buffer) << Buffer.mStatus.mMessage.c_str();
 			Recording.mOutput = Buffer.mValue;
@@ -182,7 +182,7 @@ namespace
 				std::memcpy(Kernel.mParameters.data() + 8, &Bias, sizeof(Bias));
 				Kernel.mPatches.push_back({0, 0});
 				CudaDispatch.mKernels.push_back(eastl::move(Kernel));
-				const auto Cuda = Recording.mCommands->DispatchCuda(CudaDispatch);
+				const auto Cuda = DispatchArdaCuda(*Recording.mCommands, CudaDispatch);
 				ASSERT_TRUE(Cuda) << Cuda.mMessage.c_str();
 			}
 			ASSERT_TRUE(Recording.mCommands->Close());
@@ -211,7 +211,7 @@ namespace
 		FArdaRHIDeviceRef mDevice;
 		FArdaRHIBindingLayoutRef mLayout;
 		FArdaRHIWorkGraphPipelineRef mPipeline;
-		EArdaCudaExecutionMode mCudaExecutionMode = EArdaCudaExecutionMode::Automatic;
+		EArdaNativeInteropMode mNativeInteropMode = EArdaNativeInteropMode::Automatic;
 	};
 
 	class FArdaWorkGraphCudaSubmissionTest : public FArdaWorkGraphSubmissionTest
@@ -219,13 +219,13 @@ namespace
 	public:
 		FArdaWorkGraphCudaSubmissionTest()
 		{
-			mCudaExecutionMode = EArdaCudaExecutionMode::ContextSwitch;
+			mNativeInteropMode = EArdaNativeInteropMode::ContextSwitch;
 		}
 	};
 
 	TEST_F(FArdaWorkGraphCudaSubmissionTest, SegmentedCudaRetainsWorkGraphAndOrdersNextQueue)
 	{
-		const auto Capabilities = mDevice->GetCudaCapabilities();
+		const auto Capabilities = GetArdaCudaCapabilities(*mDevice);
 		if (!Capabilities)
 		{
 			GTEST_SKIP() << Capabilities.mUnavailableReason.c_str();

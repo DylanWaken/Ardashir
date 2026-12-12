@@ -8,9 +8,6 @@
 
 namespace arda
 {
-	struct FArdaCudaKernel;
-	struct FArdaProviderCudaBinding;
-
 	// ================================
 	// Provider command list interface
 	// ================================
@@ -19,26 +16,27 @@ namespace arda
 	{
 	public:
 		// ================================
-		// CUDA dispatch
+		// Extensions
 		// ================================
 
-		/** Records a nonempty CUDA batch on one stream, with one graphics handoff/capture.
-         * Bindings contain all views used by the ordered kernels and external calls. Each
-         * operation's patches reference this table. Validate and prepare every operation
-         * before enqueue/capture. External state must retire under its owning context;
-         * providers without external-call support must reject those operations explicitly.
-         */
-		virtual FArdaRHIStatus DispatchCuda(const eastl::vector<FArdaProviderCudaBinding>&,
-		    const eastl::vector<FArdaCudaKernel>&)
+		/** Query an optional provider command-list extension interface by its stable string ID. */
+		[[nodiscard]] virtual void* QueryExtension(const char* ExtensionId) noexcept
 		{
-			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Native CUDA recording is unavailable.");
+			(void)ExtensionId;
+			return nullptr;
+		}
+
+		[[nodiscard]] virtual const void* QueryExtension(const char* ExtensionId) const noexcept
+		{
+			(void)ExtensionId;
+			return nullptr;
 		}
 
 		// ================================
 		// Recording lifecycle
 		// ================================
 
-		/** Native recording state, queried before CUDA transitions are emitted. */
+		/** Native recording state, queried before external compute transitions are emitted. */
 		[[nodiscard]] virtual bool IsOpen() const noexcept
 		{
 			return false;

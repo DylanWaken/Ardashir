@@ -582,11 +582,11 @@ TEST(ArdaBackend, ExternalAndBorrowedD3D12DeviceAndResources)
 		FArdaTestResourceProvider ResProvider;
 		ResProvider.mBackendName = "native-d3d12";
 		ResProvider.mBuffer.mNativeObject = reinterpret_cast<uintptr_t>(NativeBuf.Get());
-		ResProvider.mBuffer.mNativeType = EArdaRHINativeResourceType::D3D12Resource;
+		ResProvider.mBuffer.mNativeTypeName = "d3d12.resource";
 		ResProvider.mBuffer.mBuffer = MakeBufferDesc(4096, EArdaRHIBufferUsage::None);
 		ResProvider.mBuffer.mLifetimeToken = Token;
 		ResProvider.mTexture.mNativeObject = reinterpret_cast<uintptr_t>(NativeTex.Get());
-		ResProvider.mTexture.mNativeType = EArdaRHINativeResourceType::D3D12Resource;
+		ResProvider.mTexture.mNativeTypeName = "d3d12.resource";
 		ResProvider.mTexture.mTexture =
 		    MakeTextureDesc(4, 4, EArdaRHIFormat::RGBA8UNorm, EArdaRHITextureUsage::ShaderResource);
 		ResProvider.mTexture.mLifetimeToken = Token;
@@ -619,7 +619,7 @@ TEST(ArdaBackend, ExternalAndBorrowedD3D12DeviceAndResources)
 		const ULONG BaseRefs = RefCount();
 		FArdaRHINativeTextureImportDesc Borrowed;
 		Borrowed.mNativeObject = reinterpret_cast<uintptr_t>(NativeTex.Get());
-		Borrowed.mNativeType = EArdaRHINativeResourceType::D3D12Resource;
+		Borrowed.mNativeTypeName = "d3d12.resource";
 		Borrowed.mOwnership = EArdaRHINativeOwnership::Borrowed;
 		Borrowed.mInitialState = EArdaRHIResourceState::Present;
 		Borrowed.mTexture = MakeTextureDesc(4, 4, EArdaRHIFormat::RGBA8UNorm, EArdaRHITextureUsage::RenderTarget);
@@ -631,6 +631,7 @@ TEST(ArdaBackend, ExternalAndBorrowedD3D12DeviceAndResources)
 		EXPECT_EQ(Imp0.mValue.Get(), Imp1.mValue.Get());
 		EXPECT_GT(RefCount(), BaseRefs);
 		Imp0.mValue = Imp1.mValue = nullptr;
+		Surviving->TrimDescriptorCaches();
 		Surviving->RunGarbageCollection();
 		EXPECT_EQ(RefCount(), BaseRefs);
 

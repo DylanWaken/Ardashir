@@ -101,10 +101,7 @@ namespace arda
 			return mError;
 		}
 
-		[[nodiscard]] FArdaNativeObject GetD3D12WindowHandle() const noexcept override;
-		[[nodiscard]] eastl::vector<const char*> GetVulkanInstanceExtensions() const override;
-		[[nodiscard]] FArdaNativeObject CreateVulkanSurface(FArdaNativeObject VulkanInstance,
-		    eastl::string& OutError) override;
+		[[nodiscard]] FArdaNativeWindowDesc GetNativeWindowDesc() const noexcept override;
 
 	private:
 		static void FramebufferSizeCallback(GLFWwindow* Window, int Width, int Height);

@@ -407,14 +407,42 @@ namespace arda
 				}
 				if (!Node.mbCulled && Node.mDefinition->mSelectNativeExecutionMode)
 				{
+					const bool bGraphicsSupported = Device->IsQueueSupported(EArdaRHIQueueType::Graphics);
+					const bool bComputeEligible = Device->IsQueueSupported(EArdaRHIQueueType::Compute) &&
+					    (!bGraphicsSupported ||
+					        (Graph.mOptions.mbEnableAsyncCompute &&
+					            Device->GetFeatures()->Supports("queue.gpu-waits")));
+					bool bAnyRouteSupported = false;
+					FArdaRHIStatus FirstError = FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
+					    "No eligible queue supports this native compute operand.");
 					for (const auto Queue : {EArdaRHIQueueType::Graphics, EArdaRHIQueueType::Compute})
 					{
-						auto& Route = State.mNativeRoutes[GetArdaRHIQueueIndex(Queue)];
-						if (Device->IsQueueSupported(Queue))
+						if (Queue == EArdaRHIQueueType::Graphics && !bGraphicsSupported)
 						{
-							Route.mSelection =
-							    Node.mDefinition->mSelectNativeExecutionMode({Device, Queue}, Route.mProviderId);
+							continue;
 						}
+						if (Queue == EArdaRHIQueueType::Compute && !bComputeEligible)
+						{
+							continue;
+						}
+						auto& Route = State.mNativeRoutes[GetArdaRHIQueueIndex(Queue)];
+						Route.mSelection =
+						    Node.mDefinition->mSelectNativeExecutionMode({Device, Queue}, Route.mProviderId);
+						if (Route.mSelection)
+						{
+							bAnyRouteSupported = true;
+						}
+						else if (FirstError.mCode == EArdaRHIResult::Unsupported ||
+						    Route.mSelection.mStatus.mCode != EArdaRHIResult::Unsupported)
+						{
+							FirstError = Route.mSelection.mStatus;
+						}
+					}
+					if (!bAnyRouteSupported)
+					{
+						FirstError.mMessage =
+						    "Node '" + Node.mName + "' (" + Node.mDefinition->mName + "): " + FirstError.mMessage;
+						return FirstError;
 					}
 				}
 			}

@@ -1,7 +1,6 @@
 /** Schedule search, resource budgets and execution telemetry configuration. */
 #pragma once
 
-#include "RHI/Scheduling/ArdaCudaGraph.h"
 #include "Inductor/Rules/ArdaInductorRules.h"
 #include <cstdint>
 
@@ -36,9 +35,8 @@ namespace arda
 		uint32_t mMaxSearchStates = 10000;
 		/** Independent transient pools. Imports, persistent resources and retained adapter storage are shared. */
 		uint32_t mFramesInFlight = 1;
-		EArdaCudaGraphMode mCudaGraphMode = EArdaCudaGraphMode::Prefer;
-		/** Relative cost of a graphics/CUDA boundary, in the same units as node cost hints. */
-		uint32_t mCudaHandoffCost = 8;
+		/** Relative cost of a graphics/native-compute boundary, in the same units as node cost hints. */
+		uint32_t mNativeHandoffCost = 8;
 		/** Cost of one auxiliary submission needed to activate or retire an aliased image. */
 		uint32_t mAliasSubmissionCost = 1;
 		/** Optional timestamp instrumentation. Collection polls only; unsupported queues omit samples. */

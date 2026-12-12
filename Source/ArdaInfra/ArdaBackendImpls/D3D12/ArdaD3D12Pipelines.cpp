@@ -229,28 +229,37 @@ namespace arda::d3d12_detail
 	{
 		auto* Shader = As<FArdaD3D12Shader>(Info.mComputeShader);
 		auto Pipeline = eastl::make_shared<FArdaD3D12Pipeline>();
-		eastl::vector<FArdaProviderObjectRef> NvapiLayouts;
+		eastl::vector<FArdaProviderObjectRef> ExtendedLayouts;
 		const auto& Extension = Info.mDesc.mExtension;
+		eastl::shared_ptr<const IArdaComputePipelineExtensionHandler> ExtensionHandler;
 		if (!Extension.mId.empty())
 		{
 			if (auto Status = CheckComputePipelineExtension(Extension); !Status)
 			{
 				return Fail<FArdaProviderObjectRef>(eastl::move(Status));
 			}
-			auto NvLayout = eastl::make_shared<FArdaD3D12BindingLayout>();
-			NvLayout->mDesc.mVisibility = EArdaRHIShaderStage::Compute;
-			NvLayout->mDesc.mRegisterSpace = Extension.mArguments[1];
-			NvLayout->mDesc.mItems.push_back({Extension.mArguments[0], 1, EArdaRHIBindingType::StructuredBufferUAV});
-			auto NvBinding = CreateBindingSet({}, NvLayout, {});
-			if (!NvBinding)
+			ExtensionHandler = FindArdaComputePipelineExtension("native-d3d12", Extension.mId.c_str());
+			if (!ExtensionHandler)
 			{
-				return NvBinding;
+				return Fail<FArdaProviderObjectRef>(FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
+				    "Compute pipeline extension handler is not registered."));
 			}
-			Pipeline->mNvapiBinding = eastl::static_pointer_cast<FArdaD3D12BindingSet>(NvBinding.mValue);
-			NvapiLayouts = Info.mBindingLayouts;
-			NvapiLayouts.push_back(eastl::move(NvLayout));
+			FArdaRHIBindingLayoutDesc HiddenDesc;
+			if (ExtensionHandler->GetHiddenBindingLayout(Extension, HiddenDesc))
+			{
+				auto HiddenLayout = eastl::make_shared<FArdaD3D12BindingLayout>();
+				HiddenLayout->mDesc = eastl::move(HiddenDesc);
+				auto HiddenBinding = CreateBindingSet({}, HiddenLayout, {});
+				if (!HiddenBinding)
+				{
+					return HiddenBinding;
+				}
+				Pipeline->mExtensionBinding = eastl::static_pointer_cast<FArdaD3D12BindingSet>(HiddenBinding.mValue);
+				ExtendedLayouts = Info.mBindingLayouts;
+				ExtendedLayouts.push_back(eastl::move(HiddenLayout));
+			}
 		}
-		auto Root = CreateRootSignature(Extension.mId.empty() ? Info.mBindingLayouts : NvapiLayouts,
+		auto Root = CreateRootSignature(ExtendedLayouts.empty() ? Info.mBindingLayouts : ExtendedLayouts,
 		    Pipeline->mLayoutItemCounts,
 		    Pipeline->mPushConstantRoots);
 		if (!Root)
@@ -261,10 +270,12 @@ namespace arda::d3d12_detail
 		D3D12_COMPUTE_PIPELINE_STATE_DESC Desc{};
 		Desc.pRootSignature = Pipeline->mRootSignature.Get();
 		Desc.CS = {Shader->mBytecode.data(), Shader->mBytecode.size()};
-		if (!Extension.mId.empty())
+		if (ExtensionHandler)
 		{
-			auto Status =
-			    FArdaD3D12Nvapi::Get().Create(mD3DDevice.Get(), Extension, Desc, Pipeline->mPipeline.GetAddressOf());
+			auto Status = ExtensionHandler->CreateNativePipeline(mD3DDevice.Get(),
+			    Extension,
+			    &Desc,
+			    Pipeline->mPipeline.GetAddressOf());
 			return Status ? FArdaProviderObjectResult{Pipeline, {}} : Fail<FArdaProviderObjectRef>(eastl::move(Status));
 		}
 		ARDA_D3D12_TRY_RET(FArdaProviderObjectRef,

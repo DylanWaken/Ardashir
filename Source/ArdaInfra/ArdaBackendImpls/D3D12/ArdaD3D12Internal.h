@@ -20,7 +20,7 @@
 #include <windows.h>
 #include <wrl/client.h>
 
-#include "../NVAPI/ArdaD3D12Nvapi.h"
+#include "RHI/Pipelines/ArdaRHIComputePipeline.h"
 
 #include <EASTL/algorithm.h>
 #include <EASTL/array.h>
@@ -180,7 +180,7 @@ namespace arda::d3d12_detail
 		return static_cast<D3D12_COMPARISON_FUNC>(static_cast<uint32_t>(Value) + 1);
 	}
 
-	class FArdaD3D12Texture : public IArdaProviderObject
+	class FArdaD3D12Texture : public IArdaProviderObject, public IArdaCudaResourceExtension
 	{
 	public:
 		const void* GetIdentity() const noexcept override
@@ -191,6 +191,20 @@ namespace arda::d3d12_detail
 		FArdaRHIMemoryAllocationInfo GetMemoryAllocationInfo() const noexcept override
 		{
 			return mHeap ? mHeap->GetMemoryAllocationInfo() : mMemoryAllocationInfo;
+		}
+
+		void* QueryExtension(const char* ExtensionId) noexcept override
+		{
+			return ExtensionId && std::strcmp(ExtensionId, ArdaCudaResourceExtensionId) == 0
+			    ? static_cast<IArdaCudaResourceExtension*>(this)
+			    : nullptr;
+		}
+
+		const void* QueryExtension(const char* ExtensionId) const noexcept override
+		{
+			return ExtensionId && std::strcmp(ExtensionId, ArdaCudaResourceExtensionId) == 0
+			    ? static_cast<const IArdaCudaResourceExtension*>(this)
+			    : nullptr;
 		}
 
 		FArdaCudaResourceInfo GetCudaResourceInfo() const noexcept override
@@ -227,7 +241,7 @@ namespace arda::d3d12_detail
 		FArdaD3D12SparseMappings mSparseMappings;
 	};
 
-	class FArdaD3D12Buffer final : public IArdaProviderObject
+	class FArdaD3D12Buffer final : public IArdaProviderObject, public IArdaCudaResourceExtension
 	{
 	public:
 		const void* GetIdentity() const noexcept override
@@ -238,6 +252,20 @@ namespace arda::d3d12_detail
 		FArdaRHIMemoryAllocationInfo GetMemoryAllocationInfo() const noexcept override
 		{
 			return mHeap ? mHeap->GetMemoryAllocationInfo() : mMemoryAllocationInfo;
+		}
+
+		void* QueryExtension(const char* ExtensionId) noexcept override
+		{
+			return ExtensionId && std::strcmp(ExtensionId, ArdaCudaResourceExtensionId) == 0
+			    ? static_cast<IArdaCudaResourceExtension*>(this)
+			    : nullptr;
+		}
+
+		const void* QueryExtension(const char* ExtensionId) const noexcept override
+		{
+			return ExtensionId && std::strcmp(ExtensionId, ArdaCudaResourceExtensionId) == 0
+			    ? static_cast<const IArdaCudaResourceExtension*>(this)
+			    : nullptr;
 		}
 
 		FArdaCudaResourceInfo GetCudaResourceInfo() const noexcept override
@@ -516,7 +544,7 @@ namespace arda::d3d12_detail
 		ComPtr<ID3D12PipelineState> mPipeline;
 		ComPtr<ID3D12RootSignature> mRootSignature;
 		eastl::vector<uint32_t> mLayoutItemCounts;
-		eastl::shared_ptr<FArdaD3D12BindingSet> mNvapiBinding;
+		eastl::shared_ptr<FArdaD3D12BindingSet> mExtensionBinding;
 		eastl::vector<uint32_t> mPushConstantRoots;
 		D3D12_PRIMITIVE_TOPOLOGY mTopology = D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
 	};
@@ -746,12 +774,26 @@ namespace arda::d3d12_detail
 
 	class FArdaD3D12ProviderDevice;
 
-	class FArdaD3D12CommandList final : public IArdaProviderCommandList
+	class FArdaD3D12CommandList final : public IArdaProviderCommandList, public IArdaCudaCommandListExtension
 	{
 	public:
 		bool IsOpen() const noexcept override
 		{
 			return mbOpen;
+		}
+
+		void* QueryExtension(const char* ExtensionId) noexcept override
+		{
+			return ExtensionId && std::strcmp(ExtensionId, ArdaCudaCommandListExtensionId) == 0
+			    ? static_cast<IArdaCudaCommandListExtension*>(this)
+			    : nullptr;
+		}
+
+		const void* QueryExtension(const char* ExtensionId) const noexcept override
+		{
+			return ExtensionId && std::strcmp(ExtensionId, ArdaCudaCommandListExtensionId) == 0
+			    ? static_cast<const IArdaCudaCommandListExtension*>(this)
+			    : nullptr;
 		}
 
 		FArdaRHIStatus DispatchCuda(const eastl::vector<FArdaProviderCudaBinding>&,
@@ -1096,7 +1138,7 @@ namespace arda::d3d12_detail
 		bool mbAutomaticBarriers = true;
 	};
 
-	class FArdaD3D12ProviderDevice final : public IArdaRHIProviderDevice
+	class FArdaD3D12ProviderDevice final : public IArdaRHIProviderDevice, public IArdaCudaDeviceExtension
 	{
 	public:
 		FArdaD3D12ProviderDevice(ComPtr<ID3D12Device> Device,
@@ -1106,10 +1148,10 @@ namespace arda::d3d12_detail
 		    std::filesystem::path PipelineCacheDirectory,
 		    IArdaDiagnosticCallback* DiagnosticCallback,
 		    eastl::shared_ptr<void> LifetimeToken,
-		    EArdaCudaExecutionMode CudaExecutionMode,
+		    EArdaNativeInteropMode NativeInteropMode,
 		    const FArdaAdapterInfo& Adapter)
-		    : mCudaExecutionMode(CudaExecutionMode),
-		      mbNvidiaAdapter(Adapter.mVendorId == 0x10de && !Adapter.mbSoftware),
+		    : mNativeInteropMode(NativeInteropMode),
+		      mAdapterVendorId(Adapter.mbSoftware ? 0u : Adapter.mVendorId),
 		      mbHardwareAdapter(!Adapter.mbSoftware),
 		      mD3DDevice(eastl::move(Device)),
 		      mQueue(eastl::move(GraphicsQueue)),
@@ -1130,17 +1172,21 @@ namespace arda::d3d12_detail
 
 		FArdaRHIStatus CheckComputePipelineExtension(const FArdaRHIComputePipelineExtension& Extension) const override
 		{
-			if (auto Status = CheckComputePipelineExtensionAvailability(Extension.mId.c_str()); !Status)
+			const auto Handler = FindArdaComputePipelineExtension("native-d3d12", Extension.mId.c_str());
+			if (!Handler || !Handler->IsAvailable() ||
+			    (Handler->GetRequiredVendorId() && Handler->GetRequiredVendorId() != mAdapterVendorId))
 			{
-				return Status;
+				return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
+				    "The selected D3D12 adapter and driver do not expose this compute pipeline extension.");
 			}
-			return FArdaD3D12Nvapi::Get().Check(mD3DDevice.Get(), Extension);
+			return Handler->Check(mD3DDevice.Get(), Extension);
 		}
 
 		FArdaRHIStatus CheckComputePipelineExtensionAvailability(const char* Id) const override
 		{
-			if (!Id || std::strcmp(Id, ArdaNvapiShaderExtensionId) != 0 || !mbNvidiaAdapter ||
-			    !FArdaD3D12Nvapi::Get().IsAvailable())
+			const auto Handler = FindArdaComputePipelineExtension("native-d3d12", Id);
+			if (!Handler || !Handler->IsAvailable() ||
+			    (Handler->GetRequiredVendorId() && Handler->GetRequiredVendorId() != mAdapterVendorId))
 			{
 				return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
 				    "The selected D3D12 adapter and driver do not expose this compute pipeline extension.");
@@ -1149,6 +1195,30 @@ namespace arda::d3d12_detail
 		}
 
 		TArdaRHIResult<FArdaRHIDiagnosticSnapshot> CaptureDiagnosticSnapshot() const override;
+
+		void* QueryExtension(const char* ExtensionId) noexcept override
+		{
+			return ExtensionId && std::strcmp(ExtensionId, ArdaCudaDeviceExtensionId) == 0
+			    ? static_cast<IArdaCudaDeviceExtension*>(this)
+			    : nullptr;
+		}
+
+		const void* QueryExtension(const char* ExtensionId) const noexcept override
+		{
+			return ExtensionId && std::strcmp(ExtensionId, ArdaCudaDeviceExtensionId) == 0
+			    ? static_cast<const IArdaCudaDeviceExtension*>(this)
+			    : nullptr;
+		}
+
+		FArdaRHIStatus ValidateExternalComputeTexture(const FArdaRHITextureDesc& Desc) const override
+		{
+			return ValidateArdaCudaTextureForCapabilities(Desc, mCudaCapabilities);
+		}
+
+		FArdaRHIStatus ValidateExternalComputeBuffer(const FArdaRHIBufferDesc& Desc) const override
+		{
+			return ValidateArdaCudaBufferForCapabilities(Desc, mCudaCapabilities);
+		}
 
 		FArdaCudaCapabilities GetCudaCapabilities() const override
 		{
@@ -1164,14 +1234,14 @@ namespace arda::d3d12_detail
 			return mCapabilities;
 		}
 
-		EArdaRHINativeResourceType GetTextureImportType() const noexcept override
+		const char* GetTextureImportTypeName() const noexcept override
 		{
-			return EArdaRHINativeResourceType::D3D12Resource;
+			return "d3d12.resource";
 		}
 
-		EArdaRHINativeResourceType GetBufferImportType() const noexcept override
+		const char* GetBufferImportTypeName() const noexcept override
 		{
-			return EArdaRHINativeResourceType::D3D12Resource;
+			return "d3d12.resource";
 		}
 
 		FArdaProviderObjectResult CreateTexture(const FArdaRHITextureDesc&) override;
@@ -1314,8 +1384,8 @@ namespace arda::d3d12_detail
 
 		eastl::shared_ptr<IArdaCudaContext> mCudaContext;
 		FArdaCudaCapabilities mCudaCapabilities;
-		EArdaCudaExecutionMode mCudaExecutionMode;
-		const bool mbNvidiaAdapter;
+		EArdaNativeInteropMode mNativeInteropMode;
+		const uint32_t mAdapterVendorId;
 		const bool mbHardwareAdapter;
 		std::mutex mExecutionMutex;
 

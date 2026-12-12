@@ -113,10 +113,9 @@ namespace arda
 		}
 		if (!mSettings.mDenoisingPackage.empty())
 		{
-			if (!mDevice->GetCudaCapabilities())
+			if (!mDevice->GetFeatures()->Supports("native-compute.cuda"))
 			{
-				mError = "The denoising example requires CUDA graphics interoperability: ";
-				mError += mDevice->GetCudaCapabilities().mUnavailableReason;
+				mError = "The denoising example requires CUDA graphics interoperability.";
 				return false;
 			}
 			auto Loaded = FArdaGraphPackage::Load(mSettings.mDenoisingPackage);
@@ -463,7 +462,7 @@ namespace arda
 		FArdaRHIBufferDesc Storage;
 		Storage.mByteSize = uint64_t(Width) * Height * 3 * sizeof(float);
 		Storage.mStructureStride = sizeof(float);
-		Storage.mbCudaInterop = true;
+		Storage.mbExternalComputeInterop = true;
 		Storage.mUsage = EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::ShaderResource |
 		    EArdaRHIBufferUsage::UnorderedAccess;
 		const auto Input = AllocateBuffer(Edit, Storage, "Cornell noisy HDR tensor");
@@ -530,7 +529,7 @@ namespace arda
 		eastl::vector<FArdaGraphPackageBinding> Bindings;
 		FArdaRHIBufferDesc Storage;
 		Storage.mStructureStride = sizeof(float);
-		Storage.mbCudaInterop = true;
+		Storage.mbExternalComputeInterop = true;
 		Storage.mUsage = EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::ShaderResource |
 		    EArdaRHIBufferUsage::UnorderedAccess;
 		// Both model outputs are views in one exported allocation. Preserve that storage identity.
@@ -877,7 +876,7 @@ namespace arda
 					History.mDebugName = "Cornell temporal denoising history";
 					History.mByteSize = PixelCount * 38 * sizeof(float);
 					History.mStructureStride = sizeof(float);
-					History.mbCudaInterop = true;
+					History.mbExternalComputeInterop = true;
 					History.mUsage = EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::ShaderResource |
 					    EArdaRHIBufferUsage::UnorderedAccess;
 					for (auto& Slot : mTemporalHistory)

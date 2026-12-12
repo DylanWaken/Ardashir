@@ -251,7 +251,7 @@ namespace arda::d3d12_detail
 		{
 			Resource.Flags |= D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
 		}
-		if (HasAnyFlags(Desc.mUsage, EArdaRHITextureUsage::UnorderedAccess) || Desc.mbCudaInterop)
+		if (HasAnyFlags(Desc.mUsage, EArdaRHITextureUsage::UnorderedAccess) || Desc.mbExternalComputeInterop)
 		{
 			Resource.Flags |= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
 		}
@@ -268,7 +268,7 @@ namespace arda::d3d12_detail
 		Resource.MipLevels = 1;
 		Resource.SampleDesc.Count = 1;
 		Resource.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-		if (HasAnyFlags(Desc.mUsage, EArdaRHIBufferUsage::UnorderedAccess) || Desc.mbCudaInterop)
+		if (HasAnyFlags(Desc.mUsage, EArdaRHIBufferUsage::UnorderedAccess) || Desc.mbExternalComputeInterop)
 		{
 			Resource.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
 		}

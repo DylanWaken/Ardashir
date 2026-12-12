@@ -1,19 +1,15 @@
 #include "CUDA/ArdaNativeCudaProvider.h"
 #include "../ArdaNativeResourceCopies.h"
 
-#include "ArdaNativeCudaCompiler.h"
 #include "RHI/Device/ArdaRHIDevice.h"
 #include "RHI/Resources/ArdaCudaTextureBuffer.h"
 #include <cstring>
-#include <mutex>
-#include <unordered_map>
 
 namespace arda
 {
 	namespace
 	{
-		using FArdaCudaModeCheck = FArdaRHIStatus (*)(const char* Backend, EArdaCudaLaunchMode Mode);
-		constexpr char CudaCppFormat[] = "cuda-cpp";
+		using FArdaCudaModeCheck = FArdaRHIStatus (*)(EArdaCudaLaunchMode Mode);
 		constexpr char CudaLinkedFormat[] = "cuda-linked";
 
 		struct FArdaCudaWorkPlan
@@ -34,15 +30,11 @@ namespace arda
 			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, Message);
 		}
 
-		FArdaRHIStatus CheckCudaInGraphicsMode(const char* Backend, EArdaCudaLaunchMode Mode)
+		FArdaRHIStatus CheckCudaInGraphicsMode(EArdaCudaLaunchMode Mode)
 		{
-			const bool bD3D12 =
-			    Mode == EArdaCudaLaunchMode::D3D12CiG && Backend && std::strcmp(Backend, "native-d3d12") == 0;
-			const bool bVulkan =
-			    Mode == EArdaCudaLaunchMode::VulkanCiG && Backend && std::strcmp(Backend, "native-vulkan") == 0;
-			if (!bD3D12 && !bVulkan)
+			if (Mode != EArdaCudaLaunchMode::D3D12CiG && Mode != EArdaCudaLaunchMode::VulkanCiG)
 			{
-				return Unsupported("CUDA in Graphics requires a qualified CiG context for this graphics API.");
+				return Unsupported("CUDA in Graphics requires a qualified CiG context for this graphics device.");
 			}
 			return {};
 		}
@@ -59,9 +51,7 @@ namespace arda
 
 		FArdaRHIStatus CheckCudaAbi(const FArdaNativeOperandDesc& Operand, const FArdaNativeCudaSourceDesc& Source)
 		{
-			const auto* Schema = Source.mEntry ? Source.mEntry->GetModuleKernel()
-			    : !Source.mCudaCpp.empty()     ? &Source.mModuleKernel
-			                                   : nullptr;
+			const auto* Schema = Source.mEntry ? Source.mEntry->GetModuleKernel() : nullptr;
 			const auto Signature = Source.mEntry ? Source.mEntry->GetSignature() : FArdaCudaKernelSignature{};
 			const size_t Size = Schema ? Schema->mParameterSize : Signature.mSize;
 			const size_t Alignment = Schema ? Schema->mParameterAlignment : Signature.mAlignment;
@@ -122,47 +112,19 @@ namespace arda
 				return mFormat;
 			}
 
-			TArdaRHIResult<eastl::shared_ptr<const IArdaCudaKernelEntry>> ResolveEntry(uint32_t DeviceCapability) const
+			TArdaRHIResult<eastl::shared_ptr<const IArdaCudaKernelEntry>> ResolveEntry() const
 			{
-				if (mDesc.mCudaCpp.empty())
+				if (!mDesc.mEntry)
 				{
-					return {mDesc.mEntry, {}};
+					return {{}, Unsupported("CUDA source does not contain a precompiled module kernel entry.")};
 				}
-				const auto Target = mDesc.mComputeCapability ? mDesc.mComputeCapability : DeviceCapability;
-				if (!FArdaCudaArchitecture{Target}.Supports(DeviceCapability))
-				{
-					return {{}, Unsupported("The CUDA C++ target does not support the device's CUDA capability.")};
-				}
-
-				std::lock_guard Lock(mMutex);
-				if (const auto Cached = mCompiledEntries.find(Target); Cached != mCompiledEntries.end())
-				{
-					return {Cached->second, {}};
-				}
-				auto Image = CompileArdaNativeCudaSource(mDesc.mCudaCpp, Target);
-				if (!Image)
-				{
-					return {{}, eastl::move(Image.mStatus)};
-				}
-				auto Module = CreateArdaCudaModule(eastl::move(Image.mValue));
-				if (!Module)
-				{
-					return {{}, eastl::move(Module.mStatus)};
-				}
-				auto Entry = CreateArdaCudaModuleKernel(eastl::move(Module.mValue), mDesc.mModuleKernel);
-				if (Entry)
-				{
-					mCompiledEntries.emplace(Target, Entry.mValue);
-				}
-				return Entry;
+				return {mDesc.mEntry, {}};
 			}
 
 			const FArdaNativeCudaSourceDesc mDesc;
 
 		private:
 			const char* const mFormat;
-			mutable std::mutex mMutex;
-			mutable std::unordered_map<uint32_t, eastl::shared_ptr<const IArdaCudaKernelEntry>> mCompiledEntries;
 		};
 
 		class FArdaNativeCudaWork final : public IArdaNativePreparedWork
@@ -190,7 +152,7 @@ namespace arda
 			FArdaRHIStatus Record(IArdaRHICommandList& Commands) const override
 			{
 				auto Status = CheckCommandList(Commands);
-				return Status ? Commands.DispatchCuda(mPlan->mDispatch) : Status;
+				return Status ? DispatchArdaCuda(Commands, mPlan->mDispatch) : Status;
 			}
 
 			const eastl::shared_ptr<const FArdaCudaWorkPlan> mPlan;
@@ -228,10 +190,6 @@ namespace arda
 				    {ArdaNativeCudaSurfaceCategory, EArdaRHIResourceType::Texture}};
 				mDesc.mGraphicsApis = eastl::move(GraphicsApis);
 				mDesc.mSourceFormats = {CudaLinkedFormat, "ptx", "cubin"};
-				if (HasArdaNativeCudaCompiler())
-				{
-					mDesc.mSourceFormats.push_back(CudaCppFormat);
-				}
 			}
 
 			const FArdaNativeProviderDesc& GetDesc() const noexcept override
@@ -241,7 +199,7 @@ namespace arda
 
 			TArdaRHIResult<FArdaNativeProviderSupport> ProbeDevice(const IArdaRHIDevice& Device) const override
 			{
-				auto Capabilities = Device.GetCudaCapabilities();
+				auto Capabilities = GetArdaCudaCapabilities(Device);
 				if (auto Status = CheckDeviceMode(Device, Capabilities); !Status)
 				{
 					return {{}, eastl::move(Status)};
@@ -251,30 +209,48 @@ namespace arda
 				const auto Mode = Capabilities.mLaunchMode == EArdaCudaLaunchMode::D3D12CiG
 				    ? EArdaNativeExecutionMode::Direct
 				    : EArdaNativeExecutionMode::ContextSwitching;
-				return {{Mode,
-				            HasArdaNativeCudaCompiler(),
-				            eastl::make_shared<FArdaNativeCudaDeviceContext>(*this, Device, eastl::move(Capabilities))},
-				    {}};
+				FArdaNativeProviderSupport Support;
+				Support.mMode = Mode;
+				Support.mComputeArch = Capabilities.mComputeCapability;
+				Support.mMaxThreadsPerBlock = Capabilities.mMaxThreadsPerBlock;
+				Support.mMaxSharedMemoryBytes = Capabilities.mMaxSharedMemoryBytes;
+				Support.mFeatures.Add("native-compute.cuda", 1);
+				Support.mFeatures.Add("native-compute.cuda.compute-capability", Capabilities.mComputeCapability);
+				Support.mFeatures.Add("native-compute.cuda.max-threads-per-block", Capabilities.mMaxThreadsPerBlock);
+				Support.mFeatures.Add("native-compute.cuda.max-shared-memory-bytes",
+				    Capabilities.mMaxSharedMemoryBytes);
+				Support.mFeatures.Add("native-compute.cuda.surfaces", Capabilities.mbSurfaceAccess ? 1 : 0);
+				Support.mFeatures.Add("native-compute.cuda.layered-surfaces",
+				    Capabilities.mbLayeredSurfaceAccess ? 1 : 0);
+				Support.mFeatures.Add("native-compute.cuda.launch-modes",
+				    uint64_t{1} << static_cast<uint32_t>(Capabilities.mLaunchMode));
+				if (mDesc.mId == ArdaNativeCudaInGraphicsProviderId)
+				{
+					Support.mFeatures.Add("native-compute.cuda.cig", 1);
+				}
+				Support.mContext =
+				    eastl::make_shared<FArdaNativeCudaDeviceContext>(*this, Device, eastl::move(Capabilities));
+				return {eastl::move(Support), {}};
 			}
 
 			void ConfigureBuffer(FArdaRHIBufferDesc& Desc) const override
 			{
-				Desc.mbCudaInterop = true;
+				Desc.mbExternalComputeInterop = true;
 			}
 
 			void ConfigureTexture(FArdaRHITextureDesc& Desc) const override
 			{
-				Desc.mbCudaInterop = true;
+				Desc.mbExternalComputeInterop = true;
 			}
 
 			TArdaRHIResult<eastl::shared_ptr<const IArdaNativeKernelSource>> LoadKernel(
 			    const FArdaNativeKernelBinary& Binary,
 			    const FArdaNativeKernelLayout& Layout) const override
 			{
-				const bool bSource = Binary.mFormat == CudaCppFormat;
-				if (!bSource && Binary.mFormat != "ptx" && Binary.mFormat != "cubin")
+				if (Binary.mFormat != "ptx" && Binary.mFormat != "cubin")
 				{
-					return {{}, Unsupported("CUDA kernel libraries support PTX, cubin and CUDA C++ payloads.")};
+					return {{},
+					    Unsupported("CUDA native compute provider requires precompiled PTX or cubin payloads.")};
 				}
 				if (Binary.mBytes.empty())
 				{
@@ -312,26 +288,13 @@ namespace arda
 					}
 				}
 
-				if (bSource)
+				Desc.mModule.mFormat =
+				    Binary.mFormat == "ptx" ? EArdaCudaModuleFormat::Ptx : EArdaCudaModuleFormat::Cubin;
+				Desc.mModule.mImage = Binary.mBytes;
+				Desc.mModule.mBuild.mIdentity = "ArdaNativeComputePlugin";
+				for (const uint32_t Target : Binary.mAttributes)
 				{
-					if (Binary.mAttributes.size() > 1 ||
-					    (!Binary.mAttributes.empty() && (!(Binary.mAttributes[0] >> 1) || (Binary.mAttributes[0] & 1))))
-					{
-						return {{}, Invalid("CUDA C++ accepts at most one compatible target architecture.")};
-					}
-					Desc.mComputeCapability = Binary.mAttributes.empty() ? 0 : Binary.mAttributes[0] >> 1;
-					Desc.mCudaCpp.assign(reinterpret_cast<const char*>(Binary.mBytes.data()), Binary.mBytes.size());
-				}
-				else
-				{
-					Desc.mModule.mFormat =
-					    Binary.mFormat == "ptx" ? EArdaCudaModuleFormat::Ptx : EArdaCudaModuleFormat::Cubin;
-					Desc.mModule.mImage = Binary.mBytes;
-					Desc.mModule.mBuild.mIdentity = "ArdaNativeKernelLibrary";
-					for (const uint32_t Target : Binary.mAttributes)
-					{
-						Desc.mModule.mBuild.mArchitectures.push_back({Target >> 1, bool(Target & 1)});
-					}
+					Desc.mModule.mBuild.mArchitectures.push_back({Target >> 1, bool(Target & 1)});
 				}
 				return CreateArdaNativeCudaSource(eastl::move(Desc));
 			}
@@ -384,7 +347,12 @@ namespace arda
 				if (Desc.mEntry)
 				{
 					const auto* Module = Desc.mEntry->GetModule();
-					for (const auto& Target : Desc.mEntry->GetBuildInfo().mArchitectures)
+					const auto& Archs = Desc.mEntry->GetBuildInfo().mArchitectures;
+					if (Archs.empty())
+					{
+						return {};
+					}
+					for (const auto& Target : Archs)
 					{
 						const bool bVirtual =
 						    Module && Module->GetDesc().mFormat == EArdaCudaModuleFormat::Ptx && !Target.mbExact;
@@ -396,12 +364,7 @@ namespace arda
 					}
 					return Unsupported("No compiled kernel artifact supports this CUDA architecture.");
 				}
-				const auto Target = Desc.mComputeCapability ? Desc.mComputeCapability : Capabilities.mComputeCapability;
-				if (!FArdaCudaArchitecture{Target}.Supports(Capabilities.mComputeCapability))
-				{
-					return Unsupported("The CUDA C++ target does not support the device's CUDA capability.");
-				}
-				return CheckArdaNativeCudaCompilerTarget(Target);
+				return Unsupported("CUDA source requires a precompiled module entry.");
 			}
 
 			EArdaRHIResourceState GetRequiredState(const FArdaNativeResourceSlot&) const override
@@ -424,8 +387,8 @@ namespace arda
 				}
 				const auto& Capabilities = Support.mValue;
 
-				const auto Info = View.mResource->GetCudaResourceInfo();
-				if (const auto* Buffer = dynamic_cast<const IArdaRHIBuffer*>(View.mResource.Get()))
+				const auto Info = GetArdaCudaResourceInfo(*View.mResource);
+				if (const auto* Buffer = View.mResource ? View.mResource->AsBuffer() : nullptr)
 				{
 					const auto& Desc = Buffer->GetDesc();
 					const auto& Range = View.mBufferRange;
@@ -441,7 +404,7 @@ namespace arda
 					            GetRequiredState(Slot)},
 					    {}};
 				}
-				if (const auto* Texture = dynamic_cast<const IArdaRHITexture*>(View.mResource.Get()))
+				if (const auto* Texture = View.mResource ? View.mResource->AsTexture() : nullptr)
 				{
 					const auto& Desc = Texture->GetDesc();
 					if (View.mMipLevel >= Desc.mMipLevels)
@@ -505,7 +468,7 @@ namespace arda
 					Dispatch.mBindings.push_back({View.mResource, Slot.mAccess, View.mBufferRange, View.mMipLevel});
 				}
 
-				auto Entry = CudaSource->ResolveEntry(Capabilities.mComputeCapability);
+				auto Entry = CudaSource->ResolveEntry();
 				if (!Entry)
 				{
 					return {{}, eastl::move(Entry.mStatus)};
@@ -537,6 +500,18 @@ namespace arda
 					}
 				}
 				return {eastl::make_shared<FArdaNativeCudaWork>(eastl::move(Plan)), {}};
+			}
+
+			FArdaRHIStatus PrepareDefaultGraphicsToNative(const FArdaNativeConversionContext& Context,
+			    FArdaNativeConversion& Conversion) const override
+			{
+				return PrepareArdaCudaGraphicsToNative(Context, Conversion);
+			}
+
+			FArdaRHIStatus PrepareDefaultNativeToGraphics(const FArdaNativeConversionContext& Context,
+			    FArdaNativeConversion& Conversion) const override
+			{
+				return PrepareArdaCudaNativeToGraphics(Context, Conversion);
 			}
 
 			FArdaRHIStatus RecordBatch(IArdaRHICommandList& Commands,
@@ -575,7 +550,7 @@ namespace arda
 						Dispatch.mKernels.front().mGraphBatch = Batch;
 					}
 				}
-				return Commands.DispatchCudaSequence(Dispatches);
+				return DispatchArdaCudaSequence(Commands, Dispatches);
 			}
 
 		private:
@@ -589,7 +564,7 @@ namespace arda
 					return {Snapshot->mCapabilities,
 					    CheckCudaQueue(Snapshot->mCapabilities.mLaunchMode, Context.mQueue)};
 				}
-				auto Capabilities = Context.mDevice->GetCudaCapabilities();
+				auto Capabilities = GetArdaCudaCapabilities(*Context.mDevice);
 				if (auto Status = CheckDeviceMode(*Context.mDevice, Capabilities); !Status)
 				{
 					return {{}, eastl::move(Status)};
@@ -598,14 +573,13 @@ namespace arda
 				return {eastl::move(Capabilities), eastl::move(Status)};
 			}
 
-			FArdaRHIStatus CheckDeviceMode(const IArdaRHIDevice& Device,
-			    const FArdaCudaCapabilities& Capabilities) const
+			FArdaRHIStatus CheckDeviceMode(const IArdaRHIDevice&, const FArdaCudaCapabilities& Capabilities) const
 			{
 				if (!Capabilities)
 				{
 					return Unsupported(Capabilities.mUnavailableReason.c_str());
 				}
-				return mCheckMode ? mCheckMode(Device.GetBackendName(), Capabilities.mLaunchMode) : FArdaRHIStatus{};
+				return mCheckMode ? mCheckMode(Capabilities.mLaunchMode) : FArdaRHIStatus{};
 			}
 
 			FArdaNativeProviderDesc mDesc;
@@ -629,7 +603,7 @@ namespace arda
 			{
 				return {{}, UnsupportedCopy("CUDA stages a linear buffer or a surface.")};
 			}
-			if (const auto* Texture = dynamic_cast<const IArdaRHITexture*>(Graphics.mResource.Get()))
+			if (const auto* Texture = Graphics.mResource ? Graphics.mResource->AsTexture() : nullptr)
 			{
 				if (Texture->GetDesc().mArraySize != 1)
 				{
@@ -683,7 +657,7 @@ namespace arda
 	{
 		if (GraphicsApis.empty())
 		{
-			GraphicsApis = {"native-d3d12", "native-vulkan"};
+			GraphicsApis = {"*"};
 		}
 		return eastl::make_shared<FArdaNativeCudaProvider>(ArdaNativeCudaProviderId,
 		    eastl::move(GraphicsApis),
@@ -693,13 +667,27 @@ namespace arda
 	eastl::shared_ptr<const IArdaNativeComputeProvider> CreateArdaNativeCudaInGraphicsProvider()
 	{
 		return eastl::make_shared<FArdaNativeCudaProvider>(ArdaNativeCudaInGraphicsProviderId,
-		    eastl::vector<eastl::string>{"native-d3d12", "native-vulkan"},
+		    eastl::vector<eastl::string>{"*"},
 		    CheckCudaInGraphicsMode);
+	}
+
+	namespace
+	{
+		EArdaNativePluginStatus SelectTransferPluginKernel(const FArdaNativePluginSelectInputV1* Input,
+		    FArdaNativePluginSelectionV1* OutSelection)
+		{
+			if (!Input || !OutSelection)
+			{
+				return EArdaNativePluginStatus::InvalidArgument;
+			}
+			OutSelection->mBinaryIndex = 0;
+			OutSelection->mLaunch = Input->mDefaultLaunch;
+			return EArdaNativePluginStatus::Ok;
+		}
 	}
 
 	FArdaRHIStatus RegisterArdaCudaNativeComputeProvider(FArdaNativeComputeRegistry& Registry)
 	{
-		// Model transfer commands refer to these provider-supplied packaged operands.
 		static constexpr uint8_t TransferKernels[] = {
 #include "ArdaModelTransferLibrary.inl"
 		};
@@ -709,7 +697,124 @@ namespace arda
 			return Assets;
 		}
 		static const auto Provider = CreateArdaNativeCudaProvider({"*"});
-		return Registry.RegisterProvider(Provider);
+		if (auto Status = Registry.RegisterProvider(Provider); !Status)
+		{
+			return Status;
+		}
+
+		static const auto FillBinary =
+		    FindArdaNativeKernelBinary({"arda-model-transfers-v1", "cuda", "fill", "fill-v1"});
+		static const auto CopyBinary =
+		    FindArdaNativeKernelBinary({"arda-model-transfers-v1", "cuda", "copy", "copy-v1"});
+		if (!FillBinary)
+		{
+			return FillBinary.mStatus;
+		}
+		if (!CopyBinary)
+		{
+			return CopyBinary.mStatus;
+		}
+
+		static const char* const Providers[] = {ArdaNativeCudaInGraphicsProviderId, ArdaNativeCudaProviderId};
+		static const char* const FillFunctionalities[] = {"buffer-fill", "memory-transfer"};
+		static const char* const CopyFunctionalities[] = {"buffer-copy", "memory-transfer"};
+
+		static const FArdaNativePluginSlotDescV1 FillSlots[] = {
+		    {"Destination", EArdaNativePluginResourceKind::Buffer, EArdaNativePluginAccess::Write, 0, nullptr}};
+		static const FArdaNativePluginArgLayoutV1 FillArgs[] = {{0, 8, 8, EArdaNativePluginArgKind::Buffer},
+		    {8, 8, 8, EArdaNativePluginArgKind::Value},
+		    {16, 4, 4, EArdaNativePluginArgKind::Value}};
+		static const FArdaNativePluginBinaryDescV1 FillBinaries[] = {{"fill.ptx",
+		    "*",
+		    FillBinary.mValue->mFormat.c_str(),
+		    50,
+		    0,
+		    FillBinary.mValue->mEntryPoint.c_str(),
+		    FillBinary.mValue->mBytes.data(),
+		    FillBinary.mValue->mBytes.size(),
+		    FillBinary.mValue->mAttributes.data(),
+		    static_cast<uint32_t>(FillBinary.mValue->mAttributes.size())}};
+
+		static const FArdaNativePluginSlotDescV1 CopySlots[] = {
+		    {"Source", EArdaNativePluginResourceKind::Buffer, EArdaNativePluginAccess::Read, 0, nullptr},
+		    {"Destination", EArdaNativePluginResourceKind::Buffer, EArdaNativePluginAccess::Write, 0, nullptr}};
+		static const FArdaNativePluginArgLayoutV1 CopyArgs[] = {{0, 8, 8, EArdaNativePluginArgKind::Buffer},
+		    {8, 8, 8, EArdaNativePluginArgKind::Buffer},
+		    {16, 8, 8, EArdaNativePluginArgKind::Value}};
+		static const FArdaNativePluginBinaryDescV1 CopyBinaries[] = {{"copy.ptx",
+		    "*",
+		    CopyBinary.mValue->mFormat.c_str(),
+		    50,
+		    0,
+		    CopyBinary.mValue->mEntryPoint.c_str(),
+		    CopyBinary.mValue->mBytes.data(),
+		    CopyBinary.mValue->mBytes.size(),
+		    CopyBinary.mValue->mAttributes.data(),
+		    static_cast<uint32_t>(CopyBinary.mValue->mAttributes.size())}};
+
+		static const FArdaNativePluginOperatorDescV1 Operators[] = {{"arda.runtime.fill.v1",
+		                                                                "CUDA Runtime Fill",
+		                                                                "Fill a linear GPU buffer with a 32-bit word.",
+		                                                                "fill-v1",
+		                                                                FillFunctionalities,
+		                                                                2,
+		                                                                24,
+		                                                                8,
+		                                                                FillSlots,
+		                                                                1,
+		                                                                FillArgs,
+		                                                                3,
+		                                                                nullptr,
+		                                                                0,
+		                                                                nullptr,
+		                                                                0,
+		                                                                nullptr,
+		                                                                0,
+		                                                                0,
+		                                                                Providers,
+		                                                                2,
+		                                                                FillBinaries,
+		                                                                1,
+		                                                                SelectTransferPluginKernel,
+		                                                                nullptr,
+		                                                                0,
+		                                                                nullptr},
+		    {"arda.runtime.copy.v1",
+		        "CUDA Runtime Copy",
+		        "Copy a linear GPU buffer region.",
+		        "copy-v1",
+		        CopyFunctionalities,
+		        2,
+		        24,
+		        8,
+		        CopySlots,
+		        2,
+		        CopyArgs,
+		        3,
+		        nullptr,
+		        0,
+		        nullptr,
+		        0,
+		        nullptr,
+		        0,
+		        0,
+		        Providers,
+		        2,
+		        CopyBinaries,
+		        1,
+		        SelectTransferPluginKernel,
+		        nullptr,
+		        0,
+		        nullptr}};
+
+		static const FArdaNativeComputePluginDescriptorV1 Plugin{ARDA_NATIVE_COMPUTE_PLUGIN_ABI_VERSION,
+		    sizeof(FArdaNativeComputePluginDescriptorV1),
+		    "arda.builtin.cuda-transfers",
+		    "1.0.0",
+		    Operators,
+		    2,
+		    nullptr};
+		return Registry.RegisterPlugin(&Plugin);
 	}
 
 	FArdaRHIStatus RegisterArdaCiGNativeComputeProvider(FArdaNativeComputeRegistry& Registry)
@@ -718,24 +823,13 @@ namespace arda
 		return Registry.RegisterProvider(Provider);
 	}
 
-	void AddArdaNativeCudaVariants(FArdaNativeOperandDesc& Operand, FArdaNativeKernelVariant Variant)
-	{
-		auto CiG = Variant;
-		CiG.mProviderId = ArdaNativeCudaInGraphicsProviderId;
-		CiG.mName += ".cig";
-		Operand.mVariants.push_back(eastl::move(CiG));
-		Variant.mProviderId = ArdaNativeCudaProviderId;
-		Operand.mVariants.push_back(eastl::move(Variant));
-	}
-
 	TArdaRHIResult<eastl::shared_ptr<const IArdaNativeKernelSource>> CreateArdaNativeCudaSource(
 	    FArdaNativeCudaSourceDesc Desc)
 	{
 		const bool bModule = !Desc.mModule.mImage.empty();
-		const bool bSource = !Desc.mCudaCpp.empty();
-		if (int(bool(Desc.mEntry)) + int(bModule) + int(bSource) != 1)
+		if (int(bool(Desc.mEntry)) + int(bModule) != 1)
 		{
-			return {{}, Invalid("CUDA source requires exactly one linked entry, module image, or C++ source.")};
+			return {{}, Invalid("CUDA source requires exactly one precompiled module image or linked entry.")};
 		}
 
 		const char* Format = CudaLinkedFormat;
@@ -756,18 +850,6 @@ namespace arda
 		if (const auto* Module = Desc.mEntry ? Desc.mEntry->GetModule() : nullptr)
 		{
 			Format = Module->GetDesc().mFormat == EArdaCudaModuleFormat::Ptx ? "ptx" : "cubin";
-		}
-		if (bSource)
-		{
-			if (Desc.mCudaCpp.find('\0') != eastl::string::npos)
-			{
-				return {{}, Invalid("CUDA C++ source contains a null byte.")};
-			}
-			if (auto Status = ValidateArdaCudaModuleKernelDesc(Desc.mModuleKernel); !Status)
-			{
-				return {{}, eastl::move(Status)};
-			}
-			Format = CudaCppFormat;
 		}
 		return {eastl::make_shared<FArdaNativeCudaSource>(eastl::move(Desc), Format), {}};
 	}

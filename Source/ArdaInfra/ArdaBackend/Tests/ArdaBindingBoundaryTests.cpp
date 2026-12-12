@@ -33,9 +33,9 @@ namespace
 	protected:
 		virtual const char* GetBackendName() const = 0;
 
-		virtual EArdaCudaExecutionMode GetCudaExecutionMode() const
+		virtual EArdaNativeInteropMode GetNativeInteropMode() const
 		{
-			return EArdaCudaExecutionMode::Automatic;
+			return EArdaNativeInteropMode::Automatic;
 		}
 
 		void SetUp() override
@@ -43,7 +43,7 @@ namespace
 			ShutdownBackend();
 			auto Config = MakeArdaTestBackendConfiguration();
 			Config.mBackendName = GetBackendName();
-			Config.mCudaExecutionMode = GetCudaExecutionMode();
+			Config.mNativeInteropMode = GetNativeInteropMode();
 			Config.mMessageCallback = &mDiagnostics;
 			Config.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
 			Config.mPipelineCacheDirectory.clear();
@@ -363,15 +363,15 @@ namespace
 	class FArdaD3D12CudaPushConstantBoundaryTest : public FArdaD3D12PushConstantBoundaryTest
 	{
 	protected:
-		EArdaCudaExecutionMode GetCudaExecutionMode() const override
+		EArdaNativeInteropMode GetNativeInteropMode() const override
 		{
-			return EArdaCudaExecutionMode::ContextSwitch;
+			return EArdaNativeInteropMode::ContextSwitch;
 		}
 	};
 
 	TEST_F(FArdaD3D12CudaPushConstantBoundaryTest, ReplayDropsConstantsOnlyWhenPipelineIdentityChanges)
 	{
-		const auto Cuda = mDevice->GetCudaCapabilities();
+		const auto Cuda = GetArdaCudaCapabilities(*mDevice);
 		if (!Cuda)
 		{
 			GTEST_SKIP() << Cuda.mUnavailableReason.c_str();
@@ -420,7 +420,7 @@ namespace
 
 		auto CudaDesc = MakeBufferDesc(sizeof(uint32_t),
 		    EArdaRHIBufferUsage::ShaderResource | EArdaRHIBufferUsage::UnorderedAccess);
-		CudaDesc.mbCudaInterop = true;
+		CudaDesc.mbExternalComputeInterop = true;
 		auto CudaBuf = mDevice->CreateBuffer(CudaDesc);
 		ASSERT_TRUE(CudaBuf);
 		eastl::vector<FArdaCudaDispatch> Seq;
@@ -444,11 +444,11 @@ namespace
 			    EXPECT_TRUE(Cmd.SetComputeState(States[0]));
 			    Cmd.SetPushConstants(Previous, sizeof(Previous));
 			    EXPECT_TRUE(Cmd.SetComputeState(States[1]));
-			    EXPECT_TRUE(Cmd.DispatchCudaSequence(Seq));
+			    EXPECT_TRUE(DispatchArdaCudaSequence(Cmd, Seq));
 			    Cmd.SetPushConstants(&Value, sizeof(Value));
 			    Cmd.Dispatch(1, 1, 1);
 			    EXPECT_TRUE(Cmd.SetComputeState(States[1]));
-			    EXPECT_TRUE(Cmd.DispatchCudaSequence(Seq));
+			    EXPECT_TRUE(DispatchArdaCudaSequence(Cmd, Seq));
 			    Cmd.Dispatch(1, 1, 1);
 		    }));
 		auto OutVals = ReadbackBuffer<uint32_t>(*mDevice, *Output, 1);

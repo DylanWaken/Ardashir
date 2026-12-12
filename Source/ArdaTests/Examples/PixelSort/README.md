@@ -5,80 +5,79 @@ native compute operand, and draws the result to the swap chain. The sort uses a
 qualified CUDA radix kernel or an HLSL compute fallback. Resize the window to
 change sorting direction while the noise keeps evolving.
 
-The example uses **ArdaBackend**, **ArdaDependencyGraph**, and the optional
-**PixelSortKernels** packaging target. It uses Win32 for the window, WIC for optional
-PNG captures, and Vulkan headers for surface creation. Build it through the
-repository's root CMake project.
+The example uses **ArdaBackend** and **ArdaDependencyGraph** with zero CUDA or Vulkan
+headers in the host application. Win32 handles window creation via
+`FArdaNativeWindowDesc` and WIC handles optional PNG captures. Build the host
+executable through the repository's root CMake project (no CUDA compiler discovery
+required), and optionally build the standalone external multi-arch plugin DLL in
+[Plugin/CMakeLists.txt](Plugin/CMakeLists.txt).
 
 ## Follow the modular implementation
 
-1. [CMakeLists.txt](CMakeLists.txt) builds CUDA cubins, packages their entry points into
-   `arda-pixel-sort.ardakernels`, and deploys the package and shader assets beside the executable.
-2. [ArdaPixelSortNodes.h](Public/Nodes/ArdaPixelSortNodes.h) includes individual
-   upload, noise, sort, present and readback classes. Each has a matching `.cpp`
-   under `Private/Nodes` implementing its hooks on `TArdaNodeDefinition`. Declarative
-   node parameter schemas declare resource dependencies and shader bindings.
-   The base owns registration, invocation and state lifetime; each node prepares its own operation. The
-   [noise node](Private/Nodes/ArdaPixelSortAuxiliaryNodes.cpp) owns its HLSL entry,
-   layout and pipeline settings; the [sort node](Private/Nodes/ArdaPixelSortSortNode.cpp)
-   invokes the registered operand through the generic native node hooks. It binds
-   the declared graph textures and samples the current settings during preparation.
-   Shared shader-file loading is a private utility.
-   Graph parameters retain prepared device state; the renderer needs no library
-   initialization and invokes exported callables such as `PixelSortSort(Edit, Parameters)`.
-   Each header declares its callable with `ARDA_DECLARE_GRAPH_NODE`; its `.cpp`
-   supplies the matching `ARDA_DEFINE_GRAPH_NODE` exactly once.
-3. [ArdaPixelSortOperand.h](Public/Nodes/ArdaPixelSortOperand.h) and
-   [ArdaPixelSortOperand.cpp](Private/Nodes/ArdaPixelSortOperand.cpp) define the shared
-   resource and parameter contracts, register both routes, and select launch geometry.
-   The [kernel layout header](Public/Nodes/ArdaPixelSortKernelParameters.h) is shared
-   with the CUDA source.
-4. [ArdaPixelSortKernels.cu](Private/Nodes/ArdaPixelSortKernels.cu) implements the
-   compiled radix variants. [ArdaPixelSort.hlsl](Private/Nodes/Shaders/ArdaPixelSort.hlsl)
-   supplies the producer, compute fallback, and presentation stages.
+1. [CMakeLists.txt](CMakeLists.txt) builds `PixelSort.exe` with pure C++17 and deploys
+   the HLSL shaders and DXC compiler beside the executable—never invoking `nvcc`.
+2. [Plugin/CMakeLists.txt](Plugin/CMakeLists.txt) is an independent external CMake
+   project that compiles [Plugin/ArdaPixelSortKernels.cu](Plugin/ArdaPixelSortKernels.cu)
+   into multi-architecture cubins (`sm_86`, `sm_89`, `sm_120`, etc.) and exports the
+   versioned `ArdaGetNativeComputePluginV1` C-ABI descriptor from
+   [Plugin/ArdaPixelSortPlugin.cpp](Plugin/ArdaPixelSortPlugin.cpp). Architecture
+   matching and landscape/portrait (512-px row vs 1024-px column) fastest-kernel
+   selection live entirely inside the plugin DLL.
+3. [ArdaPixelSortNodes.h](Public/Nodes/ArdaPixelSortNodes.h) includes individual
+   upload, noise, sort, present and readback classes on `TArdaNodeDefinition`. The
+   [sort node](Private/Nodes/ArdaPixelSortSortNode.cpp) invokes the registered operand
+   through the generic native node hooks without knowing whether an external CUDA plugin
+   or the HLSL compute fallback will execute.
+4. [ArdaPixelSortOperand.h](Public/Nodes/ArdaPixelSortOperand.h) and
+   [ArdaPixelSortOperand.cpp](Private/Nodes/ArdaPixelSortOperand.cpp) load an optional
+   external `ArdaPixelSortPlugin.dll` via `LoadPlugin()` and attach the HLSL compute
+   shader fallback ([ArdaPixelSort.hlsl](Private/Nodes/Shaders/ArdaPixelSort.hlsl)) onto
+   the shared operand contract.
 5. [PixelSortRenderer.cpp](PixelSortRenderer.cpp) allocates/binds typed graph resources through
    `FArdaGraphEdit`, invokes operations, updates frame inputs, submits, and presents. It also
    owns the independent CPU sort oracle and PNG output.
 6. [PixelSortMain.cpp](PixelSortMain.cpp) and [PixelSortWindow.cpp](PixelSortWindow.cpp)
-   connect the backend to the native window and release graph references before resize.
+   connect the backend to the native window via `IArdaWindowSurface::GetNativeWindowDesc()`
+   and accept `--plugin <path>` to load an external multi-arch plugin DLL.
 
 The [shared example layout](../README.md) explains adding more registered nodes.
 
 ## Build
 
-Use a Visual Studio developer PowerShell with CMake 3.24+ and Ninja. For native
-CUDA kernels, install the NVIDIA CUDA toolkit and Python 3.8+, then select an architecture for the GPU that will run the
-application; `120` below targets SM 12.0. CUDA-in-graphics needs CUDA 13.3+ headers
-and a supporting driver. Ordinary context mode uses the backend's CUDA 12+
-external-memory path. The selected nvcc must support the requested targets.
+### 1. Build PixelSort (pure C++, zero CUDA compiler discovery)
+
+Use a Visual Studio developer PowerShell with CMake 3.24+ and Ninja:
 
 ```powershell
 cmake -S . -B build/pixel-sort -G Ninja -DCMAKE_BUILD_TYPE=Release `
-  -DARDASHIR_ENABLE_CUDA=ON -DARDASHIR_BUILD_CUDA_KERNELS=ON `
-  -DARDASHIR_BUILD_PIXEL_SORT=ON -DARDASHIR_BUILD_TESTS=OFF `
-  -DARDASHIR_BUILD_RHI_TEST=OFF -DARDASHIR_BUILD_ARDG_EXAMPLE=OFF `
-  -DARDASHIR_BUILD_CORNELL_BOX=OFF `
-  -DCMAKE_CUDA_COMPILER="C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v13.3/bin/nvcc.exe" `
-  -DARDASHIR_CUDA_ARCHITECTURES="120"
+  -DARDASHIR_ENABLE_CUDA=ON -DARDASHIR_BUILD_PIXEL_SORT=ON `
+  -DARDASHIR_BUILD_TESTS=OFF -DARDASHIR_BUILD_RHI_TEST=OFF `
+  -DARDASHIR_BUILD_ARDG_EXAMPLE=OFF -DARDASHIR_BUILD_CORNELL_BOX=OFF
 cmake --build build/pixel-sort --target PixelSort
-build/pixel-sort/Source/ArdaTests/Examples/PixelSort/PixelSort.exe --backend d3d12
+build/pixel-sort/Source/ArdaTests/Examples/PixelSort/PixelSort.exe --backend vulkan
 ```
 
-`CMAKE_CUDA_COMPILER` pins nvcc for this build directory. Alternatively set
-`CUDACXX` before the first Ninja configure, or use an installed Visual Studio
-CUDA toolset. Use a fresh build directory when changing toolchains. The root
-build finds nvcc when `ARDASHIR_BUILD_CUDA_KERNELS` is enabled.
-See [CUDA interop & `.ardakernels`](../../../../Docs/stories/04-native-compute-and-unreal.html#cuda-interop).
+Without an external plugin DLL, `PixelSort.exe` automatically runs its HLSL compute
+shader fallback on both Vulkan and D3D12. For a shader-only build without CUDA driver
+interop, pass `-DARDASHIR_ENABLE_CUDA=OFF`.
 
-For a shader-only executable, configure with `ARDASHIR_BUILD_PIXEL_SORT=ON`,
-`ARDASHIR_ENABLE_CUDA=OFF`, and `ARDASHIR_BUILD_CUDA_KERNELS=OFF`.
-`ARDASHIR_BACKEND_D3D12` and
-`ARDASHIR_BACKEND_VULKAN` choose which native providers to link.
+### 2. Build the external multi-architecture CUDA plugin DLL (optional)
 
-For several GPUs use, for example, `-DARDASHIR_CUDA_ARCHITECTURES="80;120"`.
-Each architecture produces one native cubin with both entry points. The
-packaging manifest exposes each entry to CUDA and CiG. See the
-[`.ardakernels` archive format](../../../../Docs/stories/04-native-compute-and-unreal.html#native-compute-routes).
+Build `Source/ArdaTests/Examples/PixelSort/Plugin` independently with any CUDA toolkit
+and target any list of SM architectures (`86;89;120`, etc.):
+
+```powershell
+cmake -S Source/ArdaTests/Examples/PixelSort/Plugin -B build/pixel-sort-plugin -G Ninja `
+  -DARDA_PIXEL_SORT_CUDA_ARCHITECTURES="86;89;120"
+cmake --build build/pixel-sort-plugin
+build/pixel-sort/Source/ArdaTests/Examples/PixelSort/PixelSort.exe `
+  --plugin build/pixel-sort-plugin/ArdaPixelSortPlugin.dll `
+  --backend vulkan --cuda-mode auto --require-cuda
+```
+
+If `ArdaPixelSortPlugin.dll` is placed beside `PixelSort.exe`, it is loaded
+automatically without needing `--plugin`. See the
+[External Native Compute Plugin walkthrough](../../../../Docs/stories/04-native-compute-and-unreal.html#native-compute-routes).
 
 ## Run and interact
 
@@ -195,10 +194,12 @@ HLSL shader can run the same sort when the requested mode allows it.
 [Provider selection](../../../../Docs/stories/04-native-compute-and-unreal.html#native-compute-routes) ·
 [Resource handoffs](../../../../Docs/stories/04-native-compute-and-unreal.html#cuda-interop)
 
-The nvcc translation unit exports `ArdaPixelSortRows` and
-`ArdaPixelSortColumns`. Both entry points take two surface handles followed by
-width, height, channel, and threshold. The registry checks architecture support,
-and each variant's selection callback accepts its orientation.
+The external `ArdaPixelSortPlugin.dll` exports `ArdaPixelSortRows` and
+`ArdaPixelSortColumns` across its packaged SM binaries (`sm_86`, `sm_89`, `sm_120`).
+Both entry points take two surface handles followed by width, height, channel, and
+threshold. Inside the plugin's `mSelectKernel` callback, the plugin itself matches the
+device's compute architecture and chooses the optimal kernel and launch geometry from
+the runtime image dimensions:
 
 - **Width ≥ height:** `RadixSort<128, false>`, 128 threads, four pixels per
   thread, 512-pixel row tiles. Grid = `(ceil(width/512), height, 1)`.
@@ -282,9 +283,11 @@ This development example compiles/caches its **HLSL graphics shaders** on first
 use in `.arda-cache/PixelSort` beside the executable, so that directory must be
 writable. A distribution can prebuild and ship those graphics artifacts.
 
-The optional CUDA kernels are compiled and statically linked during the build.
-Native execution requires a compatible NVIDIA driver and a compiled image for
-the GPU. The compute shader uses the regular shader compiler and artifact cache.
+The optional native CUDA kernels ship in the external `ArdaPixelSortPlugin.dll`
+loaded via `--plugin <path>` (or auto-loaded from beside `PixelSort.exe`). Native
+execution requires a compatible NVIDIA driver and a matching SM cubin inside the
+plugin. Without the plugin, the compute shader fallback runs via the regular shader
+compiler and artifact cache.
 
 For the underlying primitives see NVIDIA's
 [warp intrinsics](https://developer.nvidia.com/blog/using-cuda-warp-level-primitives/)

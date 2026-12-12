@@ -14,14 +14,14 @@ namespace arda
 			return Capabilities;
 		}
 
-		EArdaRHINativeResourceType GetTextureImportType() const noexcept override
+		const char* GetTextureImportTypeName() const noexcept override
 		{
-			return EArdaRHINativeResourceType::BackendDefined;
+			return "unreal-rhi.texture";
 		}
 
-		EArdaRHINativeResourceType GetBufferImportType() const noexcept override
+		const char* GetBufferImportTypeName() const noexcept override
 		{
-			return EArdaRHINativeResourceType::BackendDefined;
+			return "unreal-rhi.buffer";
 		}
 
 		FArdaProviderObjectResult CreateTexture(const FArdaRHITextureDesc& Desc) override

@@ -757,7 +757,7 @@ namespace arda::d3d12_detail
 		const FArdaAccelStructTracking Tracking = ReadTrackedAccelStructState(mAccelStructStates, AccelStruct);
 		FArdaRHINativeResourceState Snapshot;
 		Snapshot.mState = Tracking.mState;
-		Snapshot.mNativeType = EArdaRHINativeResourceType::D3D12AccelerationStructure;
+		Snapshot.mNativeTypeName = "d3d12.acceleration-structure";
 		Snapshot.mPrimaryState = D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE;
 		Snapshot.mbKnown = true;
 		Snapshot.mbNativeCompatible = HasAnyFlags(Tracking.mState, EArdaRHIResourceState::AccelStructRead) ||

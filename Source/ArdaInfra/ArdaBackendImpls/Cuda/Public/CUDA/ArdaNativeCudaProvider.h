@@ -26,59 +26,46 @@ namespace arda
 	 */
 	void UseArdaNativeCudaResources(FArdaNativeOperand& Operand);
 
-	/** Exactly one trusted linked entry, module image, or CUDA C++ translation unit. */
+	/** Precompiled external CUDA binary (PTX or cubin) and ABI schema loaded by the CUDA provider. */
 	struct FArdaNativeCudaSourceDesc
 	{
-		/** Linked entry with build-profile metadata and architecture coverage. */
+		/** Linked or pre-resolved binary entry with target architecture metadata. */
 		eastl::shared_ptr<const IArdaCudaKernelEntry> mEntry;
-		/** Owned PTX or cubin image and its target metadata. */
+		/** Owned PTX or cubin binary image and target metadata. */
 		FArdaCudaModuleDesc mModule;
-		/** CUDA C++ translation unit to compile with NVRTC during preparation. */
-		eastl::string mCudaCpp;
-		/** ABI for a module image or NVRTC source. Use an extern "C" entry for a stable source symbol. */
+		/** ABI for the binary module image. */
 		FArdaCudaModuleKernelDesc mModuleKernel;
-		/** CUDA C++ native target. Zero compiles for the selected device. */
-		uint32_t mComputeCapability = 0;
 		/** Maps neutral resource slots to CUDA parameter locations. */
 		eastl::vector<FArdaCudaParameterPatch> mPatches;
 	};
 
 	/**
 	 * Construct a CUDA provider for the named graphics modules.
-	 * @param GraphicsApis Exact registered backend names. An empty list selects native-d3d12 and native-vulkan.
+	 * @param GraphicsApis Exact registered backend names, or empty for wildcard "*" (any CUDA-capable device).
 	 * @return Provider for devices with CUDA capabilities and CUDA command recording.
 	 */
 	[[nodiscard]] eastl::shared_ptr<const IArdaNativeComputeProvider> CreateArdaNativeCudaProvider(
 	    eastl::vector<eastl::string> GraphicsApis = {});
 
 	/**
-	 * Require D3D12 CiG on a graphics list or Vulkan CiG on a graphics/compute list.
-	 * @return Provider for the native-d3d12 and native-vulkan modules. A context-switch device is ineligible.
+	 * Require CUDA in Graphics on a qualified device. A context-switch-only device is ineligible.
 	 */
 	[[nodiscard]] eastl::shared_ptr<const IArdaNativeComputeProvider> CreateArdaNativeCudaInGraphicsProvider();
 
 	/**
 	 * Register the linked CUDA implementation for any graphics backend with qualified CUDA support.
-	 * Kernel libraries use "ptx", "cubin", or "cuda-cpp". PTX and cubin attributes encode
-	 * each target as (compute capability << 1) | exact. CUDA C++ accepts one optional compatible
-	 * target whose low bit is clear. Buffer and surface arguments map to resource slots in argument order.
+	 * External plugins supply precompiled "ptx" or "cubin" binaries. Attributes encode each target
+	 * as (compute capability << 1) | exact. Buffer and surface arguments map to resource slots in argument order.
 	 */
 	[[nodiscard]] FArdaRHIStatus RegisterArdaCudaNativeComputeProvider(FArdaNativeComputeRegistry& Registry);
 	/** Register the linked implementation that requires CUDA in Graphics. */
 	[[nodiscard]] FArdaRHIStatus RegisterArdaCiGNativeComputeProvider(FArdaNativeComputeRegistry& Registry);
 
 	/**
-	 * Add the same CUDA kernel and launch policy for two execution routes, trying CiG first.
-	 * @param Operand Operand that will own both variants.
-	 * @param Variant CUDA source, unique name and optional launch policy. The CiG variant adds ".cig" to the name.
-	 */
-	void AddArdaNativeCudaVariants(FArdaNativeOperandDesc& Operand, FArdaNativeKernelVariant Variant);
-
-	/**
-	 * Validate one CUDA source descriptor and keep ownership of the source.
-	 * @param Desc Exactly one linked entry, external call, module image, or CUDA C++ translation unit, plus its patches.
-	 * @return Source for a native variant or failure status.
-	 * @errors InvalidArgument for multiple or missing source choices, embedded null bytes, or malformed CUDA argument metadata.
+	 * Validate one precompiled CUDA binary descriptor and keep ownership of the source.
+	 * @param Desc Exactly one precompiled module image or linked entry, plus its patches.
+	 * @return Source for a native plugin binary or failure status.
+	 * @errors InvalidArgument for missing/duplicate source choices or malformed CUDA argument metadata.
 	 */
 	[[nodiscard]] TArdaRHIResult<eastl::shared_ptr<const IArdaNativeKernelSource>> CreateArdaNativeCudaSource(
 	    FArdaNativeCudaSourceDesc Desc);

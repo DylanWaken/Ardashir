@@ -70,6 +70,7 @@ namespace arda::detail
 	class FArdaRHIDeviceImpl final : public FArdaResource, public IArdaRHIDevice
 	{
 		const eastl::string mBackendName;
+		const eastl::string mShaderBinaryFormat;
 
 	public:
 		const char* GetBackendName() const noexcept override
@@ -77,14 +78,27 @@ namespace arda::detail
 			return mBackendName.c_str();
 		}
 
-		FArdaCudaCapabilities GetCudaCapabilities() const override
+		const char* GetShaderBinaryFormat() const noexcept override
 		{
-			return mDevice->GetCudaCapabilities();
+			return mShaderBinaryFormat.c_str();
 		}
 
-		explicit FArdaRHIDeviceImpl(eastl::shared_ptr<IArdaRHIProviderDevice> Device, eastl::string BackendName = {})
+		void* QueryExtension(const char* ExtensionId) noexcept override
+		{
+			return mDevice ? mDevice->QueryExtension(ExtensionId) : nullptr;
+		}
+
+		const void* QueryExtension(const char* ExtensionId) const noexcept override
+		{
+			return mDevice ? mDevice->QueryExtension(ExtensionId) : nullptr;
+		}
+
+		explicit FArdaRHIDeviceImpl(eastl::shared_ptr<IArdaRHIProviderDevice> Device,
+		    eastl::string BackendName = {},
+		    eastl::string ShaderBinaryFormat = {})
 		    : FArdaResource(EArdaRHIResourceType::Device, "RHIDevice", this),
 		      mBackendName(eastl::move(BackendName)),
+		      mShaderBinaryFormat(eastl::move(ShaderBinaryFormat)),
 		      mLifetimeTracker(eastl::make_shared<FArdaLifetimeTracker>()),
 		      mDevice(eastl::move(Device)),
 		      mFeatures(mDevice->GetCapabilities().GetBackendFeatureList()),
@@ -114,7 +128,7 @@ namespace arda::detail
 
 		FArdaBackendFeatureListRef GetFeatures() const override
 		{
-			return mFeatures;
+			return ResolveDeviceFeatures(mFeatures);
 		}
 
 		const FArdaRHICapabilities& GetCapabilities() const noexcept override
@@ -286,8 +300,8 @@ namespace arda::detail
 		TArdaRHIResult<uint64_t> FinishCommandListSubmission(FArdaCommandList& CommandList,
 		    TArdaRHIResult<uint64_t> Submitted);
 
-		FArdaRHIStatus ValidateCudaTextureAccess(const FArdaRHITextureDesc& Desc) const;
-		FArdaRHIStatus ValidateCudaBufferAccess(const FArdaRHIBufferDesc& Desc) const;
+		FArdaRHIStatus ValidateExternalComputeTextureAccess(const FArdaRHITextureDesc& Desc) const;
+		FArdaRHIStatus ValidateExternalComputeBufferAccess(const FArdaRHIBufferDesc& Desc) const;
 
 		template <typename Resource>
 		bool IsOwned(const TArdaRHIRef<Resource>& Ref) const noexcept
@@ -335,7 +349,7 @@ namespace arda::detail
 		TArdaRHIResult<Ref> ImportNativeResource(const ImportDesc& Desc,
 		    const Descriptor& ResourceDescriptor,
 		    TArdaDescriptorCache<ImportDesc, Ref>& Cache,
-		    EArdaRHINativeResourceType NativeType,
+		    const char* NativeTypeName,
 		    ImportOperation Import,
 		    QueryOperation GetRequirements)
 		{
@@ -345,9 +359,9 @@ namespace arda::detail
 			{
 				return Failure<Ref>(Invalid("Known native allocation metadata requires identity and capacity."));
 			}
-			if (ResourceDescriptor.mbCudaInterop)
+			if (ResourceDescriptor.mbExternalComputeInterop)
 			{
-				return UnsupportedResult<Ref>("CUDA sharing requires a backend-created allocation.");
+				return UnsupportedResult<Ref>("External compute sharing requires a backend-created allocation.");
 			}
 			if (!Desc.mNativeObject)
 			{
@@ -366,7 +380,7 @@ namespace arda::detail
 			{
 				return Failure<Ref>(eastl::move(Status));
 			}
-			if (Desc.mNativeType != NativeType)
+			if (NativeTypeName && NativeTypeName[0] && Desc.mNativeTypeName != NativeTypeName)
 			{
 				return UnsupportedResult<Ref>(bTexture
 				        ? "Native texture type does not match the selected backend module."

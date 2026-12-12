@@ -161,8 +161,8 @@ namespace arda
 		bool mbUseClearValue = false;
 		/** Stores the debug name. */
 		eastl::string mDebugName;
-		/** Request CUDA-compatible native allocation; unsupported descriptors fail creation. */
-		bool mbCudaInterop = false;
+		/** Request external native-compute-compatible allocation; unsupported descriptors fail creation. */
+		bool mbExternalComputeInterop = false;
 
 		bool operator==(const FArdaRHITextureDesc& O) const noexcept;
 	};
@@ -193,6 +193,16 @@ namespace arda
 	class IArdaRHITexture : public virtual IArdaRHIResource
 	{
 	public:
+		[[nodiscard]] IArdaRHITexture* AsTexture() noexcept override
+		{
+			return this;
+		}
+
+		[[nodiscard]] const IArdaRHITexture* AsTexture() const noexcept override
+		{
+			return this;
+		}
+
 		[[nodiscard]] virtual const FArdaRHITextureDesc& GetDesc() const noexcept = 0;
 
 		/** Returns the physical identity. */

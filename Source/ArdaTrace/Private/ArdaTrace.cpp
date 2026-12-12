@@ -35,12 +35,14 @@ namespace arda
 			std::mutex mMutex;
 			std::ofstream mStream;
 			eastl::atomic<bool> mbActive{false};
+			eastl::atomic<std::uint32_t> mSinkCount{0};
 			eastl::atomic<std::uint32_t> mChannels{static_cast<std::uint32_t>(EArdaTraceChannel::All)};
 			eastl::atomic<std::uint64_t> mGeneration{0};
 			eastl::atomic<std::uint32_t> mNextThreadId{static_cast<std::uint32_t>(EArdaUTraceTid::Bias)};
 			eastl::unordered_map<eastl::string, std::uint32_t> mNameIds;
 			eastl::vector<eastl::string> mNamesById;
 			eastl::vector<eastl::shared_ptr<FArdaThreadBuffer>> mThreadBuffers;
+			eastl::vector<eastl::shared_ptr<IArdaTraceSink>> mSinks;
 			eastl::string mError;
 		};
 
@@ -425,6 +427,69 @@ namespace arda
 			}
 			return Id;
 		}
+
+		void SnapshotSinksAndName(FArdaTraceState& State,
+		    std::uint32_t NameId,
+		    eastl::vector<eastl::shared_ptr<IArdaTraceSink>>& OutSinks,
+		    eastl::string* OutName = nullptr)
+		{
+			std::lock_guard<std::mutex> Lock(State.mMutex);
+			OutSinks = State.mSinks;
+			if (OutName)
+			{
+				if (NameId > 0 && NameId <= State.mNamesById.size())
+				{
+					*OutName = State.mNamesById[NameId - 1u];
+				}
+				else
+				{
+					*OutName = "<unnamed>";
+				}
+			}
+		}
+	}
+
+	bool RegisterTraceSink(eastl::shared_ptr<IArdaTraceSink> Sink)
+	{
+		if (!Sink || !Sink->GetSinkId() || Sink->GetSinkId()[0] == '\0')
+		{
+			return false;
+		}
+		auto& State = GetState();
+		std::lock_guard<std::mutex> Lock(State.mMutex);
+		const char* SinkId = Sink->GetSinkId();
+		for (auto& Existing : State.mSinks)
+		{
+			if (Existing && Existing->GetSinkId() && std::strcmp(Existing->GetSinkId(), SinkId) == 0)
+			{
+				Existing = eastl::move(Sink);
+				State.mSinkCount.store(static_cast<std::uint32_t>(State.mSinks.size()), eastl::memory_order_release);
+				return true;
+			}
+		}
+		State.mSinks.push_back(eastl::move(Sink));
+		State.mSinkCount.store(static_cast<std::uint32_t>(State.mSinks.size()), eastl::memory_order_release);
+		return true;
+	}
+
+	bool UnregisterTraceSink(const char* SinkId)
+	{
+		if (!SinkId || SinkId[0] == '\0')
+		{
+			return false;
+		}
+		auto& State = GetState();
+		std::lock_guard<std::mutex> Lock(State.mMutex);
+		for (auto It = State.mSinks.begin(); It != State.mSinks.end(); ++It)
+		{
+			if (*It && (*It)->GetSinkId() && std::strcmp((*It)->GetSinkId(), SinkId) == 0)
+			{
+				State.mSinks.erase(It);
+				State.mSinkCount.store(static_cast<std::uint32_t>(State.mSinks.size()), eastl::memory_order_release);
+				return true;
+			}
+		}
+		return false;
 	}
 
 	FArdaTraceName::FArdaTraceName(const char* Name)
@@ -546,6 +611,13 @@ namespace arda
 		return GetState().mbActive.load(eastl::memory_order_acquire);
 	}
 
+	bool IsTraceActive() noexcept
+	{
+		const auto& State = GetState();
+		return State.mbActive.load(eastl::memory_order_acquire) ||
+		    State.mSinkCount.load(eastl::memory_order_acquire) != 0u;
+	}
+
 	void SetTraceChannels(EArdaTraceChannel Channels) noexcept
 	{
 		GetState().mChannels.store(static_cast<std::uint32_t>(Channels), eastl::memory_order_relaxed);
@@ -569,19 +641,29 @@ namespace arda
 		Buffer->mName = ThreadName ? ThreadName : "<unnamed thread>";
 
 		auto& State = GetState();
-		if (!State.mbActive.load(eastl::memory_order_acquire))
+		if (State.mbActive.load(eastl::memory_order_acquire))
 		{
-			return;
+			const std::uint64_t Generation = State.mGeneration.load(eastl::memory_order_acquire);
+			if (PrepareThreadBuffer(Buffer, Generation))
+			{
+				std::lock_guard<std::mutex> Lock(State.mMutex);
+				if (State.mbActive.load(eastl::memory_order_relaxed))
+				{
+					WriteThreadInfoLocked(State.mStream, Buffer->mThreadId, Buffer->mName);
+				}
+			}
 		}
-		const std::uint64_t Generation = State.mGeneration.load(eastl::memory_order_acquire);
-		if (!PrepareThreadBuffer(Buffer, Generation))
+		if (State.mSinkCount.load(eastl::memory_order_acquire) != 0u)
 		{
-			return;
-		}
-		std::lock_guard<std::mutex> Lock(State.mMutex);
-		if (State.mbActive.load(eastl::memory_order_relaxed))
-		{
-			WriteThreadInfoLocked(State.mStream, Buffer->mThreadId, Buffer->mName);
+			eastl::vector<eastl::shared_ptr<IArdaTraceSink>> Sinks;
+			SnapshotSinksAndName(State, 0, Sinks);
+			for (const auto& Sink : Sinks)
+			{
+				if (Sink)
+				{
+					Sink->OnThreadName(Buffer->mThreadId, Buffer->mName.c_str());
+				}
+			}
 		}
 	}
 
@@ -589,30 +671,47 @@ namespace arda
 	try
 	{
 		auto& State = GetState();
-		if (!State.mbActive.load(eastl::memory_order_acquire))
+		const bool bCapture = State.mbActive.load(eastl::memory_order_acquire);
+		const bool bHasSinks = State.mSinkCount.load(eastl::memory_order_acquire) != 0u;
+		if ((!bCapture && !bHasSinks) || (GetTraceChannels() & EArdaTraceChannel::Cpu) == EArdaTraceChannel::None)
 		{
 			return;
 		}
-		const std::uint64_t Generation = State.mGeneration.load(eastl::memory_order_acquire);
 		const auto Buffer = GetThreadBuffer();
-		if (!PrepareThreadBuffer(Buffer, Generation))
-		{
-			return;
-		}
 		const std::uint64_t Cycle = GetTraceTimestampNanoseconds();
-		const std::uint64_t Delta = Cycle >= Buffer->mLastCycle ? (Cycle - Buffer->mLastCycle) : 0;
-		Buffer->mLastCycle = Cycle;
-		++Buffer->mScopeDepth;
-
-		EncodeUTrace7Bit((Delta << 2) | 1ull, Buffer->mCpuBatch);
-		EncodeUTrace7Bit(static_cast<std::uint64_t>(NameId) << 1, Buffer->mCpuBatch);
-		if (Buffer->mCpuBatch.size() >= CpuBatchFlushThreshold)
+		if (bCapture)
 		{
-			std::lock_guard<std::mutex> Lock(State.mMutex);
-			if (State.mbActive.load(eastl::memory_order_relaxed) &&
-			    State.mGeneration.load(eastl::memory_order_relaxed) == Buffer->mGeneration)
+			const std::uint64_t Generation = State.mGeneration.load(eastl::memory_order_acquire);
+			if (PrepareThreadBuffer(Buffer, Generation))
 			{
-				FlushCpuBatchLocked(State, *Buffer);
+				const std::uint64_t Delta = Cycle >= Buffer->mLastCycle ? (Cycle - Buffer->mLastCycle) : 0;
+				Buffer->mLastCycle = Cycle;
+				++Buffer->mScopeDepth;
+
+				EncodeUTrace7Bit((Delta << 2) | 1ull, Buffer->mCpuBatch);
+				EncodeUTrace7Bit(static_cast<std::uint64_t>(NameId) << 1, Buffer->mCpuBatch);
+				if (Buffer->mCpuBatch.size() >= CpuBatchFlushThreshold)
+				{
+					std::lock_guard<std::mutex> Lock(State.mMutex);
+					if (State.mbActive.load(eastl::memory_order_relaxed) &&
+					    State.mGeneration.load(eastl::memory_order_relaxed) == Buffer->mGeneration)
+					{
+						FlushCpuBatchLocked(State, *Buffer);
+					}
+				}
+			}
+		}
+		if (bHasSinks)
+		{
+			eastl::vector<eastl::shared_ptr<IArdaTraceSink>> Sinks;
+			eastl::string Name;
+			SnapshotSinksAndName(State, NameId, Sinks, &Name);
+			for (const auto& Sink : Sinks)
+			{
+				if (Sink)
+				{
+					Sink->OnBeginScope(Buffer->mThreadId, NameId, Name.c_str(), Cycle);
+				}
 			}
 		}
 	}
@@ -624,31 +723,47 @@ namespace arda
 	try
 	{
 		auto& State = GetState();
-		if (!State.mbActive.load(eastl::memory_order_acquire))
+		const bool bCapture = State.mbActive.load(eastl::memory_order_acquire);
+		const bool bHasSinks = State.mSinkCount.load(eastl::memory_order_acquire) != 0u;
+		if (!bCapture && !bHasSinks)
 		{
 			return;
 		}
-		const std::uint64_t Generation = State.mGeneration.load(eastl::memory_order_acquire);
 		const auto Buffer = GetThreadBuffer();
-		if (Buffer->mGeneration != Generation)
-		{
-			return;
-		}
 		const std::uint64_t Cycle = GetTraceTimestampNanoseconds();
-		const std::uint64_t Delta = Cycle >= Buffer->mLastCycle ? (Cycle - Buffer->mLastCycle) : 0;
-		Buffer->mLastCycle = Cycle;
-		if (Buffer->mScopeDepth > 0)
+		if (bCapture)
 		{
-			--Buffer->mScopeDepth;
-		}
-		EncodeUTrace7Bit(Delta << 2, Buffer->mCpuBatch);
-		if (Buffer->mScopeDepth == 0 || Buffer->mCpuBatch.size() >= CpuBatchFlushThreshold)
-		{
-			std::lock_guard<std::mutex> Lock(State.mMutex);
-			if (State.mbActive.load(eastl::memory_order_relaxed) &&
-			    State.mGeneration.load(eastl::memory_order_relaxed) == Buffer->mGeneration)
+			const std::uint64_t Generation = State.mGeneration.load(eastl::memory_order_acquire);
+			if (Buffer->mGeneration == Generation)
 			{
-				FlushCpuBatchLocked(State, *Buffer);
+				const std::uint64_t Delta = Cycle >= Buffer->mLastCycle ? (Cycle - Buffer->mLastCycle) : 0;
+				Buffer->mLastCycle = Cycle;
+				if (Buffer->mScopeDepth > 0)
+				{
+					--Buffer->mScopeDepth;
+				}
+				EncodeUTrace7Bit(Delta << 2, Buffer->mCpuBatch);
+				if (Buffer->mScopeDepth == 0 || Buffer->mCpuBatch.size() >= CpuBatchFlushThreshold)
+				{
+					std::lock_guard<std::mutex> Lock(State.mMutex);
+					if (State.mbActive.load(eastl::memory_order_relaxed) &&
+					    State.mGeneration.load(eastl::memory_order_relaxed) == Buffer->mGeneration)
+					{
+						FlushCpuBatchLocked(State, *Buffer);
+					}
+				}
+			}
+		}
+		if (bHasSinks)
+		{
+			eastl::vector<eastl::shared_ptr<IArdaTraceSink>> Sinks;
+			SnapshotSinksAndName(State, 0, Sinks);
+			for (const auto& Sink : Sinks)
+			{
+				if (Sink)
+				{
+					Sink->OnEndScope(Buffer->mThreadId, Cycle);
+				}
 			}
 		}
 	}
@@ -660,31 +775,47 @@ namespace arda
 	try
 	{
 		auto& State = GetState();
-		if (!State.mbActive.load(eastl::memory_order_acquire) ||
-		    (GetTraceChannels() & EArdaTraceChannel::Counters) == EArdaTraceChannel::None)
+		const bool bCapture = State.mbActive.load(eastl::memory_order_acquire);
+		const bool bHasSinks = State.mSinkCount.load(eastl::memory_order_acquire) != 0u;
+		if ((!bCapture && !bHasSinks) || (GetTraceChannels() & EArdaTraceChannel::Counters) == EArdaTraceChannel::None)
 		{
 			return;
 		}
-		const std::uint64_t Generation = State.mGeneration.load(eastl::memory_order_acquire);
 		const auto Buffer = GetThreadBuffer();
-		if (!PrepareThreadBuffer(Buffer, Generation))
-		{
-			return;
-		}
-		eastl::vector<std::uint8_t> Fixed;
 		const std::uint64_t Cycle = GetTraceTimestampNanoseconds();
-		const std::uint16_t CounterId = static_cast<std::uint16_t>(Name.GetId());
-		AppendPod(Fixed, Cycle);
-		AppendPod(Fixed, Value);
-		AppendPod(Fixed, CounterId);
-		std::lock_guard<std::mutex> Lock(State.mMutex);
-		if (State.mbActive.load(eastl::memory_order_relaxed) &&
-		    State.mGeneration.load(eastl::memory_order_relaxed) == Generation)
+		if (bCapture)
 		{
-			WriteNormalEventLocked(State.mStream,
-			    static_cast<std::uint16_t>(Buffer->mThreadId),
-			    EArdaUTraceEventUid::CounterSetValueFloat,
-			    Fixed);
+			const std::uint64_t Generation = State.mGeneration.load(eastl::memory_order_acquire);
+			if (PrepareThreadBuffer(Buffer, Generation))
+			{
+				eastl::vector<std::uint8_t> Fixed;
+				const std::uint16_t CounterId = static_cast<std::uint16_t>(Name.GetId());
+				AppendPod(Fixed, Cycle);
+				AppendPod(Fixed, Value);
+				AppendPod(Fixed, CounterId);
+				std::lock_guard<std::mutex> Lock(State.mMutex);
+				if (State.mbActive.load(eastl::memory_order_relaxed) &&
+				    State.mGeneration.load(eastl::memory_order_relaxed) == Generation)
+				{
+					WriteNormalEventLocked(State.mStream,
+					    static_cast<std::uint16_t>(Buffer->mThreadId),
+					    EArdaUTraceEventUid::CounterSetValueFloat,
+					    Fixed);
+				}
+			}
+		}
+		if (bHasSinks)
+		{
+			eastl::vector<eastl::shared_ptr<IArdaTraceSink>> Sinks;
+			eastl::string Label;
+			SnapshotSinksAndName(State, Name.GetId(), Sinks, &Label);
+			for (const auto& Sink : Sinks)
+			{
+				if (Sink)
+				{
+					Sink->OnCounter(Buffer->mThreadId, Name.GetId(), Label.c_str(), Value, Cycle);
+				}
+			}
 		}
 	}
 	catch (...)
@@ -695,34 +826,50 @@ namespace arda
 	try
 	{
 		auto& State = GetState();
-		if (!State.mbActive.load(eastl::memory_order_acquire) ||
-		    (GetTraceChannels() & EArdaTraceChannel::Bookmarks) == EArdaTraceChannel::None)
+		const bool bCapture = State.mbActive.load(eastl::memory_order_acquire);
+		const bool bHasSinks = State.mSinkCount.load(eastl::memory_order_acquire) != 0u;
+		if ((!bCapture && !bHasSinks) || (GetTraceChannels() & EArdaTraceChannel::Bookmarks) == EArdaTraceChannel::None)
 		{
 			return;
 		}
-		const std::uint64_t Generation = State.mGeneration.load(eastl::memory_order_acquire);
 		const auto Buffer = GetThreadBuffer();
-		if (!PrepareThreadBuffer(Buffer, Generation))
-		{
-			return;
-		}
-		eastl::vector<std::uint8_t> Fixed;
 		const std::uint64_t Cycle = GetTraceTimestampNanoseconds();
-		const std::uint64_t Point = Name.GetId();
-		const std::uint32_t CallstackId = 0;
-		AppendPod(Fixed, Cycle);
-		AppendPod(Fixed, Point);
-		AppendPod(Fixed, CallstackId);
-		const eastl::vector<std::uint8_t> EmptyAux;
-		std::lock_guard<std::mutex> Lock(State.mMutex);
-		if (State.mbActive.load(eastl::memory_order_relaxed) &&
-		    State.mGeneration.load(eastl::memory_order_relaxed) == Generation)
+		if (bCapture)
 		{
-			WriteNormalEventLocked(State.mStream,
-			    static_cast<std::uint16_t>(Buffer->mThreadId),
-			    EArdaUTraceEventUid::Bookmark,
-			    Fixed,
-			    &EmptyAux);
+			const std::uint64_t Generation = State.mGeneration.load(eastl::memory_order_acquire);
+			if (PrepareThreadBuffer(Buffer, Generation))
+			{
+				eastl::vector<std::uint8_t> Fixed;
+				const std::uint64_t Point = Name.GetId();
+				const std::uint32_t CallstackId = 0;
+				AppendPod(Fixed, Cycle);
+				AppendPod(Fixed, Point);
+				AppendPod(Fixed, CallstackId);
+				const eastl::vector<std::uint8_t> EmptyAux;
+				std::lock_guard<std::mutex> Lock(State.mMutex);
+				if (State.mbActive.load(eastl::memory_order_relaxed) &&
+				    State.mGeneration.load(eastl::memory_order_relaxed) == Generation)
+				{
+					WriteNormalEventLocked(State.mStream,
+					    static_cast<std::uint16_t>(Buffer->mThreadId),
+					    EArdaUTraceEventUid::Bookmark,
+					    Fixed,
+					    &EmptyAux);
+				}
+			}
+		}
+		if (bHasSinks)
+		{
+			eastl::vector<eastl::shared_ptr<IArdaTraceSink>> Sinks;
+			eastl::string Label;
+			SnapshotSinksAndName(State, Name.GetId(), Sinks, &Label);
+			for (const auto& Sink : Sinks)
+			{
+				if (Sink)
+				{
+					Sink->OnMarker(Buffer->mThreadId, Name.GetId(), Label.c_str(), Cycle);
+				}
+			}
 		}
 	}
 	catch (...)
@@ -733,30 +880,45 @@ namespace arda
 	try
 	{
 		auto& State = GetState();
-		if (!State.mbActive.load(eastl::memory_order_acquire) ||
-		    (GetTraceChannels() & EArdaTraceChannel::Frame) == EArdaTraceChannel::None)
+		const bool bCapture = State.mbActive.load(eastl::memory_order_acquire);
+		const bool bHasSinks = State.mSinkCount.load(eastl::memory_order_acquire) != 0u;
+		if ((!bCapture && !bHasSinks) || (GetTraceChannels() & EArdaTraceChannel::Frame) == EArdaTraceChannel::None)
 		{
 			return;
 		}
-		const std::uint64_t Generation = State.mGeneration.load(eastl::memory_order_acquire);
 		const auto Buffer = GetThreadBuffer();
-		if (!PrepareThreadBuffer(Buffer, Generation))
-		{
-			return;
-		}
-		eastl::vector<std::uint8_t> Fixed;
 		const std::uint64_t Cycle = GetTraceTimestampNanoseconds();
-		const std::uint8_t RawType = static_cast<std::uint8_t>(FrameType);
-		AppendPod(Fixed, Cycle);
-		AppendPod(Fixed, RawType);
-		std::lock_guard<std::mutex> Lock(State.mMutex);
-		if (State.mbActive.load(eastl::memory_order_relaxed) &&
-		    State.mGeneration.load(eastl::memory_order_relaxed) == Generation)
+		if (bCapture)
 		{
-			WriteNormalEventLocked(State.mStream,
-			    static_cast<std::uint16_t>(Buffer->mThreadId),
-			    EArdaUTraceEventUid::BeginFrame,
-			    Fixed);
+			const std::uint64_t Generation = State.mGeneration.load(eastl::memory_order_acquire);
+			if (PrepareThreadBuffer(Buffer, Generation))
+			{
+				eastl::vector<std::uint8_t> Fixed;
+				const std::uint8_t RawType = static_cast<std::uint8_t>(FrameType);
+				AppendPod(Fixed, Cycle);
+				AppendPod(Fixed, RawType);
+				std::lock_guard<std::mutex> Lock(State.mMutex);
+				if (State.mbActive.load(eastl::memory_order_relaxed) &&
+				    State.mGeneration.load(eastl::memory_order_relaxed) == Generation)
+				{
+					WriteNormalEventLocked(State.mStream,
+					    static_cast<std::uint16_t>(Buffer->mThreadId),
+					    EArdaUTraceEventUid::BeginFrame,
+					    Fixed);
+				}
+			}
+		}
+		if (bHasSinks)
+		{
+			eastl::vector<eastl::shared_ptr<IArdaTraceSink>> Sinks;
+			SnapshotSinksAndName(State, 0, Sinks);
+			for (const auto& Sink : Sinks)
+			{
+				if (Sink)
+				{
+					Sink->OnFrameBegin(Buffer->mThreadId, FrameType, Cycle);
+				}
+			}
 		}
 	}
 	catch (...)
@@ -767,30 +929,45 @@ namespace arda
 	try
 	{
 		auto& State = GetState();
-		if (!State.mbActive.load(eastl::memory_order_acquire) ||
-		    (GetTraceChannels() & EArdaTraceChannel::Frame) == EArdaTraceChannel::None)
+		const bool bCapture = State.mbActive.load(eastl::memory_order_acquire);
+		const bool bHasSinks = State.mSinkCount.load(eastl::memory_order_acquire) != 0u;
+		if ((!bCapture && !bHasSinks) || (GetTraceChannels() & EArdaTraceChannel::Frame) == EArdaTraceChannel::None)
 		{
 			return;
 		}
-		const std::uint64_t Generation = State.mGeneration.load(eastl::memory_order_acquire);
 		const auto Buffer = GetThreadBuffer();
-		if (!PrepareThreadBuffer(Buffer, Generation))
-		{
-			return;
-		}
-		eastl::vector<std::uint8_t> Fixed;
 		const std::uint64_t Cycle = GetTraceTimestampNanoseconds();
-		const std::uint8_t RawType = static_cast<std::uint8_t>(FrameType);
-		AppendPod(Fixed, Cycle);
-		AppendPod(Fixed, RawType);
-		std::lock_guard<std::mutex> Lock(State.mMutex);
-		if (State.mbActive.load(eastl::memory_order_relaxed) &&
-		    State.mGeneration.load(eastl::memory_order_relaxed) == Generation)
+		if (bCapture)
 		{
-			WriteNormalEventLocked(State.mStream,
-			    static_cast<std::uint16_t>(Buffer->mThreadId),
-			    EArdaUTraceEventUid::EndFrame,
-			    Fixed);
+			const std::uint64_t Generation = State.mGeneration.load(eastl::memory_order_acquire);
+			if (PrepareThreadBuffer(Buffer, Generation))
+			{
+				eastl::vector<std::uint8_t> Fixed;
+				const std::uint8_t RawType = static_cast<std::uint8_t>(FrameType);
+				AppendPod(Fixed, Cycle);
+				AppendPod(Fixed, RawType);
+				std::lock_guard<std::mutex> Lock(State.mMutex);
+				if (State.mbActive.load(eastl::memory_order_relaxed) &&
+				    State.mGeneration.load(eastl::memory_order_relaxed) == Generation)
+				{
+					WriteNormalEventLocked(State.mStream,
+					    static_cast<std::uint16_t>(Buffer->mThreadId),
+					    EArdaUTraceEventUid::EndFrame,
+					    Fixed);
+				}
+			}
+		}
+		if (bHasSinks)
+		{
+			eastl::vector<eastl::shared_ptr<IArdaTraceSink>> Sinks;
+			SnapshotSinksAndName(State, 0, Sinks);
+			for (const auto& Sink : Sinks)
+			{
+				if (Sink)
+				{
+					Sink->OnFrameEnd(Buffer->mThreadId, FrameType, Cycle);
+				}
+			}
 		}
 	}
 	catch (...)

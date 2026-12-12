@@ -40,9 +40,9 @@ namespace arda
 
 	bool FArdaRHIBufferDesc::operator==(const FArdaRHIBufferDesc& O) const noexcept
 	{
-		return mbCudaInterop == O.mbCudaInterop && mByteSize == O.mByteSize && mStructureStride == O.mStructureStride &&
-		    mMaxVersions == O.mMaxVersions && mFormat == O.mFormat && mUsage == O.mUsage &&
-		    mCpuAccess == O.mCpuAccess && mInitialState == O.mInitialState &&
+		return mbExternalComputeInterop == O.mbExternalComputeInterop && mByteSize == O.mByteSize &&
+		    mStructureStride == O.mStructureStride && mMaxVersions == O.mMaxVersions && mFormat == O.mFormat &&
+		    mUsage == O.mUsage && mCpuAccess == O.mCpuAccess && mInitialState == O.mInitialState &&
 		    mbKeepInitialState == O.mbKeepInitialState && mbVirtual == O.mbVirtual && mbTiled == O.mbTiled &&
 		    mDebugName == O.mDebugName;
 	}
@@ -129,7 +129,8 @@ namespace arda
 		{
 			return Invalid("Buffer initial state requires its matching declared usage.");
 		}
-		if ((D.mbVirtual && D.mbTiled) || (D.mCpuAccess != EArdaRHICpuAccess::None && (D.mbTiled || D.mbCudaInterop)))
+		if ((D.mbVirtual && D.mbTiled) ||
+		    (D.mCpuAccess != EArdaRHICpuAccess::None && (D.mbTiled || D.mbExternalComputeInterop)))
 		{
 			return Invalid("Buffer storage flags conflict with virtual, tiled, or CPU-visible storage.");
 		}

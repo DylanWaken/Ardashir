@@ -104,7 +104,7 @@ done:
 		struct FArdaCudaTestMode
 		{
 			const char* mBackend;
-			EArdaCudaExecutionMode mMode;
+			EArdaNativeInteropMode mMode;
 			const char* mLabel;
 		};
 
@@ -116,7 +116,7 @@ done:
 				const auto Mode = GetParam();
 				auto Config = MakeArdaTestBackendConfiguration();
 				Config.mBackendName = Mode.mBackend;
-				Config.mCudaExecutionMode = Mode.mMode;
+				Config.mNativeInteropMode = Mode.mMode;
 				ASSERT_TRUE(ConfigureBackend(Config));
 				if (!InitializeBackend())
 				{
@@ -124,7 +124,7 @@ done:
 				}
 				mDevice = GetDevice();
 				ASSERT_TRUE(mDevice);
-				if (const auto Caps = mDevice->GetCudaCapabilities(); !Caps)
+				if (const auto Caps = GetArdaCudaCapabilities(*mDevice); !Caps)
 				{
 					GTEST_SKIP() << Caps.mUnavailableReason.c_str();
 				}
@@ -142,7 +142,7 @@ done:
 				FArdaRHIBufferDesc Desc;
 				Desc.mByteSize = Bytes;
 				Desc.mUsage = EArdaRHIBufferUsage::ShaderResource | EArdaRHIBufferUsage::UnorderedAccess;
-				Desc.mbCudaInterop = bCudaInterop;
+				Desc.mbExternalComputeInterop = bCudaInterop;
 				return Desc;
 			}
 
@@ -199,7 +199,7 @@ done:
 		protected:
 			void ConfigureTestBackend(FArdaBackendConfiguration& Config) override
 			{
-				Config.mCudaExecutionMode = EArdaCudaExecutionMode::ContextSwitch;
+				Config.mNativeInteropMode = EArdaNativeInteropMode::ContextSwitch;
 			}
 
 			void SetUp() override
@@ -209,7 +209,7 @@ done:
 				{
 					return;
 				}
-				if (const auto Caps = mDevice->GetCudaCapabilities(); !Caps)
+				if (const auto Caps = GetArdaCudaCapabilities(*mDevice); !Caps)
 				{
 					GTEST_SKIP() << Caps.mUnavailableReason.c_str();
 				}
@@ -220,12 +220,12 @@ done:
 		{
 			std::vector<FArdaCudaTestMode> Modes;
 #if defined(_WIN32) && defined(ARDA_TEST_NATIVE_D3D12)
-			Modes.push_back({"native-d3d12", EArdaCudaExecutionMode::ContextSwitch, "D3D12ContextSwitch"});
-			Modes.push_back({"native-d3d12", EArdaCudaExecutionMode::GraphicsQueue, "D3D12CiG"});
+			Modes.push_back({"native-d3d12", EArdaNativeInteropMode::ContextSwitch, "D3D12ContextSwitch"});
+			Modes.push_back({"native-d3d12", EArdaNativeInteropMode::InlineGraphics, "D3D12CiG"});
 #endif
 #if defined(ARDA_TEST_NATIVE_VULKAN)
-			Modes.push_back({"native-vulkan", EArdaCudaExecutionMode::ContextSwitch, "VulkanContextSwitch"});
-			Modes.push_back({"native-vulkan", EArdaCudaExecutionMode::GraphicsQueue, "VulkanCiG"});
+			Modes.push_back({"native-vulkan", EArdaNativeInteropMode::ContextSwitch, "VulkanContextSwitch"});
+			Modes.push_back({"native-vulkan", EArdaNativeInteropMode::InlineGraphics, "VulkanCiG"});
 #endif
 			return Modes;
 		}
@@ -447,7 +447,7 @@ done:
 			EXPECT_TRUE(test_helpers::SubmitAndWait(*mDevice,
 			    [&](IArdaRHICommandList& Cmd)
 			    {
-				    EXPECT_TRUE(Cmd.DispatchCudaSequence({Dispatch}));
+				    EXPECT_TRUE(DispatchArdaCudaSequence(Cmd, {Dispatch}));
 				    EXPECT_TRUE(Cmd.CopyBufferDeviceToHost(*Buffer, Readback, 0, sizeof(uint32_t)));
 			    }));
 			uint32_t First = 0;
@@ -479,9 +479,9 @@ done:
 		K.mParameters.resize(16, 0);
 		K.mPatches.push_back({0, 0, 8});
 		Bad.mKernels.push_back(K);
-		EXPECT_EQ(Cmd.mValue->DispatchCuda(Bad).mCode, EArdaRHIResult::Unsupported);
+		EXPECT_EQ(DispatchArdaCuda(*Cmd.mValue, Bad).mCode, EArdaRHIResult::Unsupported);
 		Bad.mBindings[0] = {BufA.mValue, EArdaComputeAccess::ReadWrite, {16, 4}, 0};
-		EXPECT_EQ(Cmd.mValue->DispatchCuda(Bad).mCode, EArdaRHIResult::InvalidArgument);
+		EXPECT_EQ(DispatchArdaCuda(*Cmd.mValue, Bad).mCode, EArdaRHIResult::InvalidArgument);
 	}
 
 	TEST_P(FArdaCudaGpu, TextureBufferCopiesAcceptOffsetsAndMinimalFinalRow)
@@ -543,7 +543,7 @@ done:
 		const float Bias = 3.5f;
 		FArdaRHIBufferDesc BufDesc;
 		BufDesc.mByteSize = (Count + 4) * sizeof(uint64_t);
-		BufDesc.mbCudaInterop = true;
+		BufDesc.mbExternalComputeInterop = true;
 		BufDesc.mUsage = EArdaRHIBufferUsage::UnorderedAccess | EArdaRHIBufferUsage::ShaderResource;
 		auto Buffer = mDevice->CreateBuffer(BufDesc);
 		auto Module = CreateArdaCudaModule(MakeImportedFillArtifact());
@@ -577,7 +577,7 @@ done:
 			    [&](IArdaRHICommandList& Cmd)
 			    {
 				    ASSERT_TRUE(Cmd.WriteBuffer(*Buffer.mValue, Guards.data(), Guards.size() * 8));
-				    auto Status = Cmd.DispatchCuda(Dispatch);
+				    auto Status = DispatchArdaCuda(Cmd, Dispatch);
 				    ASSERT_TRUE(Status) << Status.mMessage.c_str();
 				    ASSERT_TRUE(Cmd.CopyBufferDeviceToHost(*Buffer.mValue, Bytes));
 			    }));
@@ -605,7 +605,7 @@ done:
 				ASSERT_TRUE(test_helpers::SubmitAndWait(*mDevice,
 				    [&](IArdaRHICommandList& Cmd)
 				    {
-					    ASSERT_TRUE(Cmd.DispatchCudaSequence(Evictions));
+					    ASSERT_TRUE(DispatchArdaCudaSequence(Cmd, Evictions));
 				    }));
 			}
 		}
@@ -626,7 +626,7 @@ done:
 		BadDispatch.mKernels.front().mParameters.resize(32);
 		auto Cmd = mDevice->CreateCommandList(EArdaRHIQueueType::Graphics);
 		ASSERT_TRUE(Cmd && Cmd.mValue->Open());
-		const auto Status = Cmd.mValue->DispatchCuda(BadDispatch);
+		const auto Status = DispatchArdaCuda(*Cmd.mValue, BadDispatch);
 		EXPECT_EQ(Status.mCode, EArdaRHIResult::InvalidArgument);
 		EXPECT_NE(Status.mMessage.find("ABI"), eastl::string::npos);
 	}

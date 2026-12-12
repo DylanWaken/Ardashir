@@ -10,7 +10,8 @@ namespace arda
 	namespace
 	{
 		template <typename Ref, typename Desc, typename Resolver, typename Importer>
-		arda::TArdaRHIResult<Ref> ImportExternalResource(const char* ProviderName,
+		arda::TArdaRHIResult<Ref> ImportExternalResource(arda::IArdaRHIDevice* ExplicitDevice,
+		    const char* ProviderName,
 		    uint64_t Id,
 		    Resolver Resolve,
 		    Importer Import)
@@ -39,8 +40,9 @@ namespace arda
 				    arda::FArdaRHIStatus::Error(arda::EArdaRHIResult::InvalidArgument,
 				        "External resource provider is not registered.")};
 			}
-			const FArdaRHIDeviceRef Device = GetDevice();
-			if (!Device)
+			const FArdaRHIDeviceRef DefaultDevice = ExplicitDevice ? FArdaRHIDeviceRef{} : GetDevice();
+			arda::IArdaRHIDevice* TargetDevice = ExplicitDevice ? ExplicitDevice : DefaultDevice.Get();
+			if (!TargetDevice)
 			{
 				return {{},
 				    arda::FArdaRHIStatus::Error(arda::EArdaRHIResult::InvalidState,
@@ -48,7 +50,7 @@ namespace arda
 			}
 			const char* RequiredBackendName = Provider->GetBackendName();
 			if (!RequiredBackendName || !RequiredBackendName[0] ||
-			    std::strcmp(Device->GetBackendName(), RequiredBackendName) != 0)
+			    std::strcmp(TargetDevice->GetBackendName(), RequiredBackendName) != 0)
 			{
 				return {{},
 				    arda::FArdaRHIStatus::Error(arda::EArdaRHIResult::WrongDevice,
@@ -61,13 +63,25 @@ namespace arda
 			{
 				return {{}, eastl::move(Status)};
 			}
-			return (Device.Get()->*Import)(Description);
+			return (TargetDevice->*Import)(Description);
 		}
 	}
 
 	arda::TArdaRHIResult<arda::FArdaRHITextureRef> ImportExternalTexture(const char* ProviderName, uint64_t Id)
 	{
-		return ImportExternalResource<arda::FArdaRHITextureRef, arda::FArdaRHINativeTextureImportDesc>(ProviderName,
+		return ImportExternalResource<arda::FArdaRHITextureRef, arda::FArdaRHINativeTextureImportDesc>(nullptr,
+		    ProviderName,
+		    Id,
+		    &IArdaExternalResourceProvider::ResolveNativeTexture,
+		    &arda::IArdaRHIDevice::ImportNativeTexture);
+	}
+
+	arda::TArdaRHIResult<arda::FArdaRHITextureRef> ImportExternalTexture(arda::IArdaRHIDevice& Device,
+	    const char* ProviderName,
+	    uint64_t Id)
+	{
+		return ImportExternalResource<arda::FArdaRHITextureRef, arda::FArdaRHINativeTextureImportDesc>(&Device,
+		    ProviderName,
 		    Id,
 		    &IArdaExternalResourceProvider::ResolveNativeTexture,
 		    &arda::IArdaRHIDevice::ImportNativeTexture);
@@ -75,7 +89,19 @@ namespace arda
 
 	arda::TArdaRHIResult<arda::FArdaRHIBufferRef> ImportExternalBuffer(const char* ProviderName, uint64_t Id)
 	{
-		return ImportExternalResource<arda::FArdaRHIBufferRef, arda::FArdaRHINativeBufferImportDesc>(ProviderName,
+		return ImportExternalResource<arda::FArdaRHIBufferRef, arda::FArdaRHINativeBufferImportDesc>(nullptr,
+		    ProviderName,
+		    Id,
+		    &IArdaExternalResourceProvider::ResolveNativeBuffer,
+		    &arda::IArdaRHIDevice::ImportNativeBuffer);
+	}
+
+	arda::TArdaRHIResult<arda::FArdaRHIBufferRef> ImportExternalBuffer(arda::IArdaRHIDevice& Device,
+	    const char* ProviderName,
+	    uint64_t Id)
+	{
+		return ImportExternalResource<arda::FArdaRHIBufferRef, arda::FArdaRHINativeBufferImportDesc>(&Device,
+		    ProviderName,
 		    Id,
 		    &IArdaExternalResourceProvider::ResolveNativeBuffer,
 		    &arda::IArdaRHIDevice::ImportNativeBuffer);
@@ -89,7 +115,7 @@ namespace arda
 			return ImportNativeResource<FArdaTexture>(Desc,
 			    Desc.mTexture,
 			    mTextureImportCache,
-			    mDevice->GetTextureImportType(),
+			    mDevice->GetTextureImportTypeName(),
 			    &IArdaRHIProviderDevice::ImportTexture,
 			    &IArdaRHIProviderDevice::GetTextureMemoryRequirements);
 		}
@@ -100,7 +126,7 @@ namespace arda
 			return ImportNativeResource<FArdaBuffer>(Desc,
 			    Desc.mBuffer,
 			    mBufferImportCache,
-			    mDevice->GetBufferImportType(),
+			    mDevice->GetBufferImportTypeName(),
 			    &IArdaRHIProviderDevice::ImportBuffer,
 			    &IArdaRHIProviderDevice::GetBufferMemoryRequirements);
 		}

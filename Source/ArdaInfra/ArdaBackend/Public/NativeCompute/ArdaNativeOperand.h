@@ -44,8 +44,15 @@ namespace arda
 	struct FArdaNativeProviderSupport
 	{
 		EArdaNativeExecutionMode mMode = EArdaNativeExecutionMode::Direct;
-		bool mbRuntimeCompilation = false;
+		/** Provider-reported compute architecture (e.g. 86, 89, 120 for SM 8.6/8.9/12.0; 0 if unreported). */
+		uint32_t mComputeArch = 0;
+		/** Provider-reported maximum threads per work group. */
+		uint32_t mMaxThreadsPerBlock = 0;
+		/** Provider-reported maximum dynamic shared memory per work group, in bytes. */
+		uint32_t mMaxSharedMemoryBytes = 0;
 		eastl::shared_ptr<const IArdaNativeDeviceContext> mContext;
+		/** Optional named features published by this provider into the device feature list. */
+		FArdaBackendFeatureList mFeatures;
 	};
 
 	/** Device, queue, and route preference for support checks and preparation. */
@@ -246,26 +253,21 @@ namespace arda
 	    eastl::function<FArdaRHIStatus(const FArdaNativeConversionContext&, FArdaNativeConversion&)>;
 
 	// ================================
-	// Kernel variants and shader fallbacks
+	// Admitted native plugin binding and shader fallbacks
 	// ================================
 
-	/** One native implementation and its optional launch policy. */
-	struct FArdaNativeKernelVariant
+	/** Opaque admitted native kernel plugin binding owned by FArdaNativeComputeRegistry.
+	 * External native compute kernels enter Ardashir strictly through validated plugin descriptors
+	 * or packaged external kernel libraries; fastest-kernel selection lives inside the plugin.
+	 */
+	class IArdaNativePluginBinding
 	{
-		/** Variant name unique within the operand, returned by a native plan. */
-		eastl::string mName;
-		/** Source retained by the registration. Its provider and format IDs must be nonempty. */
-		eastl::shared_ptr<const IArdaNativeKernelSource> mSource;
-		/** Return geometry, or Unsupported when another variant should handle this input. */
-		eastl::function<TArdaRHIResult<FArdaNativeLaunch>(const FArdaNativeComputeContext&,
-		    const FArdaNativeInvocation&)>
-		    mSelect;
-		/** Optional provider override. Allows compatible providers to share the same compiled source and ABI. */
-		eastl::string mProviderId;
-		/** Native-side representations in graphics slot order. Empty uses the operand slots. */
-		eastl::vector<FArdaNativeResourceSlot> mNativeResources;
-		/** Graphics-side entry and return states. Converters restore these states after recording. */
-		eastl::vector<EArdaRHIResourceState> mGraphicsStates;
+	public:
+		virtual ~IArdaNativePluginBinding() = default;
+		/** Owning plugin identifier, or packaged library identifier. */
+		[[nodiscard]] virtual const char* GetPluginId() const noexcept = 0;
+		/** Ordered native compute provider IDs supported by this admitted plugin operator. */
+		[[nodiscard]] virtual const eastl::vector<eastl::string>& GetSupportedProviders() const noexcept = 0;
 	};
 
 	/** Implementation selected for a prepared plan. */
@@ -290,36 +292,74 @@ namespace arda
 		    mPrepare;
 		/** Device features required by this shader implementation. */
 		FArdaRHIFeatureRequirements mRequiredFeatures;
+		/** Optional target graphics shader bytecode format ("spirv", "dxil", "*"). Empty skips format filtering. */
+		eastl::string mShaderFormat;
+		/** Optional owning plugin ID for fallbacks admitted from an external native compute plugin. */
+		eastl::string mPluginId;
 	};
 
 	// ================================
 	// Operand definition and conversion helpers
 	// ================================
 
-	/** One resource and parameter contract shared by ordered native variants and shader fallbacks. */
+	/** One resource and parameter contract shared by an admitted native plugin and optional shader fallbacks. */
 	struct FArdaNativeOperand
 	{
 		/** Nonempty ID unique in the registry. */
 		eastl::string mId;
+		/** Optional human-readable display name; defaults to mId when empty. */
+		eastl::string mDisplayName;
+		/** Optional description of the operand's functionality. */
+		eastl::string mDescription;
+		/** Searchable functionality/capability tags advertised by this operand (e.g. "buffer-fill", "pixel-sort"). */
+		eastl::vector<eastl::string> mFunctionalities;
 		/** Ordered resource slots shared by every implementation. */
 		eastl::vector<FArdaNativeResourceSlot> mResources;
 		/** Exact invocation parameter size in bytes. */
 		size_t mParameterSize = 0;
-		/** First eligible variant wins. Different variants can use different providers. */
-		eastl::vector<FArdaNativeKernelVariant> mVariants;
+		/** Admitted external native compute plugin binding (owns multi-arch binaries and kernel selection). */
+		eastl::shared_ptr<const IArdaNativePluginBinding> mPluginBinding;
 		/** Single fallback shorthand. Tried after the ordered shader fallbacks. */
 		FArdaNativeShaderFallback mFallback;
 		/** Check algorithm invariants shared by every implementation before selection. */
 		eastl::function<FArdaRHIStatus(const FArdaNativeInvocation&)> mValidate;
-		/** Stable ABI identity shared by packaged kernels and their shader fallbacks. */
+		/** Stable ABI identity shared by admitted plugin binaries and their shader fallbacks. */
 		eastl::string mSignature;
-		/** Shader fallbacks in preference order, evaluated after eligible native variants. */
+		/** Shader fallbacks in preference order, evaluated after eligible native plugin providers. */
 		eastl::vector<FArdaNativeShaderFallback> mShaderFallbacks;
-		/** Both boundary hooks are required for native variants. Hooks prepare work without submitting it. */
+		/** Both boundary hooks are required for native plugin execution. Hooks prepare work without submitting it. */
 		FArdaNativeGraphicsToNative mGraphicsToNative;
 		FArdaNativeNativeToGraphics mNativeToGraphics;
+		/** True when mGraphicsToNative/mNativeToGraphics use the built-in direct pass-through hooks. */
+		bool mbDirectConversion = false;
 		/** An archived application-defined conversion must be restored from its registered operand. */
 		bool mbRequiresRegisteredConversions = false;
+
+		[[nodiscard]] bool HasNativePlugin() const noexcept
+		{
+			return mPluginBinding != nullptr;
+		}
+
+		[[nodiscard]] bool HasShaderFallback() const noexcept
+		{
+			return bool(mFallback.mPrepare) || !mShaderFallbacks.empty();
+		}
+
+		[[nodiscard]] bool HasFunctionality(const char* Functionality) const noexcept
+		{
+			if (!Functionality || !*Functionality)
+			{
+				return false;
+			}
+			for (const auto& Entry : mFunctionalities)
+			{
+				if (Entry == Functionality)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
 	};
 
 	/** Explicitly use direct views in both directions. The provider still qualifies every physical binding. */

@@ -1,11 +1,13 @@
 add_library(ArdaBackendCuda STATIC ArdaCudaInterop.cpp)
 target_compile_features(ArdaBackendCuda PUBLIC cxx_std_17)
-target_link_libraries(ArdaBackendCuda PRIVATE Ardashir::ArdaBackend ${CMAKE_DL_LIBS})
+target_link_libraries(ArdaBackendCuda PUBLIC Ardashir::ArdaNativeComputeCuda PRIVATE Ardashir::ArdaBackend ${CMAKE_DL_LIBS})
 target_compile_definitions(ArdaBackendCuda PRIVATE $<$<BOOL:${WIN32}>:NOMINMAX> $<$<BOOL:${WIN32}>:WIN32_LEAN_AND_MEAN>)
 set_target_properties(ArdaBackendCuda PROPERTIES FOLDER "Ardashir/Backends")
 
 add_library(ArdaNativeComputeCuda STATIC EXCLUDE_FROM_ALL
-    ArdaNativeCudaCompiler.cpp
+    ArdaCudaCommandRecording.cpp
+    ArdaCudaModule.cpp
+    ArdaRHICuda.cpp
     ArdaNativeCudaProvider.cpp)
 ardashir_add_native_kernel_library(ArdaModelTransferKernels
     MANIFEST Kernels/ArdaModelTransfers.json EXCLUDE_FROM_ALL)
@@ -35,32 +37,4 @@ if(ARDASHIR_ENABLE_CUDA)
     endif()
     target_include_directories(ArdaBackendCuda PRIVATE "${ARDASHIR_CUDA_INCLUDE_DIR}")
     target_compile_definitions(ArdaBackendCuda PUBLIC ARDA_ENABLE_CUDA=1)
-
-    find_package(CUDAToolkit QUIET)
-    if(WIN32 AND TARGET CUDA::nvrtc)
-        # CUDA 13 separates host DLLs by architecture. CUDA 12 installs them directly in bin.
-        if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(ARM64|arm64|aarch64)$")
-            set(ArdaCudaHostArch arm64)
-        else()
-            set(ArdaCudaHostArch x64)
-        endif()
-        file(GLOB ArdaNvrtcDlls
-            "${CUDAToolkit_BIN_DIR}/${ArdaCudaHostArch}/nvrtc64_*_0.dll"
-            "${CUDAToolkit_BIN_DIR}/nvrtc64_*_0.dll")
-        if(ArdaNvrtcDlls)
-            list(GET ArdaNvrtcDlls 0 ArdaNvrtcDll)
-            get_filename_component(ArdaNvrtcName "${ArdaNvrtcDll}" NAME)
-            target_include_directories(ArdaNativeComputeCuda PRIVATE "${CUDAToolkit_INCLUDE_DIRS}")
-            target_compile_definitions(ArdaNativeComputeCuda PRIVATE
-                ARDA_NATIVE_COMPUTE_HAS_NVRTC=1
-                ARDA_NATIVE_NVRTC_DLL_NAME="${ArdaNvrtcName}"
-                ARDA_NATIVE_NVRTC_DLL_PATH="${ArdaNvrtcDll}")
-        endif()
-    elseif(NOT WIN32 AND TARGET CUDA::nvrtc_static)
-        target_link_libraries(ArdaNativeComputeCuda PRIVATE CUDA::nvrtc_static)
-        target_compile_definitions(ArdaNativeComputeCuda PRIVATE ARDA_NATIVE_COMPUTE_HAS_NVRTC=1)
-    elseif(NOT WIN32 AND TARGET CUDA::nvrtc)
-        target_link_libraries(ArdaNativeComputeCuda PRIVATE CUDA::nvrtc)
-        target_compile_definitions(ArdaNativeComputeCuda PRIVATE ARDA_NATIVE_COMPUTE_HAS_NVRTC=1)
-    endif()
 endif()

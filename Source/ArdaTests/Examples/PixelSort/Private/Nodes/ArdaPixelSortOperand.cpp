@@ -1,6 +1,5 @@
 #include "ArdaPixelSortNodeInternal.h"
 #include "NativeCompute/ArdaNativeCompute.h"
-#include "CUDA/ArdaNativeCudaProvider.h"
 #include "RHI/Pipelines/ArdaRHIComputePipeline.h"
 #include "RHI/Scheduling/ArdaRHICommandList.h"
 
@@ -79,85 +78,6 @@ namespace arda
 			return Launch;
 		}
 
-#if defined(ARDA_PIXEL_SORT_NATIVE_KERNELS)
-		TArdaRHIResult<FArdaNativeOperand> AddPixelSortKernelVariants(FArdaNativeOperand Operand)
-		{
-			using FArdaParameters = FArdaPixelSortKernelParameters;
-			using FArdaConstants = FArdaPixelSortShaderConstants;
-			using EArdaArgumentKind = EArdaNativeArgumentKind;
-			const size_t ScalarStart = offsetof(FArdaParameters, mConstants);
-			const FArdaNativeKernelLayout Layout{sizeof(FArdaParameters),
-			    alignof(FArdaParameters),
-			    {{offsetof(FArdaParameters, mInput), sizeof(uint64_t), alignof(uint64_t), EArdaArgumentKind::Surface},
-			        {offsetof(FArdaParameters, mOutput),
-			            sizeof(uint64_t),
-			            alignof(uint64_t),
-			            EArdaArgumentKind::Surface},
-			        {ScalarStart + offsetof(FArdaConstants, mWidth),
-			            sizeof(uint32_t),
-			            alignof(uint32_t),
-			            EArdaArgumentKind::Value},
-			        {ScalarStart + offsetof(FArdaConstants, mHeight),
-			            sizeof(uint32_t),
-			            alignof(uint32_t),
-			            EArdaArgumentKind::Value},
-			        {ScalarStart + offsetof(FArdaConstants, mChannel),
-			            sizeof(uint32_t),
-			            alignof(uint32_t),
-			            EArdaArgumentKind::Value},
-			        {ScalarStart + offsetof(FArdaConstants, mThreshold),
-			            sizeof(uint32_t),
-			            alignof(uint32_t),
-			            EArdaArgumentKind::Value}}};
-			const char* Architectures[] = {
-#include "ArdaPixelSortArchitectures.inl"
-			};
-			auto NativeResources = Operand.mResources;
-			for (auto& Slot : NativeResources)
-			{
-				Slot.mCategory = ArdaNativeCudaSurfaceCategory;
-			}
-			for (const char* Provider : {ArdaNativeCudaInGraphicsProviderId, ArdaNativeCudaProviderId})
-			{
-				for (const char* Arch : Architectures)
-				{
-					for (const bool bVertical : {false, true})
-					{
-						const auto Name = eastl::string(bVertical ? "Columns.sm" : "Rows.sm") + Arch;
-						auto Packaged =
-						    MakeArdaPackagedNativeOperand({"arda-pixel-sort", Provider, Name, PixelSortSignature},
-						        Layout,
-						        eastl::move(Operand));
-						if (!Packaged)
-						{
-							return Packaged;
-						}
-						Operand = eastl::move(Packaged.mValue);
-						auto& Variant = Operand.mVariants.back();
-						Variant.mName += eastl::string(".") + Provider;
-						Variant.mNativeResources = NativeResources;
-						Variant.mGraphicsStates = {EArdaRHIResourceState::UnorderedAccess,
-						    EArdaRHIResourceState::UnorderedAccess};
-						Variant.mSelect =
-						    [bVertical](const FArdaNativeComputeContext&,
-						        const FArdaNativeInvocation& Invocation) -> TArdaRHIResult<FArdaNativeLaunch>
-						{
-							const auto P = ReadPixelSortParameters(Invocation);
-							if ((P.mHeight > P.mWidth) != bVertical)
-							{
-								return {{},
-								    FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
-								        "PixelSort variant handles the other orientation.")};
-							}
-							return {PixelSortLaunch(P), {}};
-						};
-					}
-				}
-			}
-			return {eastl::move(Operand), {}};
-		}
-#endif
-
 		TArdaRHIResult<FArdaNativeWorkRef> PreparePixelSortShader(const FArdaNativeComputeContext& Context,
 		    const FArdaNativeInvocation& Invocation)
 		{
@@ -211,6 +131,9 @@ namespace arda
 		{
 			FArdaNativeOperand Operand;
 			Operand.mId = ArdaPixelSortOperandId;
+			Operand.mDisplayName = "Pixel Sort";
+			Operand.mDescription = "Stable per-tile radix sort of bright pixel runs along rows or columns.";
+			Operand.mFunctionalities = {"pixel-sort", "image-filter"};
 			Operand.mSignature = PixelSortSignature;
 			Operand.mParameterSize = sizeof(FArdaPixelSortKernelParameters);
 			FArdaNativeResourceSlotsCreator ResourceSlots;
@@ -219,16 +142,6 @@ namespace arda
 			Operand.mResources = ResourceSlots.Finalize();
 			Operand.mValidate = ValidatePixelSortInvocation;
 			Operand.mShaderFallbacks.push_back({EArdaNativeComputeRoute::ComputeShader, PreparePixelSortShader});
-#if defined(ARDA_PIXEL_SORT_NATIVE_KERNELS)
-			AddArdaNativeKernelDirectory(GetArdaExampleDirectory());
-			UseArdaNativeCudaResources(Operand);
-			auto Result = AddPixelSortKernelVariants(eastl::move(Operand));
-			if (!Result)
-			{
-				return eastl::move(Result.mStatus);
-			}
-			Operand = eastl::move(Result.mValue);
-#endif
 			return GetArdaNativeComputeRegistry().RegisterOperand(eastl::move(Operand));
 		}
 	}
@@ -239,13 +152,21 @@ namespace arda
 		return Status;
 	}
 
+	FArdaRHIStatus LoadPixelSortPlugin(const std::filesystem::path& PluginPath)
+	{
+		if (auto Status = EnsurePixelSortOperandRegistered(); !Status)
+		{
+			return Status;
+		}
+		return GetArdaNativeComputeRegistry().LoadPlugin(PluginPath).mStatus;
+	}
+
 	FArdaRHIStatus CheckPixelSortNativeSupport(const IArdaRHIDevice* Device)
 	{
 		if (auto Status = EnsurePixelSortOperandRegistered(); !Status)
 		{
 			return Status;
 		}
-		// The preflight takes a temporary reference and only queries device capabilities.
 		return GetArdaNativeComputeRegistry().CheckSupport(ArdaPixelSortOperandId,
 		    {FArdaRHIDeviceRef(const_cast<IArdaRHIDevice*>(Device)),
 		        EArdaRHIQueueType::Graphics,

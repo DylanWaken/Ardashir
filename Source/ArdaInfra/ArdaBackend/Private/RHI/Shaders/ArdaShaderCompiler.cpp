@@ -14,6 +14,7 @@
 #include <EASTL/sort.h>
 #include <cctype>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <iomanip>
 #include <EASTL/map.h>
@@ -46,6 +47,7 @@ namespace arda
 		{
 			std::mutex mConfigurationMutex;
 			FArdaShaderCompilerConfiguration mConfiguration;
+			eastl::vector<eastl::shared_ptr<const IArdaShaderCompiler>> mCompilers;
 			std::mutex mOutputMutexMapMutex;
 			eastl::map<eastl::string, eastl::weak_ptr<std::mutex>> mOutputMutexes;
 		};
@@ -895,24 +897,40 @@ namespace arda
 			eastl::string ModuleDiagnostics;
 			IArdaBackendModule* BackendModule = FindBackendModule(Job.mTarget.mBackendName.c_str());
 			EArdaBackendShaderCompileResult ModuleResult = EArdaBackendShaderCompileResult::NotHandled;
+			FArdaBackendShaderCompileInvocation Invocation;
+			Invocation.mSourcePath = Job.mSourcePath;
+			Invocation.mOutputPath = TemporaryOutput;
+			Invocation.mCompilerExecutable = Job.mCompilerExecutable.empty() ? Compiler : Job.mCompilerExecutable;
+			Invocation.mEntryPoint = Job.mType.GetEntryPoint();
+			Invocation.mStage = Job.mType.GetStage();
+			Invocation.mProfile = Job.mProfile;
+			Invocation.mArguments = DirectArguments;
 			if (BackendModule)
 			{
-				FArdaBackendShaderCompileInvocation Invocation;
-				Invocation.mSourcePath = Job.mSourcePath;
-				Invocation.mOutputPath = TemporaryOutput;
-				Invocation.mCompilerExecutable = Job.mCompilerExecutable.empty() ? Compiler : Job.mCompilerExecutable;
-				Invocation.mEntryPoint = Job.mType.GetEntryPoint();
-				Invocation.mStage = Job.mType.GetStage();
-				Invocation.mProfile = Job.mProfile;
-				Invocation.mArguments = DirectArguments;
 				ModuleResult = BackendModule->InvokeShaderCompiler(Invocation, ModuleDiagnostics);
 			}
 			if (ModuleResult == EArdaBackendShaderCompileResult::NotHandled)
 			{
-				bLaunched = LaunchCompilerDirect(Job.mCompilerExecutable.empty() ? Compiler : Job.mCompilerExecutable,
-				    DirectArguments,
-				    Log,
-				    ExitCode);
+				eastl::vector<eastl::shared_ptr<const IArdaShaderCompiler>> Snapshot;
+				{
+					std::lock_guard<std::mutex> Lock(GetCompilerContext().mConfigurationMutex);
+					Snapshot = GetCompilerContext().mCompilers;
+				}
+				for (const auto& Custom : Snapshot)
+				{
+					if (Custom && Custom->SupportsTarget(Job.mTarget))
+					{
+						ModuleResult = Custom->Compile(Invocation, ModuleDiagnostics);
+						if (ModuleResult != EArdaBackendShaderCompileResult::NotHandled)
+						{
+							break;
+						}
+					}
+				}
+			}
+			if (ModuleResult == EArdaBackendShaderCompileResult::NotHandled)
+			{
+				bLaunched = LaunchCompilerDirect(Invocation.mCompilerExecutable, DirectArguments, Log, ExitCode);
 			}
 			else
 			{
@@ -1487,5 +1505,50 @@ namespace arda
 			Diagnostic.mBackendName = Target.mBackendName;
 		}
 		return Result;
+	}
+
+	FArdaRHIStatus RegisterArdaShaderCompiler(eastl::shared_ptr<const IArdaShaderCompiler> Compiler)
+	{
+		if (!Compiler || !Compiler->GetCompilerId() || !*Compiler->GetCompilerId())
+		{
+			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
+			    "RegisterArdaShaderCompiler requires a compiler with a nonempty ID.");
+		}
+		std::lock_guard<std::mutex> Lock(GetCompilerContext().mConfigurationMutex);
+		auto& Compilers = GetCompilerContext().mCompilers;
+		for (const auto& Existing : Compilers)
+		{
+			if (Existing && std::strcmp(Existing->GetCompilerId(), Compiler->GetCompilerId()) == 0)
+			{
+				return Existing == Compiler
+				    ? FArdaRHIStatus{}
+				    : FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "Duplicate shader compiler ID.");
+			}
+		}
+		Compilers.push_back(eastl::move(Compiler));
+		return {};
+	}
+
+	FArdaRHIStatus UnregisterArdaShaderCompiler(const char* CompilerId)
+	{
+		if (!CompilerId || !*CompilerId)
+		{
+			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
+			    "UnregisterArdaShaderCompiler requires a nonempty compiler ID.");
+		}
+		std::lock_guard<std::mutex> Lock(GetCompilerContext().mConfigurationMutex);
+		auto& Compilers = GetCompilerContext().mCompilers;
+		const auto It = eastl::find_if(Compilers.begin(),
+		    Compilers.end(),
+		    [CompilerId](const auto& Entry)
+		    {
+			    return Entry && std::strcmp(Entry->GetCompilerId(), CompilerId) == 0;
+		    });
+		if (It == Compilers.end())
+		{
+			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "Unknown shader compiler ID.");
+		}
+		Compilers.erase(It);
+		return {};
 	}
 }

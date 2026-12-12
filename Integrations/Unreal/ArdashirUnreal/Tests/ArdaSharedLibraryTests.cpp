@@ -31,7 +31,10 @@ namespace arda
 		static FArdaDependencyNodeRequirements GetRequirements(const FArdaParameters& Parameters)
 		{
 			FArdaDependencyNodeRequirements Requirements;
-			Requirements.mbRequireCuda = Parameters.mbRequireCuda;
+			if (Parameters.mbRequireCuda)
+			{
+				Requirements.mFeatures.Require("native-compute.cuda");
+			}
 			return Requirements;
 		}
 
@@ -63,8 +66,8 @@ int main()
 	}
 	const auto CiG = Registry.FindProvider(ArdaNativeCudaInGraphicsProviderId);
 	const auto Nvapi = Registry.FindProvider(ArdaNativeNvapiProviderId);
-	if (!CiG || !Nvapi || CiG->GetDesc().mGraphicsApis.size() != 2 ||
-	    Nvapi->GetDesc().mGraphicsApis != eastl::vector<eastl::string>{"native-d3d12"})
+	if (!CiG || !Nvapi || CiG->GetDesc().mGraphicsApis != eastl::vector<eastl::string>{"*"} ||
+	    Nvapi->GetDesc().mGraphicsApis != eastl::vector<eastl::string>{"*"})
 	{
 		std::fprintf(stderr, "The host received incorrect NVIDIA provider descriptors from the shared library.\n");
 		return 8;

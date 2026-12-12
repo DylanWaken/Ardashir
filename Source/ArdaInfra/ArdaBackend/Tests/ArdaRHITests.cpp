@@ -150,7 +150,7 @@ TEST(ArdaRHI, RefCountingBindingRetentionAndDescriptorHashing)
 	auto T0 = eastl::make_shared<int>(1), T1 = eastl::make_shared<int>(1);
 	FArdaRHINativeTextureImportDesc ImpTex;
 	ImpTex.mNativeObject = 77;
-	ImpTex.mNativeType = EArdaRHINativeResourceType::D3D12Resource;
+	ImpTex.mNativeTypeName = "d3d12.resource";
 	ImpTex.mTexture.mFormat = EArdaRHIFormat::RGBA8UNorm;
 	ImpTex.mLifetimeToken = T0;
 	auto ImpTexOther = ImpTex;
@@ -159,7 +159,7 @@ TEST(ArdaRHI, RefCountingBindingRetentionAndDescriptorHashing)
 
 	FArdaRHINativeBufferImportDesc ImpBuf;
 	ImpBuf.mNativeObject = 88;
-	ImpBuf.mNativeType = EArdaRHINativeResourceType::D3D12Resource;
+	ImpBuf.mNativeTypeName = "d3d12.resource";
 	ImpBuf.mBuffer.mByteSize = 64;
 	ImpBuf.mLifetimeToken = T0;
 	auto ImpBufOther = ImpBuf;
@@ -786,8 +786,7 @@ TEST(ArdaRHI, DeviceSamplerCacheAndNativeImportValidation)
 	BufImp.mBuffer.mByteSize = 0;
 	EXPECT_EQ(Device->ImportNativeBuffer(BufImp).mStatus.mCode, EArdaRHIResult::InvalidArgument);
 	BufImp.mBuffer.mByteSize = 64;
-	BufImp.mNativeType = GetBackendConfiguration().mBackendName == "native-d3d12"
-	    ? EArdaRHINativeResourceType::VulkanBuffer
-	    : EArdaRHINativeResourceType::D3D12Resource;
+	BufImp.mNativeTypeName =
+	    GetBackendConfiguration().mBackendName == "native-d3d12" ? "vulkan.buffer" : "d3d12.resource";
 	EXPECT_EQ(Device->ImportNativeBuffer(BufImp).mStatus.mCode, EArdaRHIResult::Unsupported);
 }

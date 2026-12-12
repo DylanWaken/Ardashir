@@ -419,7 +419,7 @@ namespace arda::vk_detail
 		bool mbOpaquePrefix = false;
 	};
 
-	class FArdaVulkanTexture final : public IArdaProviderObject
+	class FArdaVulkanTexture final : public IArdaProviderObject, public IArdaCudaResourceExtension
 	{
 	public:
 		~FArdaVulkanTexture() override
@@ -445,6 +445,20 @@ namespace arda::vk_detail
 		FArdaRHIMemoryAllocationInfo GetMemoryAllocationInfo() const noexcept override
 		{
 			return mHeap ? mHeap->GetMemoryAllocationInfo() : mMemoryAllocationInfo;
+		}
+
+		void* QueryExtension(const char* ExtensionId) noexcept override
+		{
+			return ExtensionId && std::strcmp(ExtensionId, ArdaCudaResourceExtensionId) == 0
+			    ? static_cast<IArdaCudaResourceExtension*>(this)
+			    : nullptr;
+		}
+
+		const void* QueryExtension(const char* ExtensionId) const noexcept override
+		{
+			return ExtensionId && std::strcmp(ExtensionId, ArdaCudaResourceExtensionId) == 0
+			    ? static_cast<const IArdaCudaResourceExtension*>(this)
+			    : nullptr;
 		}
 
 		FArdaCudaResourceInfo GetCudaResourceInfo() const noexcept override
@@ -495,7 +509,7 @@ namespace arda::vk_detail
 		bool mbOwned = true;
 	};
 
-	class FArdaVulkanBuffer final : public IArdaProviderObject
+	class FArdaVulkanBuffer final : public IArdaProviderObject, public IArdaCudaResourceExtension
 	{
 	public:
 		~FArdaVulkanBuffer() override
@@ -519,12 +533,26 @@ namespace arda::vk_detail
 			return mHeap ? mHeap->GetMemoryAllocationInfo() : mMemoryAllocationInfo;
 		}
 
+		void* QueryExtension(const char* ExtensionId) noexcept override
+		{
+			return ExtensionId && std::strcmp(ExtensionId, ArdaCudaResourceExtensionId) == 0
+			    ? static_cast<IArdaCudaResourceExtension*>(this)
+			    : nullptr;
+		}
+
+		const void* QueryExtension(const char* ExtensionId) const noexcept override
+		{
+			return ExtensionId && std::strcmp(ExtensionId, ArdaCudaResourceExtensionId) == 0
+			    ? static_cast<const IArdaCudaResourceExtension*>(this)
+			    : nullptr;
+		}
+
 		FArdaCudaResourceInfo GetCudaResourceInfo() const noexcept override
 		{
-			return mDesc.mbCudaInterop ? FArdaCudaResourceInfo{EArdaCudaRepresentation::LinearBuffer,
-			                                 EArdaResourceRepresentations::GraphicsAndCuda,
-			                                 true}
-			                           : FArdaCudaResourceInfo{};
+			return mDesc.mbExternalComputeInterop ? FArdaCudaResourceInfo{EArdaCudaRepresentation::LinearBuffer,
+			                                            EArdaResourceRepresentations::GraphicsAndCuda,
+			                                            true}
+			                                      : FArdaCudaResourceInfo{};
 		}
 
 		const void* GetIdentity() const noexcept override
@@ -1248,7 +1276,7 @@ namespace arda::vk_detail
 
 	class FArdaVulkanProviderDevice;
 
-	class FArdaVulkanCommandList final : public IArdaProviderCommandList
+	class FArdaVulkanCommandList final : public IArdaProviderCommandList, public IArdaCudaCommandListExtension
 	{
 	public:
 		struct FArdaTextureTracking
@@ -1291,6 +1319,21 @@ namespace arda::vk_detail
 		FArdaRHIStatus Open() override;
 		FArdaRHIStatus Close() override;
 		FArdaRHIStatus Reset() override;
+
+		void* QueryExtension(const char* ExtensionId) noexcept override
+		{
+			return ExtensionId && std::strcmp(ExtensionId, ArdaCudaCommandListExtensionId) == 0
+			    ? static_cast<IArdaCudaCommandListExtension*>(this)
+			    : nullptr;
+		}
+
+		const void* QueryExtension(const char* ExtensionId) const noexcept override
+		{
+			return ExtensionId && std::strcmp(ExtensionId, ArdaCudaCommandListExtensionId) == 0
+			    ? static_cast<const IArdaCudaCommandListExtension*>(this)
+			    : nullptr;
+		}
+
 		FArdaRHIStatus DispatchCuda(const eastl::vector<FArdaProviderCudaBinding>&,
 		    const eastl::vector<FArdaCudaKernel>&) override;
 		FArdaRHIStatus WriteBuffer(const FArdaProviderObjectRef&,
@@ -1555,7 +1598,7 @@ namespace arda::vk_detail
 		bool mbDescriptorHeapsBound = false;
 	};
 
-	class FArdaVulkanProviderDevice final : public IArdaRHIProviderDevice
+	class FArdaVulkanProviderDevice final : public IArdaRHIProviderDevice, public IArdaCudaDeviceExtension
 	{
 	public:
 		FArdaVulkanProviderDevice(eastl::shared_ptr<FArdaVulkanContext> Context,
@@ -1570,6 +1613,30 @@ namespace arda::vk_detail
 		~FArdaVulkanProviderDevice() override;
 		FArdaRHIStatus Initialize(eastl::shared_ptr<FArdaBackendFeatureList> BackendFeatures);
 
+		void* QueryExtension(const char* ExtensionId) noexcept override
+		{
+			return ExtensionId && std::strcmp(ExtensionId, ArdaCudaDeviceExtensionId) == 0
+			    ? static_cast<IArdaCudaDeviceExtension*>(this)
+			    : nullptr;
+		}
+
+		const void* QueryExtension(const char* ExtensionId) const noexcept override
+		{
+			return ExtensionId && std::strcmp(ExtensionId, ArdaCudaDeviceExtensionId) == 0
+			    ? static_cast<const IArdaCudaDeviceExtension*>(this)
+			    : nullptr;
+		}
+
+		FArdaRHIStatus ValidateExternalComputeTexture(const FArdaRHITextureDesc& Desc) const override
+		{
+			return ValidateArdaCudaTextureForCapabilities(Desc, mContext->mCudaCapabilities);
+		}
+
+		FArdaRHIStatus ValidateExternalComputeBuffer(const FArdaRHIBufferDesc& Desc) const override
+		{
+			return ValidateArdaCudaBufferForCapabilities(Desc, mContext->mCudaCapabilities);
+		}
+
 		FArdaCudaCapabilities GetCudaCapabilities() const override
 		{
 			return mContext->mCudaCapabilities;
@@ -1583,14 +1650,14 @@ namespace arda::vk_detail
 		FArdaRHIFormatSupport QueryFormatSupport(EArdaRHIFormat) const noexcept override;
 		TArdaRHIResult<FArdaRHIDiagnosticSnapshot> CaptureDiagnosticSnapshot() const override;
 
-		EArdaRHINativeResourceType GetTextureImportType() const noexcept override
+		const char* GetTextureImportTypeName() const noexcept override
 		{
-			return EArdaRHINativeResourceType::VulkanImage;
+			return "vulkan.image";
 		}
 
-		EArdaRHINativeResourceType GetBufferImportType() const noexcept override
+		const char* GetBufferImportTypeName() const noexcept override
 		{
-			return EArdaRHINativeResourceType::VulkanBuffer;
+			return "vulkan.buffer";
 		}
 
 		FArdaProviderObjectResult CreateTexture(const FArdaRHITextureDesc&) override;

@@ -26,9 +26,7 @@ namespace arda
 	{
 		/** Stores the native object. */
 		uintptr_t mNativeObject = 0;
-		/** Stores the native type. */
-		EArdaRHINativeResourceType mNativeType = EArdaRHINativeResourceType::BackendDefined;
-		/** Stable native type name required when mNativeType is BackendDefined. */
+		/** Stable backend-defined native type name (for example "vulkan.image" or "d3d12.resource"). */
 		eastl::string mNativeTypeName;
 		/** Immutable backend-specific metadata copied into the import request. */
 		eastl::vector<uint8_t> mBackendData;
@@ -49,10 +47,9 @@ namespace arda
 		bool operator==(const FArdaRHINativeTextureImportDesc& O) const noexcept
 		{
 			return mMemoryAllocationInfo == O.mMemoryAllocationInfo && mNativeObject == O.mNativeObject &&
-			    mNativeType == O.mNativeType && mNativeTypeName == O.mNativeTypeName &&
-			    mBackendData == O.mBackendData && mOwnership == O.mOwnership && mTexture == O.mTexture &&
-			    mInitialState == O.mInitialState && !mLifetimeToken.owner_before(O.mLifetimeToken) &&
-			    !O.mLifetimeToken.owner_before(mLifetimeToken);
+			    mNativeTypeName == O.mNativeTypeName && mBackendData == O.mBackendData && mOwnership == O.mOwnership &&
+			    mTexture == O.mTexture && mInitialState == O.mInitialState &&
+			    !mLifetimeToken.owner_before(O.mLifetimeToken) && !O.mLifetimeToken.owner_before(mLifetimeToken);
 		}
 	};
 
@@ -65,9 +62,7 @@ namespace arda
 	{
 		/** Stores the native object. */
 		uintptr_t mNativeObject = 0;
-		/** Stores the native type. */
-		EArdaRHINativeResourceType mNativeType = EArdaRHINativeResourceType::BackendDefined;
-		/** Stable native type name required when mNativeType is BackendDefined. */
+		/** Stable backend-defined native type name (for example "vulkan.image" or "d3d12.resource"). */
 		eastl::string mNativeTypeName;
 		/** Immutable backend-specific metadata copied into the import request. */
 		eastl::vector<uint8_t> mBackendData;
@@ -88,10 +83,9 @@ namespace arda
 		bool operator==(const FArdaRHINativeBufferImportDesc& O) const noexcept
 		{
 			return mMemoryAllocationInfo == O.mMemoryAllocationInfo && mNativeObject == O.mNativeObject &&
-			    mNativeType == O.mNativeType && mNativeTypeName == O.mNativeTypeName &&
-			    mBackendData == O.mBackendData && mOwnership == O.mOwnership && mBuffer == O.mBuffer &&
-			    mInitialState == O.mInitialState && !mLifetimeToken.owner_before(O.mLifetimeToken) &&
-			    !O.mLifetimeToken.owner_before(mLifetimeToken);
+			    mNativeTypeName == O.mNativeTypeName && mBackendData == O.mBackendData && mOwnership == O.mOwnership &&
+			    mBuffer == O.mBuffer && mInitialState == O.mInitialState &&
+			    !mLifetimeToken.owner_before(O.mLifetimeToken) && !O.mLifetimeToken.owner_before(mLifetimeToken);
 		}
 	};
 }

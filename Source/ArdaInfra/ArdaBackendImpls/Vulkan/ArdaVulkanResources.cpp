@@ -40,7 +40,7 @@ namespace arda::vk_detail
 		{
 			Info.usage |= vk::ImageUsageFlagBits::eSampled;
 		}
-		if (Desc.mbCudaInterop || HasAnyFlags(Desc.mUsage, EArdaRHITextureUsage::UnorderedAccess))
+		if (Desc.mbExternalComputeInterop || HasAnyFlags(Desc.mUsage, EArdaRHITextureUsage::UnorderedAccess))
 		{
 			Info.usage |= vk::ImageUsageFlagBits::eStorage;
 		}
@@ -198,7 +198,7 @@ namespace arda::vk_detail
 
 	FArdaProviderObjectResult FArdaVulkanProviderDevice::CreateTexture(const FArdaRHITextureDesc& Desc)
 	{
-		if (Desc.mbCudaInterop && !mContext->mCudaCapabilities.mbSurfaceAccess)
+		if (Desc.mbExternalComputeInterop && !mContext->mCudaCapabilities.mbSurfaceAccess)
 		{
 			return Fail<FArdaProviderObjectRef>(
 			    FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Vulkan CUDA surface handles are unavailable."));
@@ -223,7 +223,7 @@ namespace arda::vk_detail
 			    vk::ExternalMemoryImageCreateInfo ExternalInfo(VulkanCudaMemoryHandleType);
 			    const auto Info = MakeVulkanTextureCreateInfo(Desc,
 			        mCapabilities.mResidency.mbAliasedMappings,
-			        Desc.mbCudaInterop && mContext->mCudaContext ? &ExternalInfo : nullptr);
+			        Desc.mbExternalComputeInterop && mContext->mCudaContext ? &ExternalInfo : nullptr);
 			    Texture->mImage = mContext->mDevice.createImage(Info);
 			    if (Desc.mbVirtual)
 			    {
@@ -245,7 +245,7 @@ namespace arda::vk_detail
 			    vk::MemoryAllocateInfo Allocation(Requirements.size, MemoryType);
 			    vk::MemoryDedicatedAllocateInfo Dedicated(Texture->mImage, {});
 			    vk::ExportMemoryAllocateInfo Export(VulkanCudaMemoryHandleType);
-			    if (Desc.mbCudaInterop && mContext->mCudaContext)
+			    if (Desc.mbExternalComputeInterop && mContext->mCudaContext)
 			    {
 				    Allocation.pNext = &Dedicated;
 				    Dedicated.pNext = &Export;
@@ -257,7 +257,7 @@ namespace arda::vk_detail
 			        true};
 			    mContext->mDevice.bindImageMemory(Texture->mImage, Texture->mMemory, 0);
 			    Texture->CreateDefaultView();
-			    if (Desc.mbCudaInterop && mContext->mCudaContext)
+			    if (Desc.mbExternalComputeInterop && mContext->mCudaContext)
 			    {
 				    auto Mapping = mContext->ImportCudaMemory(Texture->mMemory, Requirements.size, 0, &Desc);
 				    if (!Mapping)
@@ -288,7 +288,7 @@ namespace arda::vk_detail
 			    const auto Info = MakeVulkanBufferCreateInfo(Desc,
 			        mContext->mbBufferDeviceAddress,
 			        mCapabilities.mResidency.mbAliasedMappings,
-			        Desc.mbCudaInterop && mContext->mCudaContext ? &ExternalInfo : nullptr);
+			        Desc.mbExternalComputeInterop && mContext->mCudaContext ? &ExternalInfo : nullptr);
 			    Buffer->mBuffer = mContext->mDevice.createBuffer(Info);
 			    if (Desc.mbVirtual || Desc.mbTiled)
 			    {
@@ -312,7 +312,7 @@ namespace arda::vk_detail
 			    Allocate.pNext = mContext->mbBufferDeviceAddress ? &AllocateFlags : nullptr;
 			    vk::MemoryDedicatedAllocateInfo Dedicated({}, Buffer->mBuffer);
 			    vk::ExportMemoryAllocateInfo Export(VulkanCudaMemoryHandleType);
-			    if (Desc.mbCudaInterop && mContext->mCudaContext)
+			    if (Desc.mbExternalComputeInterop && mContext->mCudaContext)
 			    {
 				    Dedicated.pNext = Allocate.pNext;
 				    Export.pNext = &Dedicated;
@@ -324,7 +324,7 @@ namespace arda::vk_detail
 			        Requirements.size,
 			        true};
 			    mContext->mDevice.bindBufferMemory(Buffer->mBuffer, Buffer->mMemory, 0);
-			    if (Desc.mbCudaInterop && mContext->mCudaContext)
+			    if (Desc.mbExternalComputeInterop && mContext->mCudaContext)
 			    {
 				    auto Mapping =
 				        mContext->ImportCudaMemory(Buffer->mMemory, Requirements.size, Desc.mByteSize, nullptr);
@@ -373,7 +373,7 @@ namespace arda::vk_detail
 			return Fail<FArdaRHIMemoryRequirements>(
 			    FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "The Vulkan texture format is unsupported."));
 		}
-		if (Desc.mbCudaInterop && !mContext->mCudaContext)
+		if (Desc.mbExternalComputeInterop && !mContext->mCudaContext)
 		{
 			return Fail<FArdaRHIMemoryRequirements>(
 			    FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Vulkan CUDA external memory is unavailable."));
@@ -384,7 +384,7 @@ namespace arda::vk_detail
 			    vk::ExternalMemoryImageCreateInfo ExternalInfo(VulkanCudaMemoryHandleType);
 			    const auto Info = MakeVulkanTextureCreateInfo(Desc,
 			        mCapabilities.mResidency.mbAliasedMappings,
-			        Desc.mbCudaInterop ? &ExternalInfo : nullptr);
+			        Desc.mbExternalComputeInterop ? &ExternalInfo : nullptr);
 			    const auto Image = mContext->mDevice.createImageUnique(Info);
 			    const auto Requirements = mContext->mDevice.getImageMemoryRequirements(*Image);
 			    return {{Requirements.size, Requirements.alignment, Requirements.memoryTypeBits}, {}};
@@ -394,7 +394,7 @@ namespace arda::vk_detail
 	TArdaRHIResult<FArdaRHIMemoryRequirements> FArdaVulkanProviderDevice::QueryBufferMemoryRequirements(
 	    const FArdaRHIBufferDesc& Desc)
 	{
-		if (Desc.mbCudaInterop && !mContext->mCudaContext)
+		if (Desc.mbExternalComputeInterop && !mContext->mCudaContext)
 		{
 			return Fail<FArdaRHIMemoryRequirements>(
 			    FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Vulkan CUDA external memory is unavailable."));
@@ -406,7 +406,7 @@ namespace arda::vk_detail
 			    const auto Info = MakeVulkanBufferCreateInfo(Desc,
 			        mContext->mbBufferDeviceAddress,
 			        mCapabilities.mResidency.mbAliasedMappings,
-			        Desc.mbCudaInterop ? &ExternalInfo : nullptr);
+			        Desc.mbExternalComputeInterop ? &ExternalInfo : nullptr);
 			    const auto Buffer = mContext->mDevice.createBufferUnique(Info);
 			    const auto Requirements = mContext->mDevice.getBufferMemoryRequirements(*Buffer);
 			    return {{Requirements.size, Requirements.alignment, Requirements.memoryTypeBits}, {}};
@@ -1152,7 +1152,7 @@ namespace arda::vk_detail
 
 	FArdaProviderObjectResult FArdaVulkanProviderDevice::ImportTexture(const FArdaRHINativeTextureImportDesc& Desc)
 	{
-		if (Desc.mNativeType != EArdaRHINativeResourceType::VulkanImage || !Desc.mNativeObject)
+		if (Desc.mNativeTypeName != "vulkan.image" || !Desc.mNativeObject)
 		{
 			return Fail<FArdaProviderObjectRef>(FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
 			    "The Vulkan texture import requires a VkImage."));
@@ -1182,7 +1182,7 @@ namespace arda::vk_detail
 
 	FArdaProviderObjectResult FArdaVulkanProviderDevice::ImportBuffer(const FArdaRHINativeBufferImportDesc& Desc)
 	{
-		if (Desc.mNativeType != EArdaRHINativeResourceType::VulkanBuffer || !Desc.mNativeObject)
+		if (Desc.mNativeTypeName != "vulkan.buffer" || !Desc.mNativeObject)
 		{
 			return Fail<FArdaProviderObjectRef>(FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
 			    "The Vulkan buffer import requires a VkBuffer."));

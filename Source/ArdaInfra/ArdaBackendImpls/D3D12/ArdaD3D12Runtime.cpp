@@ -167,7 +167,7 @@ namespace arda::d3d12_detail
 			const auto Luid = mD3DDevice->GetAdapterLuid();
 			auto Lifetime =
 			    eastl::make_shared<std::pair<ComPtr<ID3D12Device>, ComPtr<ID3D12CommandQueue>>>(mD3DDevice, mQueue);
-			const auto Qualify = [&](EArdaCudaExecutionMode Mode) -> FArdaRHIStatus
+			const auto Qualify = [&](EArdaNativeInteropMode Mode) -> FArdaRHIStatus
 			{
 				auto Context = CreateArdaD3D12CudaContext(mQueue.Get(), &Luid, Lifetime, Mode);
 				if (!Context)
@@ -177,7 +177,7 @@ namespace arda::d3d12_detail
 				mCudaContext = Context.mValue;
 				mCudaCapabilities = mCudaContext->GetCapabilities();
 				FArdaRHITextureDesc Probe;
-				Probe.mbCudaInterop = true;
+				Probe.mbExternalComputeInterop = true;
 				Probe.mWidth = Probe.mHeight = 64;
 				Probe.mFormat = EArdaRHIFormat::R32UInt;
 				Probe.mUsage = EArdaRHITextureUsage::UnorderedAccess;
@@ -187,23 +187,23 @@ namespace arda::d3d12_detail
 				mCudaCapabilities.mSurfaceUnavailableReason = Image ? eastl::string{} : Image.mStatus.mMessage;
 				return {};
 			};
-			auto Status = Qualify(mCudaExecutionMode);
-			if (!Status && mCudaExecutionMode == EArdaCudaExecutionMode::Automatic)
+			auto Status = Qualify(mNativeInteropMode);
+			if (!Status && mNativeInteropMode == EArdaNativeInteropMode::Automatic)
 			{
 				const auto Reason = Status.mMessage;
-				Status = Qualify(EArdaCudaExecutionMode::ContextSwitch);
+				Status = Qualify(EArdaNativeInteropMode::ContextSwitch);
 				if (Status)
 				{
 					mCudaCapabilities.mFallbackReason = Reason;
 				}
 			}
-			if (Status && mCudaExecutionMode == EArdaCudaExecutionMode::Automatic &&
+			if (Status && mNativeInteropMode == EArdaNativeInteropMode::Automatic &&
 			    mCudaCapabilities.mLaunchMode == EArdaCudaLaunchMode::D3D12CiG && !mCudaCapabilities.mbSurfaceAccess)
 			{
 				const auto Reason = mCudaCapabilities.mSurfaceUnavailableReason;
 				auto CigContext = mCudaContext;
 				const auto CigCapabilities = mCudaCapabilities;
-				Status = Qualify(EArdaCudaExecutionMode::ContextSwitch);
+				Status = Qualify(EArdaNativeInteropMode::ContextSwitch);
 				if (Status)
 				{
 					mCudaCapabilities.mFallbackReason = Reason;
@@ -1274,7 +1274,7 @@ namespace arda::d3d12_detail
 					return false;
 				}
 				if (!ImportSwapChainImage(reinterpret_cast<uintptr_t>(Resource.Get()),
-				        EArdaRHINativeResourceType::D3D12Resource,
+				        "d3d12.resource",
 				        EArdaRHIResourceState::Present,
 				        "D3D12 swap-chain image",
 				        mTextures[Index],
@@ -1388,7 +1388,8 @@ namespace arda::d3d12_detail
 		{
 			if (WindowSurface)
 			{
-				mWindow = WindowSurface->GetD3D12WindowHandle().As<HWND>();
+				const FArdaNativeWindowDesc WindowDesc = WindowSurface->GetNativeWindowDesc();
+				mWindow = WindowDesc.mType == EArdaNativeWindowType::Win32 ? WindowDesc.mWindow.As<HWND>() : nullptr;
 				if (!mWindow)
 				{
 					mError = "The window surface did not provide a Win32 window handle.";
@@ -1436,7 +1437,7 @@ namespace arda::d3d12_detail
 			                                                                  Configuration.mPipelineCacheDirectory,
 			                                                                  Configuration.mMessageCallback,
 			                                                                  mLifetimeToken,
-			                                                                  Configuration.mCudaExecutionMode,
+			                                                                  Configuration.mNativeInteropMode,
 			                                                                  mAdapter),
 			    ReleaseD3D12ProviderDevice);
 			if (auto Status = mProviderDevice->Initialize(); !Status)
@@ -1444,7 +1445,20 @@ namespace arda::d3d12_detail
 				mError = Status.mMessage;
 				return EArdaInitializeResult::Failure;
 			}
-			if (auto Status = Configuration.EvaluateDevice(*mProviderDevice->GetCapabilities().GetBackendFeatureList())
+			FArdaRHIFeatureRequirements GraphicsRequirements;
+			for (const auto& Entry : Configuration.mRequiredFeatures.GetEntries())
+			{
+				if (Entry.mName.compare(0, 15, "native-compute.") != 0)
+				{
+					GraphicsRequirements.Require(Entry.mName,
+					    Entry.mMinimumValue,
+					    Entry.mRequiredBits,
+					    Entry.mMaximumValue);
+				}
+			}
+			if (auto Status = mProviderDevice->GetCapabilities()
+			        .GetBackendFeatureList()
+			        ->Evaluate(GraphicsRequirements)
 			        .ToStatus();
 			    !Status)
 			{
@@ -1697,5 +1711,10 @@ namespace arda
 	bool RegisterArdaD3D12Backend()
 	{
 		return RegisterBackendModule(d3d12_detail::GetD3D12Module());
+	}
+
+	bool UnregisterArdaD3D12Backend()
+	{
+		return UnregisterBackendModule(d3d12_detail::GetD3D12Module());
 	}
 }

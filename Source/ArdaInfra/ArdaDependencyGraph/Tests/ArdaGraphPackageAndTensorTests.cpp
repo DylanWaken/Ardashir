@@ -60,7 +60,7 @@ namespace arda
 			FArdaRHIBufferDesc Desc;
 			Desc.mByteSize = ByteSize;
 			Desc.mUsage = EArdaRHIBufferUsage::UnorderedAccess | EArdaRHIBufferUsage::ShaderResource;
-			Desc.mbCudaInterop = true;
+			Desc.mbExternalComputeInterop = true;
 			return AllocateBuffer(Edit, Desc);
 		}
 

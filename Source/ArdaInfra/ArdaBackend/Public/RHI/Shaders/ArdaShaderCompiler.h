@@ -3,8 +3,10 @@
  */
 #pragma once
 
+#include "RHI/Config/ArdaRHIStatus.h"
 #include "RHI/Shaders/ArdaShaderType.h"
 
+#include <EASTL/shared_ptr.h>
 #include <EASTL/string.h>
 #include <EASTL/vector.h>
 #include <cstdint>
@@ -216,4 +218,28 @@ namespace arda
 	    const char* BackendName,
 	    uint32_t PermutationId,
 	    const std::filesystem::path& OutputDirectory);
+
+	// ================================
+	// Pluggable shader compiler SPI
+	// ================================
+
+	/** Pluggable shader compiler backend registered dynamically to override or extend DXC invocation. */
+	class IArdaShaderCompiler
+	{
+	public:
+		virtual ~IArdaShaderCompiler() = default;
+		/** Stable unique compiler identifier (for example "dxc", "slang", "unreal-shader-compiler"). */
+		[[nodiscard]] virtual const char* GetCompilerId() const noexcept = 0;
+		/** Return true when this compiler handles the given backend shader target. */
+		[[nodiscard]] virtual bool SupportsTarget(const FArdaShaderTarget& Target) const noexcept = 0;
+		/** Execute one shader compilation job, writing bytecode to Invocation.mOutputPath on success. */
+		[[nodiscard]] virtual EArdaBackendShaderCompileResult Compile(
+		    const FArdaBackendShaderCompileInvocation& Invocation,
+		    eastl::string& OutDiagnostics) const = 0;
+	};
+
+	/** Register a pluggable shader compiler (consulted in registration order before the default DXC launcher). */
+	[[nodiscard]] FArdaRHIStatus RegisterArdaShaderCompiler(eastl::shared_ptr<const IArdaShaderCompiler> Compiler);
+	/** Unregister a previously registered shader compiler by ID. */
+	[[nodiscard]] FArdaRHIStatus UnregisterArdaShaderCompiler(const char* CompilerId);
 }

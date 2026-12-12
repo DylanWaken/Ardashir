@@ -255,15 +255,15 @@ namespace arda
 	protected:
 		void ConfigureTestBackend(FArdaBackendConfiguration& Configuration) override
 		{
-			Configuration.mCudaExecutionMode = EArdaCudaExecutionMode::ContextSwitch;
+			Configuration.mNativeInteropMode = EArdaNativeInteropMode::ContextSwitch;
 		}
 
 		void SetUp() override
 		{
 			FArdaTestBackendFixture::SetUp();
-			if (mDevice && !mDevice->GetCudaCapabilities())
+			if (mDevice && !mDevice->GetFeatures()->Supports("native-compute.cuda"))
 			{
-				GTEST_SKIP() << mDevice->GetCudaCapabilities().mUnavailableReason.c_str();
+				GTEST_SKIP() << "CUDA native compute provider is unavailable on this device.";
 			}
 		}
 	};

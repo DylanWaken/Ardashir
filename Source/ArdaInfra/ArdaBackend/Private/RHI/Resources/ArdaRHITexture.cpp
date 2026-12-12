@@ -109,10 +109,10 @@ namespace arda
 
 	bool FArdaRHITextureDesc::operator==(const FArdaRHITextureDesc& O) const noexcept
 	{
-		return mbCudaInterop == O.mbCudaInterop && mWidth == O.mWidth && mHeight == O.mHeight && mDepth == O.mDepth &&
-		    mArraySize == O.mArraySize && mMipLevels == O.mMipLevels && mSampleCount == O.mSampleCount &&
-		    mFormat == O.mFormat && mDimension == O.mDimension && mUsage == O.mUsage &&
-		    mInitialState == O.mInitialState && mbKeepInitialState == O.mbKeepInitialState &&
+		return mbExternalComputeInterop == O.mbExternalComputeInterop && mWidth == O.mWidth && mHeight == O.mHeight &&
+		    mDepth == O.mDepth && mArraySize == O.mArraySize && mMipLevels == O.mMipLevels &&
+		    mSampleCount == O.mSampleCount && mFormat == O.mFormat && mDimension == O.mDimension &&
+		    mUsage == O.mUsage && mInitialState == O.mInitialState && mbKeepInitialState == O.mbKeepInitialState &&
 		    mbVirtual == O.mbVirtual && mbTiled == O.mbTiled && mClearValue == O.mClearValue &&
 		    mbUseClearValue == O.mbUseClearValue && mDebugName == O.mDebugName;
 	}

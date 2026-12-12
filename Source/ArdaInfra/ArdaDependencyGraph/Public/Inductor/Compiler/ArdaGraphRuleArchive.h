@@ -18,6 +18,8 @@ namespace arda
 
 	/** Built-in codecs are installed automatically; conflicting names or schema versions are rejected. */
 	FArdaRHIStatus RegisterArdaGraphRuleArchive(FArdaGraphRuleArchiveCodec Codec);
+	/** Remove a previously registered rule archive codec by name. */
+	FArdaRHIStatus UnregisterArdaGraphRuleArchive(const char* Name);
 
 	template <class Rule>
 	inline const uint8_t ArdaGraphRuleArchiveType = 0;
@@ -37,9 +39,26 @@ namespace arda
 		Codec.mVersion = Version;
 		Codec.mType = &ArdaGraphRuleArchiveType<Rule>;
 		Codec.mWrite =
-		    [WriteConfig = eastl::move(WriteConfig)](FArdaGraphArchiveWriter& Archive, const FArdaGraphRule& RuleValue)
+		    [WriteConfig = eastl::move(WriteConfig), ExpectedName = Codec.mName](FArdaGraphArchiveWriter& Archive,
+		        const FArdaGraphRule& RuleValue)
 		{
-			const auto* Typed = dynamic_cast<const Rule*>(&RuleValue);
+			const Rule* Typed = nullptr;
+			if (const void* Token = RuleValue.GetRuleTypeToken())
+			{
+				Typed = Token == &ArdaGraphRuleArchiveType<Rule> ? static_cast<const Rule*>(&RuleValue) : nullptr;
+			}
+#if defined(__cpp_rtti) || defined(_CPPRTTI)
+			else
+			{
+				Typed = dynamic_cast<const Rule*>(&RuleValue);
+			}
+#else
+			else if (RuleValue.GetName() && ExpectedName == RuleValue.GetName())
+			{
+				Typed = static_cast<const Rule*>(&RuleValue);
+			}
+#endif
+			(void)ExpectedName;
 			return Typed ? WriteConfig(Archive, *Typed)
 			             : FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
 			                   "A different rule implementation owns this archive name.");

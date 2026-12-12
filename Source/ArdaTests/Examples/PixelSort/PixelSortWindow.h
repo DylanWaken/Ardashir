@@ -26,19 +26,12 @@ namespace arda
 		uint32_t mWidth = 0, mHeight = 0, mChannel = 0, mThreshold = 48;
 		bool mbPaused = false, mbOriginal = false;
 
-		FArdaNativeObject GetD3D12WindowHandle() const noexcept override;
-
-		// Extension name strings remain valid through backend initialization.
-		eastl::vector<const char*> GetVulkanInstanceExtensions() const override;
-
-		// The backend takes ownership of the returned Vulkan surface.
-		FArdaNativeObject CreateVulkanSurface(FArdaNativeObject, eastl::string&) override;
+		FArdaNativeWindowDesc GetNativeWindowDesc() const noexcept override;
 
 	private:
 		static LRESULT CALLBACK Procedure(HWND, UINT, WPARAM, LPARAM);
 
 		HWND mWindow = nullptr;
-		HMODULE mVulkanLoader = nullptr;
 		bool mbResize = false, mbClosed = false;
 	};
 }

@@ -107,27 +107,30 @@
           </div>
         </div>
 
-        <h2 id="native-compute-routes">1. Native Compute: One Operand, Ordered Route Cascade</h2>
+        <h2 id="native-compute-routes">1. Native Compute: External TensorRT-Style Plugins &amp; Strict Route Resolution</h2>
 
         <p>
-          Sometimes portable HLSL compute shaders leave hardware performance on the table—you want CUDA’s warp-level radix sort, Tensor Core kernels, or D3D12 NVAPI shader intrinsics, while still falling back gracefully on non-NVIDIA GPUs or unsupported queues.
+          Sometimes portable HLSL compute shaders leave hardware performance on the table—you want CUDA’s warp-level radix sort, Tensor Core kernels, or D3D12 NVAPI shader intrinsics, while still falling back gracefully on non-NVIDIA GPUs or unsupported queues. At the same time, discovering <code>nvcc</code> / <code>hipcc</code> / NVRTC toolchains inside the core rendering engine creates fragile build dependencies and couples engine releases to vendor SDK versions.
         </p>
 
         <p>
-          <code>FArdaNativeComputeRegistry</code> (SPI version 2, compiled directly into <code>ArdaBackend</code> while native providers link separately) binds an abstract <strong>operand contract</strong> (<code>FArdaNativeOperand</code>: shared resource slots, exact <code>mParameterSize</code>, stable <code>mSignature</code>, shared validator, and bidirectional boundary hooks) to an ordered list of native variants followed by HLSL shader fallbacks.
+          Ardashir solves both problems with a <strong>TensorRT-style external plugin contract</strong> (<code>NativeCompute/ArdaNativeComputePluginAbi.h</code>, C-ABI v1). Core Ardashir contains <strong>zero native compute compiler discovery</strong> (no <code>nvcc</code>, no <code>NVRTC</code>, no direct CUDA/ROCm kernel authoring inside the engine). Instead, external shared libraries (<code>.dll</code> / <code>.so</code>) export <code>ArdaGetNativeComputePluginV1</code> and are admitted dynamically via <code>FArdaNativeComputeRegistry::LoadPlugin()</code>, <code>RegisterPlugin()</code>, and <code>UnloadPlugin()</code>:
         </p>
 
-        <p>
-          When <code>Resolve()</code> runs, it first validates the queue (Graphics/Compute only) and runs <code>Operand.mValidate</code>—any <code>InvalidArgument</code> fails <strong>immediately</strong> without cascading. Otherwise, it walks variants in strict declaration order (<code>AddArdaNativeCudaVariants</code> places <code>"cuda-in-graphics"</code> right ahead of <code>"cuda"</code>, followed by <code>"nvapi"</code> and HLSL <code>mShaderFallbacks</code>), advancing only on <code>Unsupported</code> or <code>BackendFailure</code>.
-        </p>
+        <ul>
+          <li><strong>Multi-architecture binaries &amp; plugin-owned fastest-kernel selection:</strong> Each plugin operator ships its own table of precompiled binaries across architectures (e.g., <code>sm_86</code>, <code>sm_89</code>, <code>sm_120</code> cubins, PTX, HSACO, or NVAPI DXIL) together with a <code>mSelectKernel</code> callback. Given the live device’s <code>mComputeArch</code>, shared memory limits, and runtime input dimensions, <em>the plugin itself</em> selects the fastest binary and launch grid—Ardashir never hardcodes a variant-selection registry.</li>
+          <li><strong>Self-describing operands &amp; functionality discovery:</strong> Plugins register each operand with an ID, human-readable display name, description, and functionality tags (e.g., <code>"pixel-sort"</code>, <code>"buffer-fill"</code>). Graph nodes (<code>FArdaRuntimeNodeDesc</code>) can save an explicit <code>mOperandId</code> or discover compatible plugins at compile time via <code>mRequiredFunctionality</code> (<code>FindOperandsByFunctionality()</code>).</li>
+          <li><strong>Precompiled compute shader fallbacks:</strong> A plugin operator can also bundle precompiled <code>spirv</code> and/or <code>dxil</code> compute shaders directly inside the DLL. When no requested native provider qualifies on the active device, Ardashir automatically lowers the operand onto a portable RHI compute pipeline matching <code>IArdaRHIDevice::GetShaderBinaryFormat()</code>.</li>
+          <li><strong>Strict compile-time rejection &amp; cache revalidation:</strong> Providers probe devices dynamically via <code>QueryExtension()</code> (publishing live <code>native-compute.*</code> features through <code>IArdaRHIDevice::GetFeatures()</code>) and invalidate cached probes on <code>RegisterProvider()</code> / <code>UnregisterProvider()</code>. If a referenced operand is missing, unloaded, or none of its requested native providers are supported <em>and</em> no compatible compute shader fallback exists, <code>Graph.Compile()</code> rejects the graph strictly—both on fresh compiles and on cached revision hits after <code>UnloadPlugin()</code>!</li>
+        </ul>
 
         <!-- Interactive Lab 4.1: Native Compute Route Resolver -->
         <figure class="figure-wide">
           <div class="interactive-lab">
             <div class="lab-header">
               <div class="lab-title-group">
-                <span class="lab-eyebrow">Interactive Lab 4.1 · FArdaNativeComputeRegistry::Resolve</span>
-                <span class="lab-title">Ordered Native Route Cascade &amp; Execution Mode Simulator</span>
+                <span class="lab-eyebrow">Interactive Lab 4.1 · External Plugin Route &amp; Compile-Time Gate</span>
+                <span class="lab-title">Plugin Multi-Arch Provider Cascade, Shader Fallback &amp; Compile Rejection</span>
               </div>
               <div class="lab-controls">
                 <button class="lab-btn active" data-api="d3d12" type="button">native-d3d12</button>
@@ -140,7 +143,8 @@
                 <label style="display:flex;align-items:center;gap:6px;font-weight:600"><input id="nc-q" type="checkbox" /> Run on Async Compute Queue</label>
                 <label style="display:flex;align-items:center;gap:6px;font-weight:600"><input id="nc-cig" type="checkbox" checked /> Hardware CiG + Surface Access</label>
                 <label style="display:flex;align-items:center;gap:6px;font-weight:600"><input id="nc-cuda" type="checkbox" checked /> CUDA Driver (nvcuda)</label>
-                <label style="display:flex;align-items:center;gap:6px;font-weight:600"><input id="nc-nvapi" type="checkbox" checked /> NVAPI DLL</label>
+                <label style="display:flex;align-items:center;gap:6px;font-weight:600"><input id="nc-nvapi" type="checkbox" checked /> NVAPI Extension Handler</label>
+                <label style="display:flex;align-items:center;gap:6px;font-weight:600"><input id="nc-fb" type="checkbox" checked /> Plugin Shader Fallback (SPIR-V / DXIL)</label>
               </div>
               <div class="route-cascade" id="nc-cascade"></div>
             </div>
@@ -148,10 +152,10 @@
           </div>
         </figure>
 
-        <h3>The <code>.ardakernels</code> Archive Format (<code>ARDANK01</code>)</h3>
+        <h3>External Plugin Binary Tables &amp; <code>.ardakernels</code> (<code>ARDANK01</code>)</h3>
 
         <p>
-          Pre-compiled PTX, ELF cubins, NVRTC <code>cuda-cpp</code> JIT sources, and NVAPI DXIL shaders deploy as self-contained gapless <code>&lt;library&gt;.ardakernels</code> archives built by <code>Scripts/BuildArdaNativeKernelLibrary.py</code> and validated atomically by <code>LoadIndexedLibrary()</code> before entering the process-wide <code>FArdaKernelCatalog</code>:
+          External plugin DLLs embed multi-arch binary tables directly in their <code>FArdaNativeComputePluginDescriptorV1</code> struct (zero compiler discovery inside Ardashir). For offline exported model packages (<code>.ardagpu</code>), precompiled PTX, ELF cubins, and NVAPI DXIL binaries can also deploy as gapless <code>&lt;library&gt;.ardakernels</code> archives built offline by <code>Scripts/BuildArdaNativeKernelLibrary.py</code> and validated atomically by <code>LoadIndexedLibrary()</code> before entering the process-wide <code>FArdaKernelCatalog</code>:
         </p>
 
         <div class="byte-strip" role="region" aria-label="ARDANK01 binary archive layout">
@@ -183,7 +187,7 @@
           <div class="byte-cell" style="border-color:var(--c-green-bd);background:var(--c-green-bg)">
             <span class="off">DataStart..EOF</span>
             <span class="fld">Raw Payloads</span>
-            <span class="val">Gapless PTX / cubin / CUDA C++ / DXIL</span>
+            <span class="val">Gapless PTX / cubin / HSACO / DXIL</span>
           </div>
         </div>
 
@@ -192,7 +196,7 @@
           <div class="deep-dive-body">
             <ul>
               <li><strong>CUDA target attributes:</strong> Each <code>uint32</code> attribute encodes <code>(computeCapability &lt;&lt; 1) | exactBit</code>—e.g. SM 120 compat = <code>240</code>, SM 120a/f exact = <code>241</code>, SM 50 PTX = <code>100</code>. Below SM 100, non-exact cubins match same major family <code>&lt;= DeviceCC</code>; at or above SM 100 (Blackwell+), cubins enforce exact SM match.</li>
-              <li><strong>NVAPI DXIL validation:</strong> <code>CreateArdaNativeNvapiSource</code> parses the DXBC container (<code>"DXBC"</code> magic), confirms the <code>"DXIL"</code> chunk has <code>ShaderKind::Compute == 5</code>, and verifies <code>"PSV0"</code> declares a <code>UavStructuredWithCounter (9)</code> extension slot matching <code>attributes = [uavSlot, space, opcode0, ...]</code>. D3D12 appends that hidden UAV slot to the root signature and builds the PSO via <code>nvapi64.dll</code>’s <code>CreateComputePipelineState</code>.</li>
+              <li><strong>NVAPI DXIL validation &amp; SPI decoupling:</strong> <code>CreateArdaNativeNvapiSource</code> parses the DXBC container (<code>"DXBC"</code> magic), confirms the <code>"DXIL"</code> chunk has <code>ShaderKind::Compute == 5</code>, and verifies <code>"PSV0"</code> declares a <code>UavStructuredWithCounter (9)</code> extension slot matching <code>attributes = [uavSlot, space, opcode0, ...]</code>. The NVAPI provider registers a generic <code>IArdaComputePipelineExtensionHandler</code> with <code>ArdaBackend</code> so D3D12 appends the extension slot and calls <code>nvapi64.dll</code>’s <code>CreateComputePipelineState</code> with zero compile-time dependency on NVAPI.</li>
             </ul>
           </div>
         </details>
@@ -264,7 +268,7 @@
         </figure>
 
         <p>
-          <strong>Seeing it live in <code>PixelSort</code>:</strong> The <code>PixelSort</code> example builds a 4-node persistent graph per swap-chain image: (1) <code>PixelSortUploadFrame</code> writes a 256 B constant buffer, (2) HLSL <code>NoiseCS</code> fills an <code>RGBA8UInt</code> texture with <code>mbCudaInterop = true</code>, (3) <code>FArdaPixelSortSortNode</code> (an <code>EArdaNodeType::Native</code> node) selects <code>Rows</code> (512-px tiles) for landscape or <code>Columns</code> (1024-px tiles) for portrait from <code>arda-pixel-sort.ardakernels</code>—running inline CUDA radix sort via <code>surf2Dread</code>/<code>surf2Dwrite</code> with automatic HLSL fallback—and (4) <code>PresentVS/PS</code> draws to the swap chain.
+          <strong>Seeing it live in <code>PixelSort</code>:</strong> The <code>PixelSort</code> example builds a 4-node persistent graph per swap-chain image with zero CUDA or Vulkan headers in the host app: (1) <code>PixelSortUploadFrame</code> writes a 256 B constant buffer, (2) HLSL <code>NoiseCS</code> fills an <code>RGBA8UInt</code> texture with <code>mbExternalComputeInterop = true</code>, (3) <code>FArdaPixelSortSortNode</code> (an <code>EArdaNodeType::Native</code> node) loads the standalone external multi-arch <code>ArdaPixelSortPlugin.dll</code> (built independently with <code>sm_86</code>, <code>sm_89</code>, and <code>sm_120</code> cubins)—where the plugin’s own <code>mSelectKernel</code> picks the exact GPU architecture plus <code>Rows</code> (512-px tiles) for landscape or <code>Columns</code> (1024-px tiles) for portrait—falling back automatically to the HLSL compute shader when no plugin is loaded, and (4) <code>PresentVS/PS</code> draws to the swap chain.
         </p>
 
         <div class="section-dots">···</div>
@@ -276,9 +280,9 @@
         </p>
 
         <div class="myth-box">
-          <strong class="label">Verified Scope · File-Only Transport &amp; Compile-Out</strong>
+          <strong class="label">Verified Scope · File Transport, Pluggable Sinks &amp; Compile-Out</strong>
           <p>
-            <code>ArdaTrace</code> writes exclusively to disk via <code>std::ofstream</code> (<code>mControlPort</code> in the 48-byte handshake is hardcoded to <code>0</code>; there is no live TCP socket listener on port 1981). Setting <code>ARDASHIR_ENABLE_TRACE=0</code> compiles out all six trace macros (<code>ARDA_SCOPE_TIMER</code>, <code>ARDA_TRACE_COUNTER</code>, etc.) to <code>((void)0)</code> while keeping the library symbols linkable.
+            <code>ArdaTrace</code> writes <code>.utrace</code> captures to disk via <code>std::ofstream</code> (<code>mControlPort</code> = <code>0</code>) and also exposes a zero-overhead pluggable <code>IArdaTraceSink</code> SPI (<code>RegisterTraceSink</code> / <code>UnregisterTraceSink</code>) so external hosts like Unreal Engine, Tracy, or custom telemetry pipelines can consume scopes, counters, bookmarks, and frame markers live without opening a file capture. Setting <code>ARDASHIR_ENABLE_TRACE=0</code> compiles out all trace macros to <code>((void)0)</code> while keeping the library symbols linkable.
           </p>
         </div>
 
@@ -381,9 +385,9 @@
         <div class="checkpoint">
           <div class="checkpoint-head">Cache Checkpoint · External Bridges Mastered</div>
           <ul>
-            <li><strong>Native Compute:</strong> One operand cascades deterministically across CiG → CUDA → NVAPI → HLSL; <code>ARDANK01</code> packages cubins/PTX/DXIL gaplessly; CUDA runs inline on D3D12 CiG or via semaphore/fence segments elsewhere.</li>
-            <li><strong>ArdaTrace:</strong> Writes native Unreal Insights <code>.utrace</code> files (<code>2CRT</code>, Transport 4, Protocol 7) with lock-free per-thread LEB128 scope batching.</li>
-            <li><strong>Unreal Engine:</strong> <code>ArdaUnrealCore.dll</code> isolates RTTI and singletons across UE modules while <code>FArdaUnrealRHIScope</code> records graphs directly onto Unreal’s immediate RHI list and retires via <code>FGPUFenceRHIRef</code>.</li>
+            <li><strong>Native Compute:</strong> External TensorRT-style plugins (<code>ArdaNativeComputePluginAbi.h</code>) own multi-arch binaries (<code>sm_86</code>/<code>89</code>/<code>120</code>), fastest-kernel dimension selection, functionality tags, and precompiled <code>spirv</code>/<code>dxil</code> shader fallbacks—with zero compiler discovery inside Ardashir and strict <code>Graph.Compile()</code> rejection when unavailable.</li>
+            <li><strong>ArdaTrace:</strong> Writes native Unreal Insights <code>.utrace</code> files (<code>2CRT</code>, Transport 4, Protocol 7) with lock-free per-thread LEB128 scope batching plus pluggable <code>IArdaTraceSink</code> forwarding.</li>
+            <li><strong>Unreal Engine:</strong> <code>ArdaUnrealCore.dll</code> isolates RTTI and singletons across UE modules (backed by non-RTTI <code>AsBuffer()</code>/<code>AsTexture()</code> and <code>GetRuleTypeToken()</code> discriminators) while <code>FArdaUnrealRHIScope</code> records graphs directly onto Unreal’s immediate RHI list and retires via <code>FGPUFenceRHIRef</code>.</li>
           </ul>
         </div>
       </div>
@@ -426,6 +430,7 @@
       const cigEl = document.getElementById('nc-cig');
       const cudaEl = document.getElementById('nc-cuda');
       const nvapiEl = document.getElementById('nc-nvapi');
+      const fbEl = document.getElementById('nc-fb');
       const cascade = document.getElementById('nc-cascade');
       const note = document.getElementById('nc-note');
 
@@ -434,56 +439,58 @@
         const hasCig = cigEl.checked;
         const hasCuda = cudaEl.checked;
         const hasNvapi = nvapiEl.checked;
+        const hasFallback = fbEl.checked;
 
         const candidates = [
           {
             id: 'cuda-in-graphics',
             name: '1. cuda-in-graphics (CiG)',
             eval: function () {
-              if (api === 'unreal') return { ok: false, reason: 'GraphicsApi "unreal-rhi" not in {"native-d3d12", "native-vulkan"}.' };
+              if (api === 'unreal') return { ok: false, reason: 'ProbeDevice() queries ArdaCudaDeviceExtensionId: not exposed on this UE host device.' };
               if (!hasCuda || !hasCig) return { ok: false, reason: 'Hardware CiG or 64×64 R32UInt surface probe unavailable.' };
-              if (api === 'd3d12' && isComp) return { ok: false, reason: 'CheckCudaQueue rejects Compute queue under D3D12CiG (Direct only).' };
+              if (api === 'd3d12' && isComp) return { ok: false, reason: 'D3D12 CiG requires the Graphics queue (Compute queue rejected).' };
               return {
                 ok: true,
                 mode: api === 'd3d12' ? 'Direct (Inline cuStreamBeginCaptureToCig)' : 'ContextSwitching (VK_NV_external_compute_queue + segments)',
-                reason: api === 'd3d12' ? 'Captures directly into active ID3D12GraphicsCommandList!' : 'Qualified VulkanCiG; still records via binary semaphore segments.'
+                reason: api === 'd3d12' ? 'Plugin selects sm_120 cubin; captures inline into ID3D12GraphicsCommandList!' : 'Plugin selects sm_120 cubin; qualified VulkanCiG records via binary semaphore segments.'
               };
             }
           },
           {
             id: 'cuda',
-            name: '2. cuda (Ordinary Fallback)',
+            name: '2. cuda (External Memory)',
             eval: function () {
-              if (api === 'unreal') return { ok: false, reason: 'Host Unreal RHI uses IArdaUnrealCudaInterop instead of standalone provider.' };
+              if (api === 'unreal') return { ok: false, reason: 'ProbeDevice() finds no ArdaCudaDeviceExtensionId unless UE host attaches CUDA extension.' };
               if (!hasCuda) return { ok: false, reason: 'Dynamic nvcuda.dll / libcuda.so.1 unavailable.' };
               return {
                 ok: true,
                 mode: 'ContextSwitching (External Fence / Semaphore Segments)',
-                reason: 'Splits graphics command list around shared fence/semaphores; Inductor batches adjacent passes.'
+                reason: 'Plugin selects matching SM cubin/PTX; Inductor batches adjacent passes.'
               };
             }
           },
           {
             id: 'nvapi',
-            name: '3. nvapi (D3D12 Intrinsics)',
+            name: '3. nvapi (PSO Extension SPI)',
             eval: function () {
-              if (api !== 'd3d12') return { ok: false, reason: 'GraphicsApi restricted strictly to "native-d3d12".' };
-              if (!hasNvapi) return { ok: false, reason: 'nvapi64.dll or required shader extension opcode unavailable.' };
+              if (api !== 'd3d12') return { ok: false, reason: 'Device CheckComputePipelineExtension("d3d12.nvapi.shader-extension") returned Unsupported.' };
+              if (!hasNvapi) return { ok: false, reason: 'IArdaComputePipelineExtensionHandler or opcode probe unavailable.' };
               return {
                 ok: true,
-                mode: 'Direct (D3D12 Compute PSO + Hidden Extension UAV Slot)',
+                mode: 'Direct (D3D12 Compute PSO via Extension Handler)',
                 reason: 'Zero context switch; runs inline with DXIL shader extension slot.'
               };
             }
           },
           {
             id: 'hlsl',
-            name: '4. HLSL ComputeShader Fallback',
+            name: '4. Compute Shader Fallback',
             eval: function () {
+              if (!hasFallback) return { ok: false, reason: 'No precompiled SPIR-V / DXIL or HLSL fallback registered for this operand.' };
               return {
                 ok: true,
                 mode: 'Direct (Portable RHI Compute Pipeline)',
-                reason: 'Universal fallback; compiles via DXC (SPIR-V / DXIL) or UE GlobalShaderMap.'
+                reason: 'Matches device GetShaderBinaryFormat() (spirv / dxil) directly on the graphics RHI.'
               };
             }
           }
@@ -515,7 +522,11 @@
           '</div>';
         }).join('');
 
-        note.innerHTML = '<strong>Winner: ' + winner.name + '</strong> — Inductor sees <code>' + winner.mode + '</code>. ' + winner.reason;
+        if (winner) {
+          note.innerHTML = '<strong>Winner: ' + winner.name + '</strong> — Inductor compiles with <code>' + winner.mode + '</code>. ' + winner.reason;
+        } else {
+          note.innerHTML = '<strong style="color:var(--c-coral)">Compile-Time Rejection (<code>EArdaRHIResult::Unsupported</code>)</strong> — Neither a supported native compute provider nor a compatible compute shader fallback is available; <code>Graph.Compile()</code> fails fast before allocating any GPU memory.';
+        }
       }
 
       apiBtns.forEach(function (btn) {
@@ -525,7 +536,7 @@
           render();
         });
       });
-      [qEl, cigEl, cudaEl, nvapiEl].forEach(function (el) { el.addEventListener('change', render); });
+      [qEl, cigEl, cudaEl, nvapiEl, fbEl].forEach(function (el) { el.addEventListener('change', render); });
       render();
     })();
   </script>

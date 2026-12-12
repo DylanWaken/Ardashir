@@ -94,7 +94,7 @@ namespace arda
 	// ================================
 
 	/**
-     * Resolves and imports an external texture into the active RHI device.
+     * Resolves and imports an external texture into the active default RHI device.
      * @param ProviderName Stable registered provider name.
      * @param Id Provider-defined texture identifier.
      * @return Imported texture and status using normal RHI result conventions.
@@ -103,11 +103,25 @@ namespace arda
 	    uint64_t Id);
 
 	/**
-     * Resolves and imports an external buffer into the active RHI device.
+     * Resolves and imports an external texture into an explicit RHI device (multi-device safe).
+     */
+	[[nodiscard]] arda::TArdaRHIResult<arda::FArdaRHITextureRef> ImportExternalTexture(arda::IArdaRHIDevice& Device,
+	    const char* ProviderName,
+	    uint64_t Id);
+
+	/**
+     * Resolves and imports an external buffer into the active default RHI device.
      * @param ProviderName Stable registered provider name.
      * @param Id Provider-defined buffer identifier.
      * @return Imported buffer and status using normal RHI result conventions.
      */
 	[[nodiscard]] arda::TArdaRHIResult<arda::FArdaRHIBufferRef> ImportExternalBuffer(const char* ProviderName,
+	    uint64_t Id);
+
+	/**
+     * Resolves and imports an external buffer into an explicit RHI device (multi-device safe).
+     */
+	[[nodiscard]] arda::TArdaRHIResult<arda::FArdaRHIBufferRef> ImportExternalBuffer(arda::IArdaRHIDevice& Device,
+	    const char* ProviderName,
 	    uint64_t Id);
 }

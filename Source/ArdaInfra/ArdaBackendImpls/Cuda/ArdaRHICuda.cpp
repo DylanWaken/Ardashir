@@ -72,6 +72,43 @@ namespace arda
 		return mComputeCapability / 10 == DeviceCapability / 10 && mComputeCapability <= DeviceCapability;
 	}
 
+	FArdaRHIStatus ValidateArdaCudaTextureForCapabilities(const FArdaRHITextureDesc& Desc,
+	    const FArdaCudaCapabilities& Capabilities)
+	{
+		if (!Desc.mbExternalComputeInterop)
+		{
+			return {};
+		}
+		if ((Desc.mDimension == EArdaRHITextureDimension::Texture1DArray ||
+		        Desc.mDimension == EArdaRHITextureDimension::Texture2DArray) &&
+		    !Capabilities.mbLayeredSurfaceAccess)
+		{
+			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
+			    "Layered CUDA surfaces are not qualified in this execution mode.");
+		}
+		if (!Capabilities)
+		{
+			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, Capabilities.mUnavailableReason.c_str());
+		}
+		if (!Capabilities.mbSurfaceAccess)
+		{
+			return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, Capabilities.mSurfaceUnavailableReason.c_str());
+		}
+		return ValidateArdaCudaTexture(Desc);
+	}
+
+	FArdaRHIStatus ValidateArdaCudaBufferForCapabilities(const FArdaRHIBufferDesc& Desc,
+	    const FArdaCudaCapabilities& Capabilities)
+	{
+		if (!Desc.mbExternalComputeInterop)
+		{
+			return {};
+		}
+		return Capabilities
+		    ? ValidateArdaCudaBuffer(Desc)
+		    : FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, Capabilities.mUnavailableReason.c_str());
+	}
+
 	FArdaRHIStatus ValidateArdaCudaBuffer(const FArdaRHIBufferDesc& D)
 	{
 		if (!D.mByteSize || D.mbVirtual || D.mbTiled || D.mMaxVersions || D.mCpuAccess != EArdaRHICpuAccess::None ||
@@ -359,7 +396,7 @@ namespace arda
 		FArdaRHIBufferDesc Buffer;
 		Buffer.mByteSize = Result.mSlicePitch * Result.mExtent.mDepth;
 		Buffer.mUsage = EArdaRHIBufferUsage::UnorderedAccess | EArdaRHIBufferUsage::ShaderResource;
-		Buffer.mbCudaInterop = true;
+		Buffer.mbExternalComputeInterop = true;
 		Buffer.mDebugName = Texture.mDebugName + ".cuda-buffer";
 		if (auto Status = ValidateArdaRHITextureBufferCopy(Texture, Slice, Buffer, Result.mLayout, Result.mExtent);
 		    !Status)

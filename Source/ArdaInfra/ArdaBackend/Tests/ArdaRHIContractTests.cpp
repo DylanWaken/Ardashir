@@ -444,10 +444,8 @@ namespace arda
 	TEST_P(FArdaRHIContractGpuTest, ResourceStateMatchesFacadeAndNativeEncoding)
 	{
 		const bool bD3D12 = std::string_view(GetParam()) == "native-d3d12";
-		const auto TexNativeType =
-		    bD3D12 ? EArdaRHINativeResourceType::D3D12Resource : EArdaRHINativeResourceType::VulkanImage;
-		const auto BufNativeType =
-		    bD3D12 ? EArdaRHINativeResourceType::D3D12Resource : EArdaRHINativeResourceType::VulkanBuffer;
+		const char* TexNativeType = bD3D12 ? "d3d12.resource" : "vulkan.image";
+		const char* BufNativeType = bD3D12 ? "d3d12.resource" : "vulkan.buffer";
 
 		FArdaRHITextureDesc TexDesc;
 		TexDesc.mWidth = TexDesc.mHeight = 8;
@@ -476,7 +474,7 @@ namespace arda
 			    auto InitTex = Cmd.QueryTextureState(*Texture.mValue, {});
 			    ASSERT_TRUE(InitTex && InitTex.mValue.IsConsistent());
 			    EXPECT_EQ(InitTex.mValue.mFacadeState, EArdaRHIResourceState::Common);
-			    EXPECT_EQ(InitTex.mValue.mNative.mNativeType, TexNativeType);
+			    EXPECT_EQ(InitTex.mValue.mNative.mNativeTypeName, TexNativeType);
 
 			    ASSERT_TRUE(Cmd.SetTextureState(*Texture.mValue, Mip0Slice0, EArdaRHIResourceState::UnorderedAccess));
 			    auto UavTex = Cmd.QueryTextureState(*Texture.mValue, Mip0Slice0);
@@ -496,7 +494,7 @@ namespace arda
 			    ASSERT_TRUE(Cmd.SetBufferState(*Buffer.mValue, EArdaRHIResourceState::CopyDest));
 			    auto CopyBuf = Cmd.QueryBufferState(*Buffer.mValue);
 			    ASSERT_TRUE(CopyBuf && CopyBuf.mValue.IsConsistent());
-			    EXPECT_EQ(CopyBuf.mValue.mNative.mNativeType, BufNativeType);
+			    EXPECT_EQ(CopyBuf.mValue.mNative.mNativeTypeName, BufNativeType);
 			    EXPECT_EQ(CopyBuf.mValue.mFacadeState, EArdaRHIResourceState::CopyDest);
 
 			    ASSERT_TRUE(Cmd.SetBufferState(*Buffer.mValue, EArdaRHIResourceState::ShaderResource));

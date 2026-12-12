@@ -1,6 +1,10 @@
 #include "NVAPI/ArdaNativeNvapiProvider.h"
 #include "../ArdaNativeResourceCopies.h"
+#include "RHI/Pipelines/ArdaRHIComputePipeline.h"
 #include "RHI/Providers/ArdaNvapiShaderExtension.h"
+#if defined(_WIN32)
+#include "ArdaD3D12Nvapi.h"
+#endif
 #include <EASTL/algorithm.h>
 #include <cstring>
 
@@ -152,7 +156,13 @@ namespace arda
 
 			TArdaRHIResult<FArdaNativeProviderSupport> ProbeDevice(const IArdaRHIDevice& Device) const override
 			{
-				return {{}, Device.CheckComputePipelineExtensionAvailability(ArdaNvapiShaderExtensionId)};
+				auto Status = Device.CheckComputePipelineExtensionAvailability(ArdaNvapiShaderExtensionId);
+				FArdaNativeProviderSupport Support;
+				if (Status)
+				{
+					Support.mFeatures.Add("native-compute.nvapi", 1);
+				}
+				return {eastl::move(Support), eastl::move(Status)};
 			}
 
 			TArdaRHIResult<eastl::shared_ptr<const IArdaNativeKernelSource>> LoadKernel(
@@ -222,7 +232,7 @@ namespace arda
 					    FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
 					        "NVAPI handoff needs the declared resource type.")};
 				}
-				if (const auto* Buffer = dynamic_cast<const IArdaRHIBuffer*>(View.mResource.Get()))
+				if (const auto* Buffer = View.mResource ? View.mResource->AsBuffer() : nullptr)
 				{
 					const auto& Desc = Buffer->GetDesc();
 					if (View.mBufferRange.mByteOffset >= Desc.mByteSize || !View.mBufferRange.mByteSize ||
@@ -243,7 +253,7 @@ namespace arda
 					    Range.mByteSize / 4 <= UINT32_MAX &&
 					    (!Limits.mMaxStorageBufferRange || Range.mByteSize <= Limits.mMaxStorageBufferRange);
 				}
-				else if (const auto* Texture = dynamic_cast<const IArdaRHITexture*>(View.mResource.Get()))
+				else if (const auto* Texture = View.mResource ? View.mResource->AsTexture() : nullptr)
 				{
 					const auto& Desc = Texture->GetDesc();
 					if (View.mMipLevel >= Desc.mMipLevels)
@@ -361,9 +371,21 @@ namespace arda
 				    {}};
 			}
 
+			FArdaRHIStatus PrepareDefaultGraphicsToNative(const FArdaNativeConversionContext& Context,
+			    FArdaNativeConversion& Conversion) const override
+			{
+				return PrepareArdaNvapiGraphicsToNative(Context, Conversion);
+			}
+
+			FArdaRHIStatus PrepareDefaultNativeToGraphics(const FArdaNativeConversionContext& Context,
+			    FArdaNativeConversion& Conversion) const override
+			{
+				return PrepareArdaNvapiNativeToGraphics(Context, Conversion);
+			}
+
 		private:
 			FArdaNativeProviderDesc mDesc{ArdaNativeNvapiProviderId,
-			    {"native-d3d12"},
+			    {"*"},
 			    {"nvapi-dxil"},
 			    ArdaNativeComputeProviderInterfaceVersion,
 			    {{ArdaNativeNvapiRawBufferCategory, EArdaRHIResourceType::Buffer},
@@ -384,7 +406,7 @@ namespace arda
 				    bRead ? EArdaRHITextureUsage::ShaderResource : EArdaRHITextureUsage::UnorderedAccess,
 				    false);
 			}
-			const auto* Buffer = dynamic_cast<const IArdaRHIBuffer*>(Graphics.mResource.Get());
+			const auto* Buffer = Graphics.mResource ? Graphics.mResource->AsBuffer() : nullptr;
 			if (Slot.mType != EArdaRHIResourceType::Buffer || !Buffer)
 			{
 				return {{}, UnsupportedNvapi("NVAPI stages graphics buffers and textures into matching view types.")};
@@ -444,8 +466,76 @@ namespace arda
 		return {eastl::make_shared<FArdaNativeNvapiSource>(eastl::move(Desc)), {}};
 	}
 
+	namespace
+	{
+#if defined(_WIN32)
+		class FArdaD3D12NvapiPipelineExtensionHandler final : public IArdaComputePipelineExtensionHandler
+		{
+		public:
+			const char* GetExtensionId() const noexcept override
+			{
+				return ArdaNvapiShaderExtensionId;
+			}
+
+			const char* GetBackendName() const noexcept override
+			{
+				return "native-d3d12";
+			}
+
+			uint32_t GetRequiredVendorId() const noexcept override
+			{
+				return 0x10de;
+			}
+
+			bool IsAvailable() const noexcept override
+			{
+				return FArdaD3D12Nvapi::Get().IsAvailable();
+			}
+
+			FArdaRHIStatus Check(void* NativeDevice, const FArdaRHIComputePipelineExtension& Extension) const override
+			{
+				return FArdaD3D12Nvapi::Get().Check(static_cast<ID3D12Device*>(NativeDevice), Extension);
+			}
+
+			bool GetHiddenBindingLayout(const FArdaRHIComputePipelineExtension& Extension,
+			    FArdaRHIBindingLayoutDesc& OutLayout) const override
+			{
+				if (Extension.mArguments.size() < 2)
+				{
+					return false;
+				}
+				OutLayout = {};
+				OutLayout.mVisibility = EArdaRHIShaderStage::Compute;
+				OutLayout.mRegisterSpace = Extension.mArguments[1];
+				OutLayout.mItems.push_back({Extension.mArguments[0], 1, EArdaRHIBindingType::StructuredBufferUAV});
+				return true;
+			}
+
+			FArdaRHIStatus CreateNativePipeline(void* NativeDevice,
+			    const FArdaRHIComputePipelineExtension& Extension,
+			    const void* NativeDesc,
+			    void* OutNativePipeline) const override
+			{
+				return FArdaD3D12Nvapi::Get().Create(static_cast<ID3D12Device*>(NativeDevice),
+				    Extension,
+				    *static_cast<const D3D12_COMPUTE_PIPELINE_STATE_DESC*>(NativeDesc),
+				    static_cast<ID3D12PipelineState**>(OutNativePipeline));
+			}
+		};
+
+		void EnsureD3D12NvapiPipelineExtensionRegistered()
+		{
+			static const auto Handler = eastl::make_shared<FArdaD3D12NvapiPipelineExtensionHandler>();
+			(void)RegisterArdaComputePipelineExtension(Handler);
+		}
+#endif
+	}
+
 	eastl::shared_ptr<const IArdaNativeComputeProvider> CreateArdaNativeNvapiProvider()
 	{
+#if defined(_WIN32)
+		EnsureD3D12NvapiPipelineExtensionRegistered();
+#endif
 		return eastl::make_shared<FArdaNativeNvapiProvider>();
 	}
 

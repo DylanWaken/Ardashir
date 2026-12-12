@@ -4,11 +4,14 @@
 #include "Graph/DefaultNodes/ArdaGraphOperations.h"
 #include "Graph/DefaultNodes/ArdaMemoryNodes.h"
 #include "Graph/Node/ArdaGraphArchive.h"
+#include "Graph/Node/ArdaNodeDefinition.h"
 #include "Graph/Node/ArdaRuntimeNodeDefinition.h"
+#include "NativeCompute/ArdaNativeCompute.h"
 #include <EASTL/algorithm.h>
 #include <EASTL/unordered_map.h>
 #include <EASTL/unordered_set.h>
 #include <cstring>
+#include <mutex>
 
 namespace arda
 {
@@ -48,47 +51,332 @@ namespace arda
 			eastl::vector<uint8_t> mPattern;
 		};
 
-		FArdaRuntimeNodeDesc MakePackageFillDefinition()
+		ARDA_BEGIN_NODE_PARAMETER_STRUCT(FArdaPackageFillParameters)
+			ARDA_NODE_PARAMETER(FArdaGraphBuffer, mDestination)
+			ARDA_NODE_PARAMETER_WITH_DEFAULT(uint64_t, mByteOffset, 0)
+			ARDA_NODE_PARAMETER_WITH_DEFAULT(uint64_t, mByteSize, 0)
+			ARDA_NODE_PARAMETER_WITH_DEFAULT(uint32_t, mPattern, 0)
+		ARDA_END_NODE_PARAMETER_STRUCT()
+
+		ARDA_BEGIN_NODE_PARAMETER_STRUCT(FArdaPackageCopyParameters)
+			ARDA_NODE_PARAMETER(FArdaGraphBuffer, mSource)
+			ARDA_NODE_PARAMETER_WITH_DEFAULT(uint64_t, mSourceOffset, 0)
+			ARDA_NODE_PARAMETER(FArdaGraphBuffer, mDestination)
+			ARDA_NODE_PARAMETER_WITH_DEFAULT(uint64_t, mDestinationOffset, 0)
+			ARDA_NODE_PARAMETER_WITH_DEFAULT(uint64_t, mByteSize, 0)
+		ARDA_END_NODE_PARAMETER_STRUCT()
+
+		void EnsurePackageTransferOperands()
 		{
-			FArdaRuntimeNodeDesc Desc;
-			Desc.mName = "arda.runtime.fill.v1";
-			Desc.mKernel = {"arda-model-transfers-v1", "cuda", "fill", "fill-v1"};
-			Desc.mLayout.mParameterSize = 24;
-			Desc.mLayout.mParameterAlignment = 8;
-			Desc.mArguments = {{"Destination", EArdaComputeAccess::Write},
-			    {"Count", EArdaComputeAccess::Read},
-			    {"Pattern", EArdaComputeAccess::Read}};
-			Desc.mLayout.mArguments = {{0, 8, 8, EArdaNativeArgumentKind::Buffer},
-			    {8, 8, 8, EArdaNativeArgumentKind::Value},
-			    {16, 4, 4, EArdaNativeArgumentKind::Value}};
-			return Desc;
+			static std::once_flag Registered;
+			std::call_once(Registered,
+			    []()
+			    {
+				    auto& Registry = GetArdaNativeComputeRegistry();
+				    FArdaNativeShaderFallback FillFallback;
+				    FillFallback.mRoute = EArdaNativeComputeRoute::ComputeShader;
+				    FillFallback.mPrepare =
+				        [](const FArdaNativeComputeContext&,
+				            const FArdaNativeInvocation& Invocation) -> TArdaRHIResult<FArdaNativeWorkRef>
+				    {
+					    auto* Dst = Invocation.mResources[0].mResource ? Invocation.mResources[0].mResource->AsBuffer()
+					                                                   : nullptr;
+					    if (!Dst || Invocation.mParameters.size() != 24)
+					    {
+						    return {{},
+						        PackageInvalid("Package fill fallback requires a valid buffer and parameters.")};
+					    }
+					    uint64_t Count = 0;
+					    uint32_t Pattern = 0;
+					    std::memcpy(&Count, Invocation.mParameters.data() + 8, sizeof(Count));
+					    std::memcpy(&Pattern, Invocation.mParameters.data() + 16, sizeof(Pattern));
+					    const auto Range = Invocation.mResources[0].mBufferRange.Resolve(Dst->GetDesc());
+					    const uint64_t Offset = Range.mByteOffset;
+					    FArdaRHIBufferRef DstRef(Dst);
+					    return {MakeArdaNativeWork(
+					                [DstRef, Offset, Count, Pattern](IArdaRHICommandList& Commands) -> FArdaRHIStatus
+					                {
+						                if (!Count)
+						                {
+							                return {};
+						                }
+						                if (auto Status =
+						                        Commands.SetBufferState(*DstRef, EArdaRHIResourceState::CopyDest);
+						                    !Status)
+						                {
+							                return Status;
+						                }
+						                constexpr uint64_t ChunkCap = 65536;
+						                const uint64_t ChunkSize = eastl::min(Count, ChunkCap);
+						                eastl::vector<uint8_t> Chunk(static_cast<size_t>(ChunkSize));
+						                for (uint64_t I = 0; I < ChunkSize; ++I)
+						                {
+							                Chunk[static_cast<size_t>(I)] =
+							                    static_cast<uint8_t>(Pattern >> ((I & 3u) * 8u));
+						                }
+						                uint64_t Written = 0;
+						                while (Written < Count)
+						                {
+							                const uint64_t Step = eastl::min(ChunkSize, Count - Written);
+							                if (auto Status = Commands.WriteBuffer(*DstRef,
+							                        Chunk.data(),
+							                        static_cast<size_t>(Step),
+							                        Offset + Written);
+							                    !Status)
+							                {
+								                return Status;
+							                }
+							                Written += Step;
+						                }
+						                return Commands.SetBufferState(*DstRef, EArdaRHIResourceState::UnorderedAccess);
+					                }),
+					        {}};
+				    };
+				    if (Registry.FindOperand("arda.runtime.fill.v1"))
+				    {
+					    (void)Registry.AttachOperandFallback("arda.runtime.fill.v1",
+					        "fill-v1",
+					        eastl::move(FillFallback));
+				    }
+				    else
+				    {
+					    FArdaNativeOperand Op;
+					    Op.mId = "arda.runtime.fill.v1";
+					    Op.mSignature = "fill-v1";
+					    Op.mParameterSize = 24;
+					    Op.mResources = {{"Destination", EArdaRHIResourceType::Buffer, EArdaComputeAccess::Write}};
+					    UseArdaNativeDirectResources(Op);
+					    Op.mFallback = eastl::move(FillFallback);
+					    (void)Registry.RegisterOperand(eastl::move(Op));
+				    }
+
+				    FArdaNativeShaderFallback CopyFallback;
+				    CopyFallback.mRoute = EArdaNativeComputeRoute::ComputeShader;
+				    CopyFallback.mPrepare =
+				        [](const FArdaNativeComputeContext& Context,
+				            const FArdaNativeInvocation& Invocation) -> TArdaRHIResult<FArdaNativeWorkRef>
+				    {
+					    auto* Src = Invocation.mResources[0].mResource ? Invocation.mResources[0].mResource->AsBuffer()
+					                                                   : nullptr;
+					    auto* Dst = Invocation.mResources[1].mResource ? Invocation.mResources[1].mResource->AsBuffer()
+					                                                   : nullptr;
+					    if (!Src || !Dst || !Context.mDevice || Invocation.mParameters.size() != 24)
+					    {
+						    return {{},
+						        PackageInvalid(
+						            "Package copy fallback requires valid buffers, device, and parameters.")};
+					    }
+					    uint64_t Count = 0;
+					    std::memcpy(&Count, Invocation.mParameters.data() + 16, sizeof(Count));
+					    const auto SrcRange = Invocation.mResources[0].mBufferRange.Resolve(Src->GetDesc());
+					    const auto DstRange = Invocation.mResources[1].mBufferRange.Resolve(Dst->GetDesc());
+					    FArdaRHIBufferDesc ScratchDesc;
+					    ScratchDesc.mByteSize = eastl::max<uint64_t>(Count, 4);
+					    ScratchDesc.mUsage = EArdaRHIBufferUsage::None;
+					    ScratchDesc.mInitialState = EArdaRHIResourceState::CopyDest;
+					    ScratchDesc.mDebugName = "arda.package.copy-scratch";
+					    auto Scratch = Context.mDevice->CreateBuffer(ScratchDesc);
+					    if (!Scratch)
+					    {
+						    return {{}, eastl::move(Scratch.mStatus)};
+					    }
+					    FArdaRHIBufferRef SrcRef(Src);
+					    FArdaRHIBufferRef DstRef(Dst);
+					    return {
+					        MakeArdaNativeWork(
+					            [SrcRef,
+					                DstRef,
+					                ScratchBuf = eastl::move(Scratch.mValue),
+					                SrcOffset = SrcRange.mByteOffset,
+					                DstOffset = DstRange.mByteOffset,
+					                Count](IArdaRHICommandList& Commands) -> FArdaRHIStatus
+					            {
+						            if (!Count)
+						            {
+							            return {};
+						            }
+						            if (auto Status =
+						                    Commands.SetBufferState(*SrcRef, EArdaRHIResourceState::CopySource);
+						                !Status)
+						            {
+							            return Status;
+						            }
+						            if (auto Status = Commands.CopyBuffer(*ScratchBuf, 0, *SrcRef, SrcOffset, Count);
+						                !Status)
+						            {
+							            return Status;
+						            }
+						            if (auto Status =
+						                    Commands.SetBufferState(*ScratchBuf, EArdaRHIResourceState::CopySource);
+						                !Status)
+						            {
+							            return Status;
+						            }
+						            if (auto Status = Commands.SetBufferState(*DstRef, EArdaRHIResourceState::CopyDest);
+						                !Status)
+						            {
+							            return Status;
+						            }
+						            if (auto Status = Commands.CopyBuffer(*DstRef, DstOffset, *ScratchBuf, 0, Count);
+						                !Status)
+						            {
+							            return Status;
+						            }
+						            if (SrcRef.Get() != DstRef.Get())
+						            {
+							            if (auto Status = Commands.SetBufferState(*SrcRef,
+							                    EArdaRHIResourceState::UnorderedAccess);
+							                !Status)
+							            {
+								            return Status;
+							            }
+						            }
+						            return Commands.SetBufferState(*DstRef, EArdaRHIResourceState::UnorderedAccess);
+					            }),
+					        {}};
+				    };
+				    if (Registry.FindOperand("arda.runtime.copy.v1"))
+				    {
+					    (void)Registry.AttachOperandFallback("arda.runtime.copy.v1",
+					        "copy-v1",
+					        eastl::move(CopyFallback));
+				    }
+				    else
+				    {
+					    FArdaNativeOperand Op;
+					    Op.mId = "arda.runtime.copy.v1";
+					    Op.mSignature = "copy-v1";
+					    Op.mParameterSize = 24;
+					    Op.mResources = {{"Source", EArdaRHIResourceType::Buffer, EArdaComputeAccess::Read},
+					        {"Destination", EArdaRHIResourceType::Buffer, EArdaComputeAccess::Write}};
+					    UseArdaNativeDirectResources(Op);
+					    Op.mFallback = eastl::move(CopyFallback);
+					    (void)Registry.RegisterOperand(eastl::move(Op));
+				    }
+			    });
 		}
 
-		eastl::vector<uint8_t> PackageScalar(uint64_t Value, size_t Size)
+		class FArdaPackageFillNode final
+		    : public TArdaNodeDefinition<FArdaPackageFillNode, FArdaPackageFillParameters, EArdaNodeType::Native>
 		{
-			eastl::vector<uint8_t> Bytes(Size);
-			for (size_t Index = 0; Index < Size; ++Index)
+		public:
+			static FArdaDependencyNodeMetadata GetMetadata()
 			{
-				Bytes[Index] = static_cast<uint8_t>(Value >> (Index * 8));
+				return {"arda.runtime.fill.v1", 1};
 			}
-			return Bytes;
-		}
 
-		FArdaRuntimeNodeDesc MakePackageCopyDefinition()
+			static FArdaDependencyNodeDesc Describe(const FArdaParameters& Parameters, const FArdaState&)
+			{
+				FArdaDependencyNodeDesc Desc;
+				FArdaDependencyAccess Access;
+				Access.mResource = Parameters.mDestination.GetHandle();
+				Access.mAccess = EArdaDependencyAccess::Write;
+				Access.mState = EArdaRHIResourceState::UnorderedAccess;
+				Access.mBufferRange = {Parameters.mByteOffset, Parameters.mByteSize};
+				Desc.mAccesses.push_back(Access);
+				return Desc;
+			}
+
+			static TArdaRHIResult<EArdaNativeExecutionMode> SelectNativeExecutionMode(
+			    const FArdaNativeComputeContext& Context,
+			    eastl::string& OutProviderId)
+			{
+				EnsurePackageTransferOperands();
+				return GetArdaNativeComputeRegistry().QueryExecutionMode("arda.runtime.fill.v1",
+				    Context,
+				    &OutProviderId);
+			}
+
+			static TArdaRHIResult<FArdaNativeComputePlan> PrepareNative(FArdaDependencyExecutionContext& Context,
+			    const FArdaParameters& Parameters,
+			    const FArdaState&,
+			    FArdaInstanceState&)
+			{
+				EnsurePackageTransferOperands();
+				auto Buffer = Context.GetBuffer(Parameters.mDestination);
+				if (!Buffer)
+				{
+					return {{}, PackageInvalid("Package fill destination buffer is missing.")};
+				}
+				FArdaNativeInvocation Invocation;
+				Invocation.mResources = {{Buffer, {Parameters.mByteOffset, Parameters.mByteSize}}};
+				Invocation.mParameters.assign(24, 0);
+				std::memcpy(Invocation.mParameters.data() + 8, &Parameters.mByteSize, sizeof(Parameters.mByteSize));
+				std::memcpy(Invocation.mParameters.data() + 16, &Parameters.mPattern, sizeof(Parameters.mPattern));
+				Invocation.mLaunch.mGridSize[0] = uint32_t((Parameters.mByteSize - 1) / 256 + 1);
+				Invocation.mLaunch.mBlockSize[0] = 256;
+				return Context.PrepareNativeCompute(GetArdaNativeComputeRegistry(),
+				    "arda.runtime.fill.v1",
+				    Invocation,
+				    EArdaNativeComputePreference::PreferNative);
+			}
+		};
+
+		class FArdaPackageCopyNode final
+		    : public TArdaNodeDefinition<FArdaPackageCopyNode, FArdaPackageCopyParameters, EArdaNodeType::Native>
 		{
-			FArdaRuntimeNodeDesc Desc;
-			Desc.mName = "arda.runtime.copy.v1";
-			Desc.mKernel = {"arda-model-transfers-v1", "cuda", "copy", "copy-v1"};
-			Desc.mLayout.mParameterSize = 24;
-			Desc.mLayout.mParameterAlignment = 8;
-			Desc.mArguments = {{"Source", EArdaComputeAccess::Read},
-			    {"Destination", EArdaComputeAccess::Write},
-			    {"Count", EArdaComputeAccess::Read}};
-			Desc.mLayout.mArguments = {{0, 8, 8, EArdaNativeArgumentKind::Buffer},
-			    {8, 8, 8, EArdaNativeArgumentKind::Buffer},
-			    {16, 8, 8, EArdaNativeArgumentKind::Value}};
-			return Desc;
-		}
+		public:
+			static FArdaDependencyNodeMetadata GetMetadata()
+			{
+				return {"arda.runtime.copy.v1", 1};
+			}
+
+			static FArdaDependencyNodeDesc Describe(const FArdaParameters& Parameters, const FArdaState&)
+			{
+				FArdaDependencyNodeDesc Desc;
+				FArdaDependencyAccess Read;
+				Read.mResource = Parameters.mSource.GetHandle();
+				Read.mAccess = EArdaDependencyAccess::Read;
+				Read.mState = EArdaRHIResourceState::UnorderedAccess;
+				Read.mBufferRange = {Parameters.mSourceOffset, Parameters.mByteSize};
+				FArdaDependencyAccess Write;
+				Write.mResource = Parameters.mDestination.GetHandle();
+				Write.mAccess = EArdaDependencyAccess::Write;
+				Write.mState = EArdaRHIResourceState::UnorderedAccess;
+				Write.mBufferRange = {Parameters.mDestinationOffset, Parameters.mByteSize};
+				Desc.mAccesses.push_back(Read);
+				Desc.mAccesses.push_back(Write);
+				return Desc;
+			}
+
+			static TArdaRHIResult<EArdaNativeExecutionMode> SelectNativeExecutionMode(
+			    const FArdaNativeComputeContext& Context,
+			    eastl::string& OutProviderId)
+			{
+				EnsurePackageTransferOperands();
+				return GetArdaNativeComputeRegistry().QueryExecutionMode("arda.runtime.copy.v1",
+				    Context,
+				    &OutProviderId);
+			}
+
+			static TArdaRHIResult<FArdaNativeComputePlan> PrepareNative(FArdaDependencyExecutionContext& Context,
+			    const FArdaParameters& Parameters,
+			    const FArdaState&,
+			    FArdaInstanceState&)
+			{
+				EnsurePackageTransferOperands();
+				auto Src = Context.GetBuffer(Parameters.mSource);
+				auto Dst = Context.GetBuffer(Parameters.mDestination);
+				if (!Src || !Dst)
+				{
+					return {{}, PackageInvalid("Package copy source or destination buffer is missing.")};
+				}
+				FArdaNativeInvocation Invocation;
+				Invocation.mResources = {{Src, {Parameters.mSourceOffset, Parameters.mByteSize}},
+				    {Dst, {Parameters.mDestinationOffset, Parameters.mByteSize}}};
+				Invocation.mParameters.assign(24, 0);
+				std::memcpy(Invocation.mParameters.data() + 16, &Parameters.mByteSize, sizeof(Parameters.mByteSize));
+				Invocation.mLaunch.mGridSize[0] = uint32_t((Parameters.mByteSize - 1) / 256 + 1);
+				Invocation.mLaunch.mBlockSize[0] = 256;
+				return Context.PrepareNativeCompute(GetArdaNativeComputeRegistry(),
+				    "arda.runtime.copy.v1",
+				    Invocation,
+				    EArdaNativeComputePreference::PreferNative);
+			}
+		};
+
+		const FArdaPackageFillNode PackageFillNode;
+		const FArdaPackageCopyNode PackageCopyNode;
 	}
 
 	struct FArdaGraphPackage::FArdaImpl
@@ -99,8 +387,6 @@ namespace arda
 		eastl::vector<FArdaGraphPackageStateSlot> mStateSlots;
 		eastl::vector<FArdaRuntimeNodeDesc> mKernels;
 		eastl::vector<eastl::shared_ptr<const FArdaDependencyNodeExecutable>> mDefinitions;
-		eastl::shared_ptr<const FArdaDependencyNodeExecutable> mFillDefinition;
-		eastl::shared_ptr<const FArdaDependencyNodeExecutable> mCopyDefinition;
 		eastl::vector<FArdaPackageCommand> mCommands;
 
 		bool HasRange(uint32_t Buffer, uint64_t Offset, uint64_t Size) const
@@ -400,25 +686,8 @@ namespace arda
 		{
 			Slot.mStorageByteSize = Impl->mBuffers[Slot.mBuffer].mByteSize;
 		}
+		EnsurePackageTransferOperands();
 		auto Definitions = Impl->mKernels;
-		if (eastl::any_of(Impl->mCommands.begin(),
-		        Impl->mCommands.end(),
-		        [](const auto& Command)
-		        {
-			        return Command.mKind == 1;
-		        }))
-		{
-			Definitions.push_back(MakePackageFillDefinition());
-		}
-		if (eastl::any_of(Impl->mCommands.begin(),
-		        Impl->mCommands.end(),
-		        [](const auto& Command)
-		        {
-			        return Command.mKind == 2;
-		        }))
-		{
-			Definitions.push_back(MakePackageCopyDefinition());
-		}
 		if (auto Status = FArdaRuntimeNodeDefinition::Register(Definitions); !Status)
 		{
 			return {{}, eastl::move(Status)};
@@ -431,18 +700,7 @@ namespace arda
 			{
 				return {{}, PackageInvalid("Package registry changed while retaining its immutable definitions.")};
 			}
-			if (Index < Impl->mKernels.size())
-			{
-				Impl->mDefinitions.push_back(Definition);
-			}
-			else if (Definitions[Index].mName == "arda.runtime.fill.v1")
-			{
-				Impl->mFillDefinition = Definition;
-			}
-			else
-			{
-				Impl->mCopyDefinition = Definition;
-			}
+			Impl->mDefinitions.push_back(Definition);
 		}
 		// Validation descriptors are no longer needed once immutable executable definitions are retained.
 		Impl->mKernels.clear();
@@ -659,16 +917,12 @@ namespace arda
 				{
 					Pattern |= uint32_t(Command.mPattern[Byte % Command.mPattern.size()]) << (Byte * 8);
 				}
-				FArdaRuntimeNodeParameters Parameters;
-				Parameters.mGrid[0] = uint32_t((Command.mByteSize - 1) / 256 + 1);
-				Parameters.mBlock[0] = 256;
-				Parameters.mArguments = {
-				    {Buffers[Command.mDestination],
-				        {BaseOffsets[Command.mDestination] + Command.mDestinationOffset, Command.mByteSize},
-				        {}},
-				    {{}, {}, PackageScalar(Command.mByteSize, 8)},
-				    {{}, {}, PackageScalar(Pattern, 4)}};
-				Operation = Edit.Invoke(mImpl->mFillDefinition, eastl::move(Parameters), OperationName);
+				FArdaPackageFillParameters Parameters;
+				Parameters.mDestination = Buffers[Command.mDestination];
+				Parameters.mByteOffset = BaseOffsets[Command.mDestination] + Command.mDestinationOffset;
+				Parameters.mByteSize = Command.mByteSize;
+				Parameters.mPattern = Pattern;
+				Operation = FArdaPackageFillNode::Invoke(Edit, eastl::move(Parameters), OperationName);
 			}
 			else if (Buffers[Command.mSource].GetHandle() != Buffers[Command.mDestination].GetHandle())
 			{
@@ -682,17 +936,13 @@ namespace arda
 			}
 			else
 			{
-				FArdaRuntimeNodeParameters Parameters;
-				Parameters.mGrid[0] = uint32_t((Command.mByteSize - 1) / 256 + 1);
-				Parameters.mBlock[0] = 256;
-				Parameters.mArguments = {{Buffers[Command.mSource],
-				                             {BaseOffsets[Command.mSource] + Command.mSourceOffset, Command.mByteSize},
-				                             {}},
-				    {Buffers[Command.mDestination],
-				        {BaseOffsets[Command.mDestination] + Command.mDestinationOffset, Command.mByteSize},
-				        {}},
-				    {{}, {}, PackageScalar(Command.mByteSize, 8)}};
-				Operation = Edit.Invoke(mImpl->mCopyDefinition, eastl::move(Parameters), OperationName);
+				FArdaPackageCopyParameters Parameters;
+				Parameters.mSource = Buffers[Command.mSource];
+				Parameters.mSourceOffset = BaseOffsets[Command.mSource] + Command.mSourceOffset;
+				Parameters.mDestination = Buffers[Command.mDestination];
+				Parameters.mDestinationOffset = BaseOffsets[Command.mDestination] + Command.mDestinationOffset;
+				Parameters.mByteSize = Command.mByteSize;
+				Operation = FArdaPackageCopyNode::Invoke(Edit, eastl::move(Parameters), OperationName);
 			}
 			if (Previous && Operation)
 			{

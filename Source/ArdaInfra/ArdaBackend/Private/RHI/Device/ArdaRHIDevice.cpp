@@ -51,9 +51,13 @@ namespace arda::detail
 
 namespace arda
 {
-	FArdaRHIDeviceRef CreateArdaRHIDevice(eastl::shared_ptr<IArdaRHIProviderDevice> Device, eastl::string BackendName)
+	FArdaRHIDeviceRef CreateArdaRHIDevice(eastl::shared_ptr<IArdaRHIProviderDevice> Device,
+	    eastl::string BackendName,
+	    eastl::string ShaderBinaryFormat)
 	{
-		return Device ? FArdaRHIDeviceRef(new detail::FArdaRHIDeviceImpl(eastl::move(Device), eastl::move(BackendName)))
+		return Device ? FArdaRHIDeviceRef(new detail::FArdaRHIDeviceImpl(eastl::move(Device),
+		                    eastl::move(BackendName),
+		                    eastl::move(ShaderBinaryFormat)))
 		              : FArdaRHIDeviceRef{};
 	}
 }

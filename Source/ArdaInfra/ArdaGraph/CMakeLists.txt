@@ -1,2 +1,3 @@
 ardashir_add_module(ArdaGraph Private/ArdaGraphPch.h)
 ardashir_add_module_tests(ArdaGraph ArdaDirectedGraphTests)
+ardashir_add_header_checks(ArdaGraph Public Ardashir::ArdaGraph)

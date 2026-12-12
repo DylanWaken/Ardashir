@@ -1286,7 +1286,7 @@ namespace arda
 	static TArdaRHIResult<eastl::shared_ptr<IArdaCudaContext>> CreateContext(void* Queue,
 	    const void* Identifier,
 	    eastl::shared_ptr<void> Lifetime,
-	    EArdaCudaExecutionMode Mode,
+	    EArdaNativeInteropMode Mode,
 	    bool bVulkan)
 	{
 		const auto Unsupported = [](const char* Reason) -> TArdaRHIResult<eastl::shared_ptr<IArdaCudaContext>>
@@ -1353,7 +1353,7 @@ namespace arda
 		Context->mNativeLifetime = eastl::move(Lifetime);
 		auto& C = Context->mCapabilities;
 		C.mLaunchMode = EArdaCudaLaunchMode::ContextSwitch;
-		if (Mode != EArdaCudaExecutionMode::ContextSwitch)
+		if (Mode != EArdaNativeInteropMode::ContextSwitch)
 		{
 			C.mFallbackReason = bVulkan ? "Vulkan CiG external queue is unavailable in this SDK, driver, or device."
 			                            : "D3D12 CiG stream capture is unavailable in this SDK, driver, or adapter.";
@@ -1380,7 +1380,7 @@ namespace arda
 				}
 			}
 #endif
-			if (!Context->mContext && Mode == EArdaCudaExecutionMode::GraphicsQueue)
+			if (!Context->mContext && Mode == EArdaNativeInteropMode::InlineGraphics)
 			{
 				return Unsupported(C.mFallbackReason.c_str());
 			}
@@ -1437,14 +1437,14 @@ namespace arda
 	TArdaRHIResult<eastl::shared_ptr<IArdaCudaContext>> CreateArdaD3D12CudaContext(void* Queue,
 	    const void* Luid,
 	    eastl::shared_ptr<void> Lifetime,
-	    EArdaCudaExecutionMode Mode)
+	    EArdaNativeInteropMode Mode)
 	{
 		return CreateContext(Queue, Luid, eastl::move(Lifetime), Mode, false);
 	}
 
 	TArdaRHIResult<eastl::shared_ptr<IArdaCudaContext>> CreateArdaVulkanCudaContext(const void* DeviceUuid,
 	    void* ExternalQueueData,
-	    EArdaCudaExecutionMode Mode)
+	    EArdaNativeInteropMode Mode)
 	{
 		return CreateContext(ExternalQueueData, DeviceUuid, {}, Mode, true);
 	}
@@ -1455,7 +1455,7 @@ namespace arda
 	TArdaRHIResult<eastl::shared_ptr<IArdaCudaContext>> CreateArdaD3D12CudaContext(void*,
 	    const void*,
 	    eastl::shared_ptr<void>,
-	    EArdaCudaExecutionMode)
+	    EArdaNativeInteropMode)
 	{
 		return {{},
 		    FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "This build excludes the CUDA driver provider.")};
@@ -1463,7 +1463,7 @@ namespace arda
 
 	TArdaRHIResult<eastl::shared_ptr<IArdaCudaContext>> CreateArdaVulkanCudaContext(const void*,
 	    void*,
-	    EArdaCudaExecutionMode)
+	    EArdaNativeInteropMode)
 	{
 		return {{},
 		    FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "This build excludes the CUDA driver provider.")};
