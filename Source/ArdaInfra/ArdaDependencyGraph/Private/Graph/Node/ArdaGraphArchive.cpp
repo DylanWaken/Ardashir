@@ -536,7 +536,7 @@ namespace arda
 		void RequirementFields(Archive& A, Requirements& R)
 		{
 			FeatureFields(A, R.mFeatures);
-			A.Fields(R.mRequiredNativeProviders);
+			A.Fields(R.mRequiredComputeRuntimes);
 			VisitValues(A,
 			    R.mEnvironment,
 			    [&](auto& E)

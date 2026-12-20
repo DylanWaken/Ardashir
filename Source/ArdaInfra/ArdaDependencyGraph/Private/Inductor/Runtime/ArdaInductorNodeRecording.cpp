@@ -293,7 +293,7 @@ namespace arda
 			if (GraphPtr->mTopology.TryGetNode(Nodes.front())->mPayload.mDefinition->mKind ==
 			    EArdaDependencyNodeKind::Native)
 			{
-				FArdaNativeComputeSession Session;
+				FArdaComputeSession Session;
 				auto& Commands = PassContext.mUnsafeRawCommandList;
 				for (auto Handle : Nodes)
 				{

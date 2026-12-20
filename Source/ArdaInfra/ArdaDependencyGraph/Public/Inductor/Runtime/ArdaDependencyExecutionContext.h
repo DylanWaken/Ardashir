@@ -7,11 +7,12 @@
 namespace arda
 {
 	class FArdaInductorPassContext;
-	class FArdaNativeComputePlan;
-	class FArdaNativeComputeRegistry;
-	enum class EArdaNativeComputePreference : uint8_t;
-	struct FArdaNativeInvocation;
-	struct FArdaNativeComputeContext;
+	class FArdaComputePlan;
+	class FArdaNativeCompute;
+	enum class EArdaComputePreference : uint8_t;
+	struct FArdaComputeOperand;
+	struct FArdaComputeInvocation;
+	struct FArdaComputeContext;
 	struct FArdaInductorNativeResourceAccess;
 
 	/** Typed callbacks resolve only their declared resources and automatically assigned pipeline slots. */
@@ -22,22 +23,38 @@ namespace arda
 		FArdaRHIDeviceRef GetDevice() const;
 
 		/** Freeze one implementation compatible with the node's declared accesses. */
-		TArdaRHIResult<FArdaNativeComputePlan> PrepareNativeCompute(const FArdaNativeComputeRegistry& Registry,
+		TArdaRHIResult<FArdaComputePlan> PrepareNativeCompute(const FArdaNativeCompute& Compute,
 		    const char* OperandId,
-		    const FArdaNativeInvocation& Invocation,
-		    EArdaNativeComputePreference Preference) const;
+		    const FArdaComputeInvocation& Invocation,
+		    EArdaComputePreference Preference) const;
 
-		/** Freeze one implementation with explicit route preference and provider constraints. */
-		TArdaRHIResult<FArdaNativeComputePlan> PrepareNativeCompute(const FArdaNativeComputeRegistry& Registry,
+		/** Freeze one implementation with explicit route preference and runtime constraints. */
+		TArdaRHIResult<FArdaComputePlan> PrepareNativeCompute(const FArdaNativeCompute& Compute,
 		    const char* OperandId,
-		    const FArdaNativeInvocation& Invocation,
-		    FArdaNativeComputeContext Selection) const;
+		    const FArdaComputeInvocation& Invocation,
+		    FArdaComputeContext Selection) const;
+
+		/** Freeze one implementation for an operand descriptor directly (registered or ad-hoc). */
+		TArdaRHIResult<FArdaComputePlan> PrepareNativeCompute(const FArdaNativeCompute& Compute,
+		    const FArdaComputeOperand& Operand,
+		    const FArdaComputeInvocation& Invocation,
+		    FArdaComputeContext Selection) const;
+
+		/** Ergonomic overload preparing a registered operand from GetArdaNativeCompute(). */
+		TArdaRHIResult<FArdaComputePlan> PrepareNativeCompute(const char* OperandId,
+		    const FArdaComputeInvocation& Invocation,
+		    EArdaComputePreference Preference = static_cast<EArdaComputePreference>(0)) const;
 
 		/** Selects an implementation compatible with the node's declared accesses and records on its command list. */
-		FArdaRHIStatus RecordNativeCompute(const FArdaNativeComputeRegistry& Registry,
+		FArdaRHIStatus RecordNativeCompute(const FArdaNativeCompute& Compute,
 		    const char* OperandId,
-		    const FArdaNativeInvocation& Invocation,
-		    EArdaNativeComputePreference Preference) const;
+		    const FArdaComputeInvocation& Invocation,
+		    EArdaComputePreference Preference) const;
+
+		/** Ergonomic overload recording a registered operand from GetArdaNativeCompute(). */
+		FArdaRHIStatus RecordNativeCompute(const char* OperandId,
+		    const FArdaComputeInvocation& Invocation,
+		    EArdaComputePreference Preference = static_cast<EArdaComputePreference>(0)) const;
 
 		/** Resolve an explicitly declared application-owned value retained by this compiled execution. */
 		template <class T>

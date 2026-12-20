@@ -24,7 +24,7 @@ namespace arda::inductor_detail
 		{
 			const auto& Selection =
 			    Compile.mNodes.at(Node.mHandle).mNativeRoutes[GetArdaRHIQueueIndex(Queue)].mSelection;
-			return Selection && Selection.mValue == EArdaNativeExecutionMode::ContextSwitching;
+			return Selection && Selection.mValue == EArdaComputeExecutionMode::ContextSwitching;
 		}
 		return false;
 	}

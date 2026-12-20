@@ -1,4 +1,5 @@
 #include "ArdaVulkanInternal.h"
+#include "CUDA/ArdaCudaHostInteropAbi.h"
 
 VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 
@@ -2688,6 +2689,7 @@ namespace arda
 {
 	bool RegisterArdaVulkanBackend()
 	{
+		EnsureArdaCudaHostInteropRegistered();
 		return RegisterBackendModule(vk_detail::GetVulkanModule());
 	}
 

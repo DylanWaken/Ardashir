@@ -1,9 +1,9 @@
-/** Standalone external native compute plugin for PixelSort.
+/** Standalone external dynamic Kernel Extension for PixelSort.
  *
  * Built completely outside Ardashir's CMake graph. Packages multi-architecture CUDA cubins
- * (e.g. sm86, sm89, sm120) and owns all architecture + orientation/dimension kernel selection.
+ * (e.g. sm86, sm89, sm120) and owns architecture + orientation/dimension kernel selection.
  */
-#include "NativeCompute/ArdaNativeComputePluginAbi.h"
+#include "NativeCompute/ArdaComputeKernelExtensionAbi.h"
 #include "RHI/Resources/ArdaRHIFormat.h"
 #include "Nodes/ArdaPixelSortKernelParameters.h"
 
@@ -12,21 +12,14 @@
 #include <cstdio>
 #include <cstring>
 
-#if defined(_WIN32)
-#define ARDA_PLUGIN_EXPORT extern "C" __declspec(dllexport)
-#else
-#define ARDA_PLUGIN_EXPORT extern "C" __attribute__((visibility("default")))
-#endif
-
 namespace
 {
 #include "ArdaPixelSortPluginBinaries.inl"
 
 	constexpr uint32_t ArdaPixelSortFormatRGBA8UInt = static_cast<uint32_t>(arda::EArdaRHIFormat::RGBA8UInt);
-	constexpr uint32_t ArdaPixelSortStateUnorderedAccess =
-	    static_cast<uint32_t>(arda::EArdaNativePluginResourceState::UnorderedAccess);
+	constexpr uint32_t ArdaPixelSortStateUnorderedAccess = arda::ArdaComputeExtStateUnorderedAccess;
 
-	bool IsCompatibleArch(const arda::FArdaNativePluginBinaryDescV1& Binary, uint32_t DeviceArch) noexcept
+	bool IsCompatibleArch(const arda::FArdaComputeKernelBinaryDescV1& Binary, uint32_t DeviceArch) noexcept
 	{
 		if (!DeviceArch || !Binary.mTargetArch)
 		{
@@ -39,7 +32,7 @@ namespace
 		return (Binary.mTargetArch / 10) == (DeviceArch / 10) && Binary.mTargetArch <= DeviceArch;
 	}
 
-	arda::EArdaNativePluginStatus ValidatePixelSortPluginInvocation(const arda::FArdaNativePluginSelectInputV1* Input,
+	arda::EArdaComputeExtStatus ValidatePixelSortKernelInvocation(const arda::FArdaComputeKernelSelectInputV1* Input,
 	    char* OutError,
 	    size_t OutErrorCapacity)
 	{
@@ -48,9 +41,9 @@ namespace
 		{
 			if (OutError && OutErrorCapacity)
 			{
-				std::snprintf(OutError, OutErrorCapacity, "PixelSort plugin expects two textures and 32-byte params.");
+				std::snprintf(OutError, OutErrorCapacity, "PixelSort kernel expects two textures and 32-byte params.");
 			}
-			return arda::EArdaNativePluginStatus::InvalidArgument;
+			return arda::EArdaComputeExtStatus::InvalidArgument;
 		}
 		arda::FArdaPixelSortKernelParameters Params{};
 		std::memcpy(&Params, Input->mParameters, sizeof(Params));
@@ -61,19 +54,19 @@ namespace
 			{
 				std::snprintf(OutError,
 				    OutErrorCapacity,
-				    "PixelSort plugin needs nonempty dimensions, channel 0..2, and threshold 0..255.");
+				    "PixelSort kernel needs nonempty dimensions, channel 0..2, and threshold 0..255.");
 			}
-			return arda::EArdaNativePluginStatus::InvalidArgument;
+			return arda::EArdaComputeExtStatus::InvalidArgument;
 		}
-		return arda::EArdaNativePluginStatus::Ok;
+		return arda::EArdaComputeExtStatus::Ok;
 	}
 
-	arda::EArdaNativePluginStatus SelectPixelSortKernel(const arda::FArdaNativePluginSelectInputV1* Input,
-	    arda::FArdaNativePluginSelectionV1* OutSelection)
+	arda::EArdaComputeExtStatus SelectPixelSortKernel(const arda::FArdaComputeKernelSelectInputV1* Input,
+	    arda::FArdaComputeKernelSelectionV1* OutSelection)
 	{
 		if (!Input || !OutSelection)
 		{
-			return arda::EArdaNativePluginStatus::InvalidArgument;
+			return arda::EArdaComputeExtStatus::InvalidArgument;
 		}
 		bool bVertical = false;
 		uint32_t Width = 1;
@@ -84,8 +77,8 @@ namespace
 			{
 				std::snprintf(OutSelection->mErrorMessage,
 				    sizeof(OutSelection->mErrorMessage),
-				    "PixelSort plugin parameter size mismatch.");
-				return arda::EArdaNativePluginStatus::InvalidArgument;
+				    "PixelSort kernel parameter size mismatch.");
+				return arda::EArdaComputeExtStatus::InvalidArgument;
 			}
 			arda::FArdaPixelSortKernelParameters Params{};
 			std::memcpy(&Params, Input->mParameters, sizeof(Params));
@@ -121,9 +114,9 @@ namespace
 		{
 			std::snprintf(OutSelection->mErrorMessage,
 			    sizeof(OutSelection->mErrorMessage),
-			    "PixelSort plugin has no compiled binary for SM %u.",
+			    "PixelSort kernel extension has no compiled binary for SM %u.",
 			    DeviceArch);
-			return arda::EArdaNativePluginStatus::Unsupported;
+			return arda::EArdaComputeExtStatus::Unsupported;
 		}
 
 		OutSelection->mBinaryIndex = BestIndex;
@@ -140,90 +133,102 @@ namespace
 			OutSelection->mLaunch.mBlockSize[2] = 1;
 			OutSelection->mLaunch.mSharedMemoryBytes = 0;
 		}
-		return arda::EArdaNativePluginStatus::Ok;
+		return arda::EArdaComputeExtStatus::Ok;
 	}
 
-	const arda::FArdaNativePluginSlotDescV1 gSlots[] = {{"Input",
-	                                                        arda::EArdaNativePluginResourceKind::Texture,
-	                                                        arda::EArdaNativePluginAccess::Read,
-	                                                        ArdaPixelSortFormatRGBA8UInt,
-	                                                        nullptr},
+	const arda::FArdaComputeKernelSlotDescV1 gSlots[] = {{"Input",
+	                                                         arda::EArdaComputeExtResourceKind::Texture,
+	                                                         arda::EArdaComputeExtAccess::Read,
+	                                                         {},
+	                                                         ArdaPixelSortFormatRGBA8UInt,
+	                                                         nullptr},
 	    {"Output",
-	        arda::EArdaNativePluginResourceKind::Texture,
-	        arda::EArdaNativePluginAccess::Write,
+	        arda::EArdaComputeExtResourceKind::Texture,
+	        arda::EArdaComputeExtAccess::Write,
+	        {},
 	        ArdaPixelSortFormatRGBA8UInt,
 	        nullptr}};
 
 	constexpr size_t gScalarStart = offsetof(arda::FArdaPixelSortKernelParameters, mConstants);
-	const arda::FArdaNativePluginArgLayoutV1 gArgLayouts[] = {
-	    {static_cast<uint32_t>(offsetof(arda::FArdaPixelSortKernelParameters, mInput)),
+	const arda::FArdaComputeKernelArgLayoutV1 gArgLayouts[] = {
+	    {"Input",
+	        static_cast<uint32_t>(offsetof(arda::FArdaPixelSortKernelParameters, mInput)),
 	        sizeof(uint64_t),
 	        alignof(uint64_t),
-	        arda::EArdaNativePluginArgKind::Surface},
-	    {static_cast<uint32_t>(offsetof(arda::FArdaPixelSortKernelParameters, mOutput)),
+	        arda::EArdaComputeExtArgKind::Surface,
+	        {}},
+	    {"Output",
+	        static_cast<uint32_t>(offsetof(arda::FArdaPixelSortKernelParameters, mOutput)),
 	        sizeof(uint64_t),
 	        alignof(uint64_t),
-	        arda::EArdaNativePluginArgKind::Surface},
-	    {static_cast<uint32_t>(gScalarStart + offsetof(arda::FArdaPixelSortShaderConstants, mWidth)),
+	        arda::EArdaComputeExtArgKind::Surface,
+	        {}},
+	    {"Width",
+	        static_cast<uint32_t>(gScalarStart + offsetof(arda::FArdaPixelSortShaderConstants, mWidth)),
 	        sizeof(uint32_t),
 	        alignof(uint32_t),
-	        arda::EArdaNativePluginArgKind::Value},
-	    {static_cast<uint32_t>(gScalarStart + offsetof(arda::FArdaPixelSortShaderConstants, mHeight)),
+	        arda::EArdaComputeExtArgKind::Value,
+	        {}},
+	    {"Height",
+	        static_cast<uint32_t>(gScalarStart + offsetof(arda::FArdaPixelSortShaderConstants, mHeight)),
 	        sizeof(uint32_t),
 	        alignof(uint32_t),
-	        arda::EArdaNativePluginArgKind::Value},
-	    {static_cast<uint32_t>(gScalarStart + offsetof(arda::FArdaPixelSortShaderConstants, mChannel)),
+	        arda::EArdaComputeExtArgKind::Value,
+	        {}},
+	    {"Channel",
+	        static_cast<uint32_t>(gScalarStart + offsetof(arda::FArdaPixelSortShaderConstants, mChannel)),
 	        sizeof(uint32_t),
 	        alignof(uint32_t),
-	        arda::EArdaNativePluginArgKind::Value},
-	    {static_cast<uint32_t>(gScalarStart + offsetof(arda::FArdaPixelSortShaderConstants, mThreshold)),
+	        arda::EArdaComputeExtArgKind::Value,
+	        {}},
+	    {"Threshold",
+	        static_cast<uint32_t>(gScalarStart + offsetof(arda::FArdaPixelSortShaderConstants, mThreshold)),
 	        sizeof(uint32_t),
 	        alignof(uint32_t),
-	        arda::EArdaNativePluginArgKind::Value}};
+	        arda::EArdaComputeExtArgKind::Value,
+	        {}}};
 
 	const uint32_t gGraphicsStates[] = {ArdaPixelSortStateUnorderedAccess, ArdaPixelSortStateUnorderedAccess};
 	const char* const gNativeCategories[] = {"cuda-surface", "cuda-surface"};
-	const char* const gProviders[] = {"cuda-in-graphics", "cuda"};
+	const char* const gRuntimes[] = {"cuda-in-graphics", "cuda"};
 	const char* const gFunctionalities[] = {"pixel-sort", "image-filter"};
 
-	const arda::FArdaNativePluginOperatorDescV1 gOperators[] = {{"PixelSort.Radix",
-	    "Pixel Sort (CUDA Multi-Arch Plugin)",
+	const arda::FArdaComputeKernelDescV1 gKernels[] = {{"PixelSort.Radix",
+	    "Pixel Sort (CUDA Multi-Arch Kernel Extension)",
 	    "Stable per-tile radix sort of bright pixel runs along rows or columns.",
 	    "rgba8-radix-v1",
 	    gFunctionalities,
-	    2,
+	    2u,
 	    static_cast<uint32_t>(sizeof(arda::FArdaPixelSortKernelParameters)),
 	    static_cast<uint32_t>(alignof(arda::FArdaPixelSortKernelParameters)),
 	    gSlots,
-	    2,
+	    2u,
 	    gArgLayouts,
-	    6,
+	    6u,
 	    gGraphicsStates,
-	    2,
+	    2u,
 	    gNativeCategories,
-	    2,
+	    2u,
 	    nullptr,
-	    0,
-	    1,
-	    gProviders,
-	    2,
+	    0u,
+	    1u,
+	    gRuntimes,
+	    2u,
 	    gArdaPixelSortBinaries,
 	    static_cast<uint32_t>(sizeof(gArdaPixelSortBinaries) / sizeof(gArdaPixelSortBinaries[0])),
-	    SelectPixelSortKernel,
+	    &SelectPixelSortKernel,
 	    nullptr,
-	    0,
-	    ValidatePixelSortPluginInvocation}};
+	    0u,
+	    &ValidatePixelSortKernelInvocation}};
 
-	const arda::FArdaNativeComputePluginDescriptorV1 gPluginDescriptor{ARDA_NATIVE_COMPUTE_PLUGIN_ABI_VERSION,
-	    sizeof(arda::FArdaNativeComputePluginDescriptorV1),
+	const arda::FArdaComputeKernelExtensionDescriptorV1 gKernelExtensionDescriptor{
+	    arda::ArdaComputeKernelExtensionAbiVersion,
+	    sizeof(arda::FArdaComputeKernelExtensionDescriptorV1),
 	    "arda.example.pixelsort-cuda",
 	    "1.0.0",
-	    gOperators,
-	    1,
+	    gKernels,
+	    1u,
 	    nullptr};
 }
 
-ARDA_PLUGIN_EXPORT const arda::FArdaNativeComputePluginDescriptorV1* ArdaGetNativeComputePluginV1()
-{
-	return &gPluginDescriptor;
-}
+ARDA_EXPORT_COMPUTE_KERNEL_EXTENSION(gKernelExtensionDescriptor)

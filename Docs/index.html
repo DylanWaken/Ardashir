@@ -1,564 +1,165 @@
-<!DOCTYPE html>
-<html lang="en" data-root="">
+<!doctype html>
+<html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ardashir Engineering — Graphics, Compute &amp; Dependency Graph Architecture</title>
-  <meta name="description" content="A hierarchical, tech-blog style architectural walkthrough of Ardashir: RHI backend, Vulkan/D3D12 providers, ArdaInductor scheduling, VRAM aliasing, CUDA/CiG interop, Unreal .utrace, and Unreal Engine integration." />
-  <link rel="stylesheet" href="assets/fonts.css" />
-  <link rel="stylesheet" href="assets/medium.css" />
-  <style>
-    .arch-node { cursor: pointer; transition: opacity 0.15s ease, transform 0.15s ease; }
-    .arch-node:hover rect.box { stroke-width: 2.2; }
-    .map-hint-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 12px 18px;
-      background: var(--bg-tint);
-      border-top: 1px solid var(--border-soft);
-      font-family: var(--font-sans);
-      font-size: 13.5px;
-      color: var(--ink);
-    }
-    .map-hint-bar a {
-      font-weight: 700;
-      color: var(--accent);
-      text-decoration: none;
-      white-space: nowrap;
-    }
-    .map-hint-bar a:hover { text-decoration: underline; }
-  </style>
-</head>
-<body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="index.html">
-        <span class="brand-mark">A</span>
-        <span>Ardashir</span>
-        <span class="brand-sub">Engineering</span>
-      </a>
-      <nav class="topnav" aria-label="Primary sections">
-        <a class="active" href="index.html">Home</a>
-        <a href="stories/01-mental-model.html">Mental Model</a>
-        <a href="stories/02-backend-architecture.html">Backend</a>
-        <a href="stories/03-graph-and-inductor-overview.html">Graph &amp; Inductor</a>
-        <a href="stories/04-native-compute-and-unreal.html">Compute &amp; Unreal</a>
-      </nav>
-      <div class="topbar-actions">
-        <button class="icon-btn" id="search-trigger" type="button" aria-label="Search documentation">
-          <span>⌕ Search</span><span class="kbd-hint">/</span>
-        </button>
-        <button class="icon-btn" id="theme-toggle" type="button">☾ Dark</button>
-      </div>
-    </div>
-  </header>
-
-  <main class="home-shell">
-    <section class="pub-hero">
-      <div class="pub-kicker">Ardashir Engineering Publication</div>
-      <h1>How a GPU Frame Is Compiled, Scheduled, Aliased, and Retired</h1>
-      <p class="lead">
-        A layered technical guide to Ardashir’s C++17 graphics and compute runtime. Designed around human working memory: start with the 10,000-foot mental model, walk the subsystem boundaries, then open the hood on exact algorithms, data structures, and binary wire formats.
-      </p>
-      <div class="hero-cta-row">
-        <a class="btn-primary" href="stories/01-mental-model.html">Start at Tier 0 (6 min read) →</a>
-        <a class="btn-ghost" href="#tier-2">Jump to Algorithms &amp; Deep Dives</a>
-      </div>
-    </section>
-
-    <!-- Interactive Architecture Map -->
-    <section aria-labelledby="map-heading">
-      <div class="interactive-lab">
-        <div class="lab-header">
-          <div class="lab-title-group">
-            <span class="lab-eyebrow">Interactive System Map</span>
-            <span class="lab-title" id="map-heading">Click any layer to inspect its contract and jump straight to its story</span>
-          </div>
-          <div class="lab-controls">
-            <button class="lab-btn active" data-layer="all" type="button">All Layers</button>
-            <button class="lab-btn" data-layer="graph" type="button">Graph &amp; Inductor</button>
-            <button class="lab-btn" data-layer="backend" type="button">Backend &amp; RHI</button>
-            <button class="lab-btn" data-layer="native" type="button">Native &amp; Trace</button>
-          </div>
-        </div>
-        <div class="lab-stage" style="padding:18px 20px;">
-          <svg viewBox="0 0 920 340" role="img" aria-label="Four-layer Ardashir architecture map">
-            <defs>
-              <marker id="arr-m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--ink-faint)" />
-              </marker>
-            </defs>
-
-            <!-- Layer 1: Authoring -->
-            <g class="arch-node" data-group="graph" data-title="Authoring Layer — FArdaGraphEdit &amp; CRTP Nodes" data-desc="Lock-free per-thread recording into cloned snapshots, zero-virtual CRTP node definitions (TArdaNodeDefinition), tag-chained parameter reflection, and FNV-1a revision LRU caching." data-href="stories/03-graph-and-inductor-overview.html">
-              <rect class="box" x="16" y="16" width="584" height="68" rx="10" fill="var(--c-green-bg)" stroke="var(--c-green-bd)" stroke-width="1.4" />
-              <text x="34" y="42" font-size="11" font-weight="800" fill="var(--c-green)" letter-spacing="0.06em">LAYER 1 · DECLARATIVE AUTHORING</text>
-              <text x="34" y="64" font-size="14" font-weight="700" fill="var(--ink-strong)">FArdaDependencyGraph · FArdaGraphEdit · TArdaNodeDefinition · ArdaGraph</text>
-            </g>
-
-            <!-- Layer 2: Inductor -->
-            <g class="arch-node" data-group="graph" data-title="Compiler &amp; Scheduler — ArdaInductor &amp; ArdaMemoryPlanner" data-desc="18-rule pipeline: subgraph expansion, graphics/ray fusion, 1D sweep-line RAW/WAR/WAW hazards, backward-DFS culling, 4-phase schedule search, async-compute chain offloading, and best-fit transient VRAM aliasing." data-href="stories/06-inductor-hazards-and-scheduling.html">
-              <rect class="box" x="16" y="106" width="380" height="72" rx="10" fill="var(--c-green-bg)" stroke="var(--c-green-bd)" stroke-width="1.4" />
-              <text x="34" y="132" font-size="11" font-weight="800" fill="var(--c-green)" letter-spacing="0.06em">LAYER 2A · INDUCTOR COMPILER</text>
-              <text x="34" y="153" font-size="13.5" font-weight="700" fill="var(--ink-strong)">Sweep-Line Hazards · Schedule Search · Queues</text>
-              <text x="34" y="169" font-size="11.5" fill="var(--ink-muted)">8 Preprocess Rules → 10 Compile Rules</text>
-            </g>
-
-            <g class="arch-node" data-group="graph" data-title="VRAM Packing &amp; Runtime Deployment — ArdaMemoryPlanner + Runtime" data-desc="Minimum-heap-growth offset packing, happens-before cross-queue alias proofs, synthetic texture activate/retire passes, FArdaDependencyFrameTicket ring retirement, and .ardagpu / RDAGRAPH packages." data-href="stories/07-memory-aliasing-and-packing.html">
-              <rect class="box" x="412" y="106" width="188" height="72" rx="10" fill="var(--c-amber-bg)" stroke="var(--c-amber-bd)" stroke-width="1.4" />
-              <text x="428" y="132" font-size="11" font-weight="800" fill="var(--c-amber)" letter-spacing="0.06em">LAYER 2B · MEMORY</text>
-              <text x="428" y="153" font-size="13.5" font-weight="700" fill="var(--ink-strong)">VRAM Aliasing</text>
-              <text x="428" y="169" font-size="11.5" fill="var(--ink-muted)">Best-Fit Heaps &amp; Tickets</text>
-            </g>
-
-            <!-- Layer 3: Backend Facade -->
-            <g class="arch-node" data-group="backend" data-title="RHI Facade — ArdaBackend" data-desc="Single public contract (TArdaRHIRef), FArdaLifetimeTracker ownership, FArdaPipelineStateCache in-flight deduplication, DXC + .arda-key sidecar compilation, FArdaGpuAllocator lease caching, and provider SPI v17." data-href="stories/02-backend-architecture.html">
-              <rect class="box" x="16" y="200" width="584" height="58" rx="10" fill="var(--c-blue-bg)" stroke="var(--c-blue-bd)" stroke-width="1.4" />
-              <text x="34" y="224" font-size="11" font-weight="800" fill="var(--c-blue)" letter-spacing="0.06em">LAYER 3 · RHI FACADE &amp; PROVIDER SPI (IArdaRHIProviderDevice / IArdaProviderCommandList)</text>
-              <text x="34" y="244" font-size="13.5" font-weight="700" fill="var(--ink-strong)">State Validation · PSO Cache · Lease Allocator · DXC Shader Compiler · Bindless Tables</text>
-            </g>
-
-            <!-- Layer 4: Providers -->
-            <g class="arch-node" data-group="backend" data-title="Vulkan 1.4 Provider — native-vulkan" data-desc="Dynamic rendering, Synchronization2, 3 descriptor models (Sets, Descriptor Buffers, VK_EXT_descriptor_heap), timeline semaphores + binary fences, QFOT barriers, and VK_NV_external_compute_queue CiG." data-href="stories/05-backend-states-sync-descriptors.html">
-              <rect class="box" x="16" y="276" width="186" height="52" rx="10" fill="var(--c-blue-bg)" stroke="var(--c-blue-bd)" stroke-width="1.4" />
-              <text x="30" y="298" font-size="12.5" font-weight="800" fill="var(--c-blue)">Vulkan 1.4</text>
-              <text x="30" y="316" font-size="11.2" fill="var(--ink-muted)">Sync2 · Desc Heaps · QFOT</text>
-            </g>
-
-            <g class="arch-node" data-group="backend" data-title="Direct3D 12 Provider — native-d3d12 (Agility 1.620.2)" data-desc="DXR 1.1, Mesh Shaders, Work Graphs, 65K/1K free-list shader-visible heaps, ID3D12PipelineLibrary disk cache, D3D12 CiG inline capture, DRED breadcrumbs, and sparse tile remapping." data-href="stories/05-backend-states-sync-descriptors.html">
-              <rect class="box" x="215" y="276" width="186" height="52" rx="10" fill="var(--c-blue-bg)" stroke="var(--c-blue-bd)" stroke-width="1.4" />
-              <text x="229" y="298" font-size="12.5" font-weight="800" fill="var(--c-blue)">Direct3D 12</text>
-              <text x="229" y="316" font-size="11.2" fill="var(--ink-muted)">Agility 620 · DXR · WorkGraph</text>
-            </g>
-
-            <g class="arch-node" data-group="native" data-title="Unreal Engine Integration — ArdaUnrealCore.dll" data-desc="Single shared DLL isolating EASTL/Eigen/registries across Unreal's bUseRTTI=false boundary. Borrows FRHICommandListImmediate inside RDG passes via FArdaUnrealRHIScope and retires with FGPUFenceRHIRef." data-href="stories/04-native-compute-and-unreal.html">
-              <rect class="box" x="414" y="276" width="186" height="52" rx="10" fill="var(--c-purple-bg)" stroke="var(--c-purple-bd)" stroke-width="1.4" />
-              <text x="428" y="298" font-size="12.5" font-weight="800" fill="var(--c-purple)">Unreal RHI Host</text>
-              <text x="428" y="316" font-size="10.4" fill="var(--ink-muted)">ArdaUnrealCore.dll · RDG</text>
-            </g>
-
-            <!-- Right-side cross-cutting pillars -->
-            <g class="arch-node" data-group="native" data-title="Native Compute — CUDA, CiG &amp; NVAPI" data-desc="Ordered route selection (CiG → CUDA → NVAPI → HLSL fallback), ARDANK01 .ardakernels archives, NVRTC JIT, external OS handle export, and retained CUDA Graph replay." data-href="stories/04-native-compute-and-unreal.html">
-              <rect class="box" x="632" y="16" width="272" height="148" rx="10" fill="var(--c-purple-bg)" stroke="var(--c-purple-bd)" stroke-width="1.4" />
-              <text x="650" y="42" font-size="11" font-weight="800" fill="var(--c-purple)" letter-spacing="0.06em">NATIVE COMPUTE SUBSYSTEM</text>
-              <text x="650" y="66" font-size="14" font-weight="700" fill="var(--ink-strong)">CUDA · CiG · NVAPI · Fallbacks</text>
-              <text x="650" y="88" font-size="12" fill="var(--ink-muted)">• FArdaNativeComputeRegistry</text>
-              <text x="650" y="107" font-size="12" fill="var(--ink-muted)">• .ardakernels (ARDANK01)</text>
-              <text x="650" y="126" font-size="12" fill="var(--ink-muted)">• D3D12 CiG / Vulkan Segmented</text>
-              <text x="650" y="145" font-size="12" fill="var(--ink-muted)">• Session Batching &amp; CUDA Graphs</text>
-            </g>
-
-            <g class="arch-node" data-group="native" data-title="Tracing &amp; Offline Packages — ArdaTrace (.utrace) &amp; .ardagpu" data-desc="Native Unreal Insights .utrace writer/reader (2CRT Transport 4 / Protocol 7, lock-free TLS LEB128 scope batching) plus portable .ardagpu v3 / .ardastate v1 / RDAGRAPH v5 binaries." data-href="stories/04-native-compute-and-unreal.html#utrace">
-              <rect class="box" x="632" y="182" width="272" height="146" rx="10" fill="var(--c-slate-bg)" stroke="var(--c-slate-bd)" stroke-width="1.4" />
-              <text x="650" y="208" font-size="11" font-weight="800" fill="var(--c-slate)" letter-spacing="0.06em">OBSERVABILITY &amp; PACKAGING</text>
-              <text x="650" y="232" font-size="14" font-weight="700" fill="var(--ink-strong)">ArdaTrace · Packages · ArdaMath</text>
-              <text x="650" y="254" font-size="12" fill="var(--ink-muted)">• Unreal Insights .utrace (2CRT P7)</text>
-              <text x="650" y="273" font-size="12" fill="var(--ink-muted)">• .ardagpu v3 + .ardastate v1</text>
-              <text x="650" y="292" font-size="12" fill="var(--ink-muted)">• RDAGRAPH v5 Structural Archive</text>
-              <text x="650" y="311" font-size="12" fill="var(--ink-muted)">• Eigen Row-Major + Reversed-Z</text>
-            </g>
-
-            <!-- Vertical flow arrows -->
-            <line x1="206" y1="84" x2="206" y2="103" stroke="var(--ink-faint)" stroke-width="1.5" marker-end="url(#arr-m)" />
-            <line x1="506" y1="84" x2="506" y2="103" stroke="var(--ink-faint)" stroke-width="1.5" marker-end="url(#arr-m)" />
-            <line x1="206" y1="178" x2="206" y2="197" stroke="var(--ink-faint)" stroke-width="1.5" marker-end="url(#arr-m)" />
-            <line x1="506" y1="178" x2="506" y2="197" stroke="var(--ink-faint)" stroke-width="1.5" marker-end="url(#arr-m)" />
-            <line x1="109" y1="258" x2="109" y2="273" stroke="var(--ink-faint)" stroke-width="1.5" marker-end="url(#arr-m)" />
-            <line x1="308" y1="258" x2="308" y2="273" stroke="var(--ink-faint)" stroke-width="1.5" marker-end="url(#arr-m)" />
-            <line x1="507" y1="258" x2="507" y2="273" stroke="var(--ink-faint)" stroke-width="1.5" marker-end="url(#arr-m)" />
-            <line x1="600" y1="142" x2="629" y2="142" stroke="var(--ink-faint)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-m)" />
-            <line x1="600" y1="229" x2="629" y2="229" stroke="var(--ink-faint)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-m)" />
-          </svg>
-        </div>
-        <div class="map-hint-bar" id="map-hint">
-          <span><strong>Tip:</strong> Hover or click any box above to see what that layer owns and open its story.</span>
-          <a href="stories/01-mental-model.html">Open Tier 0 Overview →</a>
-        </div>
-      </div>
-    </section>
-
-    <!-- Guided Reading Tracks -->
-    <section class="track-grid" aria-label="Recommended reading tracks">
-      <div class="track-card">
-        <div class="track-card-step">Track 1 · 15 min</div>
-        <h3>The Quick Mental Model</h3>
-        <p>New to Ardashir? Build a rock-solid map of modules and lifecycles without drowning in structs.</p>
-        <div class="track-links">
-          <a href="stories/01-mental-model.html">01. How Ardashir Thinks About a Frame →</a>
-          <a href="stories/03-graph-and-inductor-overview.html">03. Life of a Dependency Graph →</a>
-        </div>
-      </div>
-      <div class="track-card">
-        <div class="track-card-step">Track 2 · 20 min</div>
-        <h3>RHI &amp; Backend Track</h3>
-        <p>Understand the facade/provider boundary, Vulkan/D3D12 mappings, sync receipts, and descriptor heaps.</p>
-        <div class="track-links">
-          <a href="stories/02-backend-architecture.html">02. One Facade, Four Native Worlds →</a>
-          <a href="stories/05-backend-states-sync-descriptors.html">05. States, Barriers &amp; Descriptors →</a>
-        </div>
-      </div>
-      <div class="track-card">
-        <div class="track-card-step">Track 3 · 30 min</div>
-        <h3>Compiler &amp; VRAM Track</h3>
-        <p>Walk step-by-step through sweep-line hazards, Kahn schedule search, async compute, and VRAM aliasing.</p>
-        <div class="track-links">
-          <a href="stories/06-inductor-hazards-and-scheduling.html">06. Sweep-Line Hazards &amp; Scheduling →</a>
-          <a href="stories/07-memory-aliasing-and-packing.html">07. Best-Fit Heap Growth &amp; Aliasing →</a>
-          <a href="stories/08-runtime-deployment-and-packages.html">08. Deployment &amp; Portable Packages →</a>
-        </div>
-      </div>
-      <div class="track-card">
-        <div class="track-card-step">Track 4 · 19 min</div>
-        <h3>CUDA, Trace &amp; Unreal</h3>
-        <p>Explore CiG vs. ContextSwitch handoffs, <code>.ardakernels</code>, Unreal Insights <code>.utrace</code>, and <code>ArdaUnrealCore.dll</code>.</p>
-        <div class="track-links">
-          <a href="stories/04-native-compute-and-unreal.html">04. CUDA, CiG, Trace &amp; Unreal →</a>
-          <a href="stories/08-runtime-deployment-and-packages.html#packages">08. Offline .ardagpu Packages →</a>
-        </div>
-      </div>
-    </section>
-
-    <!-- TIER 0 -->
-    <section class="tier-section" id="tier-0">
-      <div class="tier-section-head">
-        <h2>Tier 0 · The Big Picture</h2>
-        <span>Zero prerequisites · Start here to prime your mental model</span>
-      </div>
-      <div class="story-feed">
-        <a class="story-row" href="stories/01-mental-model.html">
-          <div>
-            <div class="story-row-meta">
-              <span class="tier-pill tier-0">Tier 0 · Mental Model</span>
-              <span>6 min read</span>
-              <span>·</span>
-              <span>4 diagrams</span>
-            </div>
-            <h3 class="story-row-title">How Ardashir Thinks About a GPU Frame</h3>
-            <p class="story-row-excerpt">
-              Why Ardashir splits frame authoring from compilation, compilation from VRAM materialization, and submission from retirement — and how every module owns exactly one source of truth.
-            </p>
-            <div class="story-row-tags">
-              <span class="topic-tag">4-Layer Stack</span>
-              <span class="topic-tag">Frame Lifecycle</span>
-              <span class="topic-tag">Module Boundaries</span>
-            </div>
-          </div>
-          <div class="story-thumb" aria-hidden="true">
-            <svg viewBox="0 0 200 116">
-              <rect x="8" y="10" width="184" height="20" rx="5" fill="var(--c-green-bg)" stroke="var(--c-green-bd)" />
-              <text x="100" y="24" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--c-green)">1. Author (FArdaGraphEdit)</text>
-              <rect x="8" y="38" width="184" height="20" rx="5" fill="var(--c-amber-bg)" stroke="var(--c-amber-bd)" />
-              <text x="100" y="52" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--c-amber)">2. Compile (ArdaInductor)</text>
-              <rect x="8" y="66" width="184" height="20" rx="5" fill="var(--c-blue-bg)" stroke="var(--c-blue-bd)" />
-              <text x="100" y="80" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--c-blue)">3. Record (ArdaBackend RHI)</text>
-              <rect x="8" y="94" width="58" height="16" rx="4" fill="var(--c-slate-bg)" stroke="var(--c-slate-bd)" />
-              <text x="37" y="105" text-anchor="middle" font-size="8" font-weight="700" fill="var(--ink-muted)">Vulkan</text>
-              <rect x="71" y="94" width="58" height="16" rx="4" fill="var(--c-slate-bg)" stroke="var(--c-slate-bd)" />
-              <text x="100" y="105" text-anchor="middle" font-size="8" font-weight="700" fill="var(--ink-muted)">D3D12</text>
-              <rect x="134" y="94" width="58" height="16" rx="4" fill="var(--c-purple-bg)" stroke="var(--c-purple-bd)" />
-              <text x="163" y="105" text-anchor="middle" font-size="8" font-weight="700" fill="var(--c-purple)">Unreal</text>
-            </svg>
-          </div>
-        </a>
-      </div>
-    </section>
-
-    <!-- TIER 1 -->
-    <section class="tier-section" id="tier-1">
-      <div class="tier-section-head">
-        <h2>Tier 1 · Subsystem Architecture Walkthroughs</h2>
-        <span>Understand each subsystem’s abstractions and boundaries before the deep algorithms</span>
-      </div>
-      <div class="story-feed">
-        <a class="story-row" href="stories/02-backend-architecture.html">
-          <div>
-            <div class="story-row-meta">
-              <span class="tier-pill tier-1">Tier 1 · Backend</span>
-              <span>9 min read</span>
-              <span>·</span>
-              <span>4 diagrams</span>
-            </div>
-            <h3 class="story-row-title">Inside ArdaBackend: One Facade, Four Native Worlds</h3>
-            <p class="story-row-excerpt">
-              How the RHI facade enforces device ownership, eliminates dynamic_cast across native providers, deduplicates concurrent PSO compilations, and locks DXC shader compilation across processes.
-            </p>
-            <div class="story-row-tags">
-              <span class="topic-tag">Provider SPI v17</span>
-              <span class="topic-tag">PSO Cache</span>
-              <span class="topic-tag">DXC &amp; .arda-key</span>
-            </div>
-          </div>
-          <div class="story-thumb" aria-hidden="true">
-            <svg viewBox="0 0 200 116">
-              <rect x="40" y="8" width="120" height="24" rx="6" fill="var(--c-blue-bg)" stroke="var(--c-blue-bd)" />
-              <text x="100" y="24" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--c-blue)">RHI Facade</text>
-              <line x1="100" y1="32" x2="100" y2="48" stroke="var(--ink-faint)" stroke-width="1.3" />
-              <line x1="34" y1="48" x2="166" y2="48" stroke="var(--ink-faint)" stroke-width="1.3" />
-              <line x1="34" y1="48" x2="34" y2="62" stroke="var(--ink-faint)" stroke-width="1.3" />
-              <line x1="100" y1="48" x2="100" y2="62" stroke="var(--ink-faint)" stroke-width="1.3" />
-              <line x1="166" y1="48" x2="166" y2="62" stroke="var(--ink-faint)" stroke-width="1.3" />
-              <rect x="10" y="62" width="48" height="44" rx="6" fill="var(--bg)" stroke="var(--c-blue-bd)" />
-              <text x="34" y="88" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--ink-strong)">Vulkan</text>
-              <rect x="76" y="62" width="48" height="44" rx="6" fill="var(--bg)" stroke="var(--c-blue-bd)" />
-              <text x="100" y="88" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--ink-strong)">D3D12</text>
-              <rect x="142" y="62" width="48" height="44" rx="6" fill="var(--c-purple-bg)" stroke="var(--c-purple-bd)" />
-              <text x="166" y="88" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--c-purple)">Unreal</text>
-            </svg>
-          </div>
-        </a>
-
-        <a class="story-row" href="stories/03-graph-and-inductor-overview.html">
-          <div>
-            <div class="story-row-meta">
-              <span class="tier-pill tier-1">Tier 1 · Graph &amp; Inductor</span>
-              <span>9 min read</span>
-              <span>·</span>
-              <span>4 diagrams</span>
-            </div>
-            <h3 class="story-row-title">From C++ Edits to GPU Batches: The Life of a Dependency Graph</h3>
-            <p class="story-row-excerpt">
-              Generational handles that survive cloned snapshots, lock-free multi-threaded edits, zero-virtual CRTP node reflection, FNV-1a revision caching, and the 18-rule Inductor conveyor belt.
-            </p>
-            <div class="story-row-tags">
-              <span class="topic-tag">TArdaDirectedGraph</span>
-              <span class="topic-tag">CRTP Nodes</span>
-              <span class="topic-tag">Revision LRU</span>
-            </div>
-          </div>
-          <div class="story-thumb" aria-hidden="true">
-            <svg viewBox="0 0 200 116">
-              <circle cx="30" cy="36" r="13" fill="var(--c-green-bg)" stroke="var(--c-green)" stroke-width="1.4" />
-              <text x="30" y="40" text-anchor="middle" font-size="9" font-weight="700" fill="var(--c-green)">A</text>
-              <circle cx="96" cy="24" r="13" fill="var(--c-green-bg)" stroke="var(--c-green)" stroke-width="1.4" />
-              <text x="96" y="28" text-anchor="middle" font-size="9" font-weight="700" fill="var(--c-green)">B</text>
-              <circle cx="96" cy="64" r="13" fill="var(--c-amber-bg)" stroke="var(--c-amber)" stroke-width="1.4" />
-              <text x="96" y="68" text-anchor="middle" font-size="9" font-weight="700" fill="var(--c-amber)">C</text>
-              <circle cx="166" cy="44" r="13" fill="var(--c-blue-bg)" stroke="var(--c-blue)" stroke-width="1.4" />
-              <text x="166" y="48" text-anchor="middle" font-size="9" font-weight="700" fill="var(--c-blue)">D</text>
-              <line x1="43" y1="33" x2="82" y2="26" stroke="var(--ink-faint)" stroke-width="1.4" />
-              <line x1="42" y1="42" x2="83" y2="60" stroke="var(--ink-faint)" stroke-width="1.4" />
-              <line x1="109" y1="27" x2="152" y2="41" stroke="var(--ink-faint)" stroke-width="1.4" />
-              <line x1="109" y1="60" x2="152" y2="47" stroke="var(--ink-faint)" stroke-width="1.4" />
-              <rect x="14" y="88" width="172" height="18" rx="4" fill="var(--bg-tint)" stroke="var(--border)" />
-              <text x="100" y="100" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--ink-muted)">8 Preprocess → 10 Compile Rules</text>
-            </svg>
-          </div>
-        </a>
-
-        <a class="story-row" href="stories/04-native-compute-and-unreal.html">
-          <div>
-            <div class="story-row-meta">
-              <span class="tier-pill tier-1">Tier 1 · Compute, Trace &amp; Unreal</span>
-              <span>9 min read</span>
-              <span>·</span>
-              <span>Interactive lab + 4 diagrams</span>
-            </div>
-            <h3 class="story-row-title">Bridging Worlds: CUDA, CiG, NVAPI, Unreal Insights, and Unreal Engine</h3>
-            <p class="story-row-excerpt">
-              How native operands cascade from CUDA-in-Graphics to serialized streams to HLSL fallbacks, how <code>.utrace</code> streams speak Unreal Insights Protocol 7, and how <code>ArdaUnrealCore.dll</code> borrows UE’s command list.
-            </p>
-            <div class="story-row-tags">
-              <span class="topic-tag">CUDA &amp; CiG</span>
-              <span class="topic-tag">ARDANK01</span>
-              <span class="topic-tag">.utrace Protocol 7</span>
-              <span class="topic-tag">Unreal DLL</span>
-            </div>
-          </div>
-          <div class="story-thumb" aria-hidden="true">
-            <svg viewBox="0 0 200 116">
-              <rect x="10" y="12" width="84" height="26" rx="6" fill="var(--c-purple-bg)" stroke="var(--c-purple-bd)" />
-              <text x="52" y="29" text-anchor="middle" font-size="9" font-weight="700" fill="var(--c-purple)">CiG → CUDA</text>
-              <rect x="106" y="12" width="84" height="26" rx="6" fill="var(--c-blue-bg)" stroke="var(--c-blue-bd)" />
-              <text x="148" y="29" text-anchor="middle" font-size="9" font-weight="700" fill="var(--c-blue)">NVAPI / HLSL</text>
-              <rect x="10" y="48" width="180" height="24" rx="6" fill="var(--c-amber-bg)" stroke="var(--c-amber-bd)" />
-              <text x="100" y="64" text-anchor="middle" font-size="9" font-weight="700" fill="var(--c-amber)">2CRT .utrace (Transport 4 · P7)</text>
-              <rect x="10" y="82" width="180" height="24" rx="6" fill="var(--c-green-bg)" stroke="var(--c-green-bd)" />
-              <text x="100" y="98" text-anchor="middle" font-size="9" font-weight="700" fill="var(--c-green)">ArdaUnrealCore.dll ↔ UE RDG</text>
-            </svg>
-          </div>
-        </a>
-      </div>
-    </section>
-
-    <!-- TIER 2 -->
-    <section class="tier-section" id="tier-2">
-      <div class="tier-section-head">
-        <h2>Tier 2 · Deep Algorithmic &amp; Data-Structure Walkthroughs</h2>
-        <span>Step-by-step interactive labs, exact mappings, memory layouts, and proofs</span>
-      </div>
-      <div class="story-feed">
-        <a class="story-row" href="stories/05-backend-states-sync-descriptors.html">
-          <div>
-            <div class="story-row-meta">
-              <span class="tier-pill tier-2">Tier 2 · Backend Deep Dive</span>
-              <span>11 min read</span>
-              <span>·</span>
-              <span>2 interactive labs + 4 diagrams</span>
-            </div>
-            <h3 class="story-row-title">States, Barriers, Timelines, and Descriptors: How ArdaBackend Drives Vulkan &amp; D3D12</h3>
-            <p class="story-row-excerpt">
-              Interactive <code>EArdaRHIResourceState</code> mapping explorer, per-subresource commit-on-submit validation, 64-bit submission receipt bit-packing, 3 Vulkan descriptor paths vs. D3D12 heaps, lease caching, and sparse interval sets.
-            </p>
-            <div class="story-row-tags">
-              <span class="topic-tag">State Mappings</span>
-              <span class="topic-tag">64-Bit Receipts</span>
-              <span class="topic-tag">Descriptor Heaps</span>
-              <span class="topic-tag">Sparse Intervals</span>
-            </div>
-          </div>
-          <div class="story-thumb" aria-hidden="true">
-            <svg viewBox="0 0 200 116">
-              <rect x="10" y="14" width="44" height="24" rx="4" fill="var(--c-coral-bg)" stroke="var(--c-coral-bd)" />
-              <text x="32" y="29" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--c-coral)">63:60 Q</text>
-              <rect x="58" y="14" width="132" height="24" rx="4" fill="var(--c-blue-bg)" stroke="var(--c-blue-bd)" />
-              <text x="124" y="29" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--c-blue)">59:0 Timeline Counter</text>
-              <rect x="10" y="48" width="180" height="24" rx="4" fill="var(--bg)" stroke="var(--border)" />
-              <rect x="14" y="52" width="46" height="16" rx="3" fill="var(--c-green-bg)" stroke="var(--c-green-bd)" />
-              <rect x="64" y="52" width="34" height="16" rx="3" fill="var(--c-amber-bg)" stroke="var(--c-amber-bd)" />
-              <rect x="102" y="52" width="52" height="16" rx="3" fill="var(--c-purple-bg)" stroke="var(--c-purple-bd)" />
-              <text x="100" y="94" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--ink-muted)">Free-List Coalescing &amp; Subresources</text>
-            </svg>
-          </div>
-        </a>
-
-        <a class="story-row" href="stories/06-inductor-hazards-and-scheduling.html">
-          <div>
-            <div class="story-row-meta">
-              <span class="tier-pill tier-2">Tier 2 · Compiler Deep Dive</span>
-              <span>11 min read</span>
-              <span>·</span>
-              <span>2 interactive labs + 3 diagrams</span>
-            </div>
-            <h3 class="story-row-title">Inside ArdaInductor: 1D Sweep-Line Hazards, Schedule Search, and Multi-Queue Offloading</h3>
-            <p class="story-row-excerpt">
-              Step through the 1D sweep-line interval resolver for RAW/WAR/WAW hazards, backward-DFS culling, 4-phase Kahn schedule search, async compute chain slack criteria, and pipeline/instance batching.
-            </p>
-            <div class="story-row-tags">
-              <span class="topic-tag">Sweep-Line Hazards</span>
-              <span class="topic-tag">Kahn Backtracking</span>
-              <span class="topic-tag">Async Compute</span>
-              <span class="topic-tag">Batching</span>
-            </div>
-          </div>
-          <div class="story-thumb" aria-hidden="true">
-            <svg viewBox="0 0 200 116">
-              <rect x="14" y="16" width="74" height="16" rx="4" fill="var(--c-coral-bg)" stroke="var(--c-coral)" />
-              <rect x="52" y="38" width="90" height="16" rx="4" fill="var(--c-blue-bg)" stroke="var(--c-blue)" />
-              <rect x="102" y="60" width="82" height="16" rx="4" fill="var(--c-green-bg)" stroke="var(--c-green)" />
-              <line x1="70" y1="8" x2="70" y2="86" stroke="var(--c-amber)" stroke-width="1.8" stroke-dasharray="3 2" />
-              <text x="100" y="102" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--ink-muted)">1D Sweep-Line + Async Queues</text>
-            </svg>
-          </div>
-        </a>
-
-        <a class="story-row" href="stories/07-memory-aliasing-and-packing.html">
-          <div>
-            <div class="story-row-meta">
-              <span class="tier-pill tier-2">Tier 2 · Memory Deep Dive</span>
-              <span>10 min read</span>
-              <span>·</span>
-              <span>Interactive lab + 3 diagrams</span>
-            </div>
-            <h3 class="story-row-title">Fitting More Into VRAM: Best-Fit Heap Growth, Alias Proofs, and Barrier Lowering</h3>
-            <p class="story-row-excerpt">
-              Watch <code>PlanArdaMemory</code> pack transient buffers and textures in 2D time × offset space with minimum heap growth, verify cross-queue <code>mHappensBefore</code> proofs, and synthesize texture activate/retire passes.
-            </p>
-            <div class="story-row-tags">
-              <span class="topic-tag">Best-Fit Growth</span>
-              <span class="topic-tag">Alias Proofs</span>
-              <span class="topic-tag">Activate/Retire</span>
-              <span class="topic-tag">VRAM Budget</span>
-            </div>
-          </div>
-          <div class="story-thumb" aria-hidden="true">
-            <svg viewBox="0 0 200 116">
-              <rect x="16" y="14" width="66" height="32" rx="4" fill="var(--c-blue-bg)" stroke="var(--c-blue)" />
-              <text x="49" y="34" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--c-blue)">Buf A</text>
-              <rect x="108" y="14" width="76" height="32" rx="4" fill="var(--c-green-bg)" stroke="var(--c-green)" />
-              <text x="146" y="34" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--c-green)">Buf C (Alias)</text>
-              <rect x="44" y="52" width="92" height="28" rx="4" fill="var(--c-amber-bg)" stroke="var(--c-amber)" />
-              <text x="90" y="70" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--c-amber)">Buf B</text>
-              <line x1="84" y1="30" x2="105" y2="30" stroke="var(--c-coral)" stroke-width="1.6" stroke-dasharray="3 2" />
-              <text x="100" y="102" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--ink-muted)">Time × Byte-Offset Heap Packing</text>
-            </svg>
-          </div>
-        </a>
-
-        <a class="story-row" href="stories/08-runtime-deployment-and-packages.html">
-          <div>
-            <div class="story-row-meta">
-              <span class="tier-pill tier-2">Tier 2 · Runtime &amp; Deployment</span>
-              <span>10 min read</span>
-              <span>·</span>
-              <span>4 diagrams</span>
-            </div>
-            <h3 class="story-row-title">Deployment, Multi-Frame Execution, and Portable GPU Packages</h3>
-            <p class="story-row-excerpt">
-              From cold heap materialization and 6-step <code>RecordPass</code> barrier lowering to <code>FArdaDependencyFrameTicket</code> retirement, ordered async readbacks, and offline <code>.ardagpu</code> / <code>.ardastate</code> / <code>RDAGRAPH</code> archives.
-            </p>
-            <div class="story-row-tags">
-              <span class="topic-tag">Cold/Warm Prep</span>
-              <span class="topic-tag">Frame Tickets</span>
-              <span class="topic-tag">.ardagpu v3</span>
-              <span class="topic-tag">RDAGRAPH v5</span>
-            </div>
-          </div>
-          <div class="story-thumb" aria-hidden="true">
-            <svg viewBox="0 0 200 116">
-              <rect x="12" y="16" width="52" height="28" rx="5" fill="var(--c-green-bg)" stroke="var(--c-green-bd)" />
-              <text x="38" y="34" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--c-green)">Slot 0</text>
-              <rect x="74" y="16" width="52" height="28" rx="5" fill="var(--c-blue-bg)" stroke="var(--c-blue-bd)" />
-              <text x="100" y="34" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--c-blue)">Slot 1</text>
-              <rect x="136" y="16" width="52" height="28" rx="5" fill="var(--c-amber-bg)" stroke="var(--c-amber-bd)" />
-              <text x="162" y="34" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--c-amber)">Ticket</text>
-              <rect x="12" y="58" width="176" height="24" rx="5" fill="var(--c-purple-bg)" stroke="var(--c-purple-bd)" />
-              <text x="100" y="74" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--c-purple)">.ardagpu v3 · .ardastate · RDAGRAPH</text>
-              <text x="100" y="102" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--ink-muted)">Ring Retirement &amp; Binary Deployment</text>
-            </svg>
-          </div>
-        </a>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <span><strong>Ardashir</strong> — ARithmetic and DAta-driven SHading and Inferencing Runtime</span>
-    <span>Press <span class="kbd-hint">/</span> anytime to search across all 8 engineering stories.</span>
-  </footer>
-
-  <script src="assets/medium.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Build C++ graphics and GPU compute workloads with Ardashir&#x27;s rendering hardware interface and persistent dependency graphs.">
+  <title>Ardashir Documentation</title>
   <script>
-    (function () {
-      const hint = document.getElementById('map-hint');
-      const nodes = Array.from(document.querySelectorAll('.arch-node'));
-      const filterBtns = Array.from(document.querySelectorAll('[data-layer]'));
-
-      nodes.forEach(function (node) {
-        function show() {
-          hint.innerHTML =
-            '<span><strong>' + node.dataset.title + ':</strong> ' + node.dataset.desc + '</span>' +
-            '<a href="' + node.dataset.href + '">Read story →</a>';
-        }
-        node.addEventListener('mouseenter', show);
-        node.addEventListener('click', function () {
-          window.location.href = node.dataset.href;
-        });
-      });
-
-      filterBtns.forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          const target = btn.dataset.layer;
-          filterBtns.forEach(function (b) { b.classList.toggle('active', b === btn); });
-          nodes.forEach(function (n) {
-            const match = target === 'all' || n.dataset.group === target;
-            n.style.opacity = match ? '1' : '0.24';
-          });
-        });
-      });
+    (() => {
+      let preference = "dark";
+      try {
+        preference = localStorage.getItem("arda-theme") || preference;
+      } catch {
+        // Local files and privacy settings can disable storage.
+      }
+      const systemLight = preference === "system" && !matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = preference === "light" || systemLight ? "light" : "dark";
     })();
   </script>
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/glossary-data.js" defer></script>
+  <script src="assets/doc-search-index.js" defer></script>
+  <script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="site-header" id="top">
+  <a class="announcement" href="ArdaInfra/index.html"><span aria-hidden="true">//</span> Arda Infra usage guide &amp; C++ code samples <svg class="icon icon-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+  <div class="site-header__bar"><div class="site-header__inner">
+    <a class="site-brand" href="index.html" aria-label="Ardashir home">Ardashir</a>
+    <nav class="site-nav" aria-label="Primary"><a href="index.html">Docs</a><a href="ArdaInfra/index.html">Arda Infra</a><a href="Essays/arda-graph-and-inductor.html">Essays</a><details class="nav-popover"><summary>Guides<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="ArdaInfra/index.html">Arda Infra usage guide</a><a href="ArdaBackend/index.html">GPU backend</a><a href="ArdaRDG/index.html">Dependency graph</a><a href="ArdaNativeCompute/index.html">Native compute</a><a href="ArdaTrace/index.html">ArdaTrace</a><a href="ArdaScene/index.html">ArdaScene</a></div></details><details class="nav-popover"><summary>Reference<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="ArdaBackend/api-reference.html">GPU backend</a><a href="ArdaRDG/api-reference.html">Dependency graph</a><a href="ArdaNativeCompute/api-reference.html">Native compute</a></div></details><a href="glossary.html">Glossary</a></nav>
+    <div class="header-tools"><details class="section-switcher"><summary aria-label="Choose a module">Modules<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><nav aria-label="Modules"><a href="ArdaInfra/index.html">Arda Infra guide</a>
+<a href="ArdaBackend/index.html">GPU backend</a>
+<a href="ArdaRDG/index.html">Dependency graph</a>
+<a href="ArdaNativeCompute/index.html">Native compute</a>
+<a href="ArdaInfra/index.html#sample-math">ArdaMath</a>
+<a href="ArdaInfra/index.html#sample-graph">ArdaGraph</a>
+<a href="index.html#module-ardatests">ArdaTests</a>
+<a href="ArdaTrace/index.html">ArdaTrace</a>
+<a href="ArdaScene/index.html">ArdaScene</a></nav></details><button type="button" class="search-toggle" data-doc-search aria-label="Search documentation" hidden><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>Ctrl K</kbd></button><div class="theme-control" hidden><button type="button" class="theme-toggle" data-theme-toggle aria-label="Change theme" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu"><svg class="icon icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg><svg class="icon icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><svg class="icon icon-system" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/></svg></button><div class="theme-menu" id="theme-menu" role="menu" aria-label="Theme" hidden><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="dark"><svg class="icon icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg>Dark</button><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="light"><svg class="icon icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>Light</button><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="system"><svg class="icon icon-system" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>System</button></div></div>
+      <details class="mobile-nav"><summary aria-label="Navigation menu"><svg class="icon icon-menu" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></summary>
+        <div class="mobile-nav-panel"><nav aria-label="Primary navigation"><a href="index.html">Docs</a><a href="ArdaInfra/index.html">Arda Infra</a><a href="Essays/arda-graph-and-inductor.html">Essays</a><details class="nav-popover"><summary>Guides<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="ArdaInfra/index.html">Arda Infra usage guide</a><a href="ArdaBackend/index.html">GPU backend</a><a href="ArdaRDG/index.html">Dependency graph</a><a href="ArdaNativeCompute/index.html">Native compute</a><a href="ArdaTrace/index.html">ArdaTrace</a><a href="ArdaScene/index.html">ArdaScene</a></div></details><details class="nav-popover"><summary>Reference<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="ArdaBackend/api-reference.html">GPU backend</a><a href="ArdaRDG/api-reference.html">Dependency graph</a><a href="ArdaNativeCompute/api-reference.html">Native compute</a></div></details><a href="glossary.html">Glossary</a></nav><button type="button" class="search-toggle" data-doc-search aria-label="Search documentation" hidden><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>Ctrl K</kbd></button></div>
+      </details>
+    </div>
+  </div></div>
+</header>
+<nav class="mobile-docs" aria-label="Docs menu"><details class="docs-menu"><summary><svg class="icon icon-list" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zm5 0v16"/></svg><span>Docs menu</span><span aria-hidden="true">/</span><span class="current-title">Ardashir documentation</span><svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+  <div class="mobile-docs-panel"><nav class="sidebar-sections" aria-label="Documentation sections"><a href="index.html" aria-current="page"><svg class="icon icon-book" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H3zm18 0h-6a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h5z"/></svg>Overview</a>
+<a href="ArdaRDG/getting-started.html"><svg class="icon icon-guide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7zm-6 8v6c4 4 8 4 12 0v-6m4-3v8"/></svg>Guides</a>
+<a href="ArdaNativeCompute/api-reference.html"><svg class="icon icon-layers" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg>Reference</a></nav><hr><nav class="sidebar-chapters" aria-label="Documentation navigation"><details class="sidebar-group" open><summary>Start here<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="index.html" aria-current="page">Overview</a>
+<a href="ArdaInfra/index.html">Arda Infra usage guide</a>
+<a href="ArdaRDG/getting-started.html">Run your first graph</a>
+<a href="ArdaBackend/quick-guide.html">Set up a GPU backend</a>
+<a href="glossary.html">Glossary</a></div></details></nav><details class="sidebar-group mobile-outline"><summary>On this page<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="#quick-guides-heading">Build a GPU workload</a><a href="#arda-essays-heading">How the graph compiler works</a><a href="#start-heading">Graphics backend</a><a href="#modules-heading">Project modules</a><a href="#reading-heading">Reference</a></div></details></div>
+</details><details class="section-switcher"><summary aria-label="Choose a module">Modules<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><nav aria-label="Modules"><a href="ArdaBackend/index.html">GPU backend</a>
+<a href="ArdaRDG/index.html">Dependency graph</a>
+<a href="ArdaNativeCompute/index.html">Native compute</a>
+<a href="index.html#module-ardagraph">ArdaGraph</a>
+<a href="index.html#module-ardatests">ArdaTests</a>
+<a href="ArdaTrace/index.html">ArdaTrace</a>
+<a href="ArdaScene/index.html">ArdaScene</a></nav></details></nav>
+<div class="site-layout">
+  <aside class="sidebar" aria-label="Docs sidebar"><div class="sidebar-inner"><nav class="sidebar-sections" aria-label="Documentation sections"><a href="index.html" aria-current="page"><svg class="icon icon-book" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H3zm18 0h-6a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h5z"/></svg>Overview</a>
+<a href="ArdaRDG/getting-started.html"><svg class="icon icon-guide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7zm-6 8v6c4 4 8 4 12 0v-6m4-3v8"/></svg>Guides</a>
+<a href="ArdaNativeCompute/api-reference.html"><svg class="icon icon-layers" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg>Reference</a></nav><hr><nav class="sidebar-chapters" aria-label="Documentation navigation"><details class="sidebar-group" open><summary>Start here<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="index.html" aria-current="page">Overview</a>
+<a href="ArdaInfra/index.html">Arda Infra usage guide</a>
+<a href="ArdaRDG/getting-started.html">Run your first graph</a>
+<a href="ArdaBackend/quick-guide.html">Set up a GPU backend</a>
+<a href="glossary.html">Glossary</a></div></details></nav></div></aside>
+  <main id="main-content" tabindex="-1">
+    <article class="prose" data-doc-article>
+<section class="hero" aria-labelledby="hero-title">
+      <h1 id="hero-title">Ardashir documentation</h1>
+      <p class="lede">Build graphics and GPU compute workloads in C++. Record commands against the rendering hardware interface (RHI), or describe operations and resource dependencies in a graph that you can compile and run across frames.</p>
+      <div class="hero__actions">
+        <a class="button button--primary" href="ArdaInfra/index.html">Arda Infra usage guide</a>
+        <a class="button" href="ArdaRDG/getting-started.html">Run your first graph</a>
+        <a class="button" href="ArdaBackend/quick-guide.html">Set up a GPU backend</a>
+      </div>
+    </section>
+
+    <section aria-labelledby="quick-guides-heading">
+      <h2 id="quick-guides-heading">Build a GPU workload</h2>
+      <div class="card-grid">
+        <article class="card card--featured">
+          <h3><a href="ArdaInfra/index.html">Use Arda Infra (all modules &amp; samples)</a></h3>
+          <p>Start here for end-to-end C++ code samples across ArdaBackend, ArdaDependencyGraph, ArdaNativeCompute, ArdaMath, and ArdaGraph, plus a quick core API map.</p>
+        </article>
+        <article class="card card--featured">
+          <h3><a href="ArdaBackend/quick-guide.html">Record GPU commands directly</a></h3>
+          <p>Create a device, allocate resources, and record and submit a compute or graphics workload. Follow the presentation path if your workload draws to a window.</p>
+        </article>
+        <article class="card card--featured">
+          <h3><a href="ArdaRDG/quick-guide.html">Compose a renderer from graph nodes</a></h3>
+          <p>Connect operations through their resource outputs, compile the graph, and run it repeatedly.</p>
+        </article>
+        <article class="card card--featured">
+          <h3><a href="ArdaRDG/native-compute.html">Write a native compute node</a></h3>
+          <p>Declare a typed compute operation, bind its resources, and run it through the graph.</p>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="arda-essays-heading">
+      <h2 id="arda-essays-heading">How the graph compiler works</h2>
+      <p>Follow a workload from resource declarations through dependency analysis, queue scheduling, memory reuse, and GPU completion. The essay also explains how the offline model frontend packages kernels for execution. <a href="Essays/arda-graph-and-inductor.html">How Arda turns a graph into GPU work</a></p>
+    </section>
+
+    <section aria-labelledby="start-heading">
+      <h2 id="start-heading">Graphics backend</h2>
+      <p>ArdaBackend defines the interfaces for devices, resources, shaders, pipelines, and command lists. The native providers implement those interfaces for Direct3D 12 and Vulkan. <a href="ArdaBackend/index.html">ArdaBackend overview</a></p>
+    </section>
+
+    <section aria-labelledby="modules-heading">
+      <h2 id="modules-heading">Project modules</h2>
+      <p class="section-intro"><code>ArdaInfra</code> contains ArdaBackend and native providers, ArdaNativeCompute, ArdaMath, ArdaGraph, and ArdaDependencyGraph — start with the <a href="ArdaInfra/index.html">Arda Infra usage guide</a> for C++ examples and core APIs. The source tree also contains <code>ArdaTests</code> and <code>ArdaTrace</code>.</p>
+      <div class="card-grid">
+        <article class="card">
+          <h3><a href="ArdaRDG/index.html">ArdaDependencyGraph</a></h3>
+          <p>Declare operations and resource accesses. ArdaInductor derives dependencies, plans storage, and schedules work.</p>
+        </article>
+        <article class="card">
+          <h3><a href="ArdaNativeCompute/index.html">ArdaNativeCompute</a></h3>
+          <p>Register native GPU kernels, external compute plugins, and shader fallbacks behind one operation and resource contract.</p>
+        </article>
+        <article class="card">
+          <h3 id="module-ardamath"><a href="ArdaInfra/index.html#sample-math">ArdaMath</a></h3>
+          <p>Eigen-backed row-major CPU graphics math, reversed-Z camera and projection helpers, and HLSL/ray-tracing packing.</p>
+        </article>
+        <article class="card">
+          <h3 id="module-ardagraph"><a href="ArdaInfra/index.html#sample-graph">ArdaGraph</a></h3>
+          <p>Generic directed graph storage, generational handles, snapshot editing, reachability, and topological sort.</p>
+        </article>
+        <article class="card">
+          <h3 id="module-ardatests">ArdaTests</h3>
+          <p>Runnable graphics and CUDA examples and shared backend test support. Start with the <a href="ArdaRDG/quick-guide.html">graphics examples</a> or <a href="ArdaBackend/cuda-interop.html#pixel-sort">Pixel Sort</a> walkthrough.</p>
+        </article>
+      </div>
+      <p id="module-ardatrace"><a href="ArdaTrace/index.html">ArdaTrace</a> records CPU scopes, counters, and markers for offline analysis.</p>
+      <p>The <a href="ArdaScene/index.html">archived scene representation plan</a> describes proposed scene layers. ArdaBackend handles native device and resource interoperability.</p>
+    </section>
+
+    <section aria-labelledby="reading-heading">
+      <h2 id="reading-heading">Reference</h2>
+      <ul>
+        <li><a href="ArdaInfra/index.html#core-apis">Arda Infra core functionalities &amp; API map</a></li>
+        <li><a href="ArdaBackend/api-reference.html">ArdaBackend API</a></li>
+        <li><a href="ArdaRDG/api-reference.html">ArdaDependencyGraph API</a></li>
+        <li><a href="ArdaNativeCompute/api-reference.html">ArdaNativeCompute API</a></li>
+        <li><a href="glossary.html">Graphics and GPU glossary</a></li>
+      </ul>
+    </section>
+    </article>
+    <nav class="page-nav" aria-label="Document navigation"><a href="ArdaRDG/getting-started.html" rel="next"><span class="page-nav-label">Next<svg class="icon icon-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span><span class="page-nav-title">Run your first graph</span></a></nav>
+  </main>
+  <aside class="page-outline" aria-label="Page outline"><nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#quick-guides-heading">Build a GPU workload</a></li><li><a href="#arda-essays-heading">How the graph compiler works</a></li><li><a href="#start-heading">Graphics backend</a></li><li><a href="#modules-heading">Project modules</a></li><li><a href="#reading-heading">Reference</a></li></ul></nav></aside>
+</div>
+<footer class="site-footer"><div class="site-footer__inner"><a class="site-brand" href="index.html">Ardashir</a><div class="footer-group"><p>Documentation</p><a href="index.html">Overview</a><a href="ArdaRDG/getting-started.html">Getting started</a><a href="Essays/arda-graph-and-inductor.html">Engineering essays</a></div><div class="footer-group"><p>Modules</p><a href="ArdaBackend/index.html">GPU backend</a><a href="ArdaRDG/index.html">Dependency graph</a><a href="ArdaNativeCompute/index.html">Native compute</a><a href="index.html#module-ardagraph">ArdaGraph</a><a href="index.html#module-ardatests">ArdaTests</a><a href="ArdaTrace/index.html">ArdaTrace</a><a href="ArdaScene/index.html">ArdaScene</a></div><div class="footer-group"><p>Reference</p><a href="ArdaBackend/api-reference.html">GPU backend</a><a href="ArdaRDG/api-reference.html">Dependency graph</a><a href="ArdaNativeCompute/api-reference.html">Native compute</a><a href="glossary.html">Glossary</a></div></div></footer>
+<dialog class="doc-search" aria-label="Search documentation"><form method="dialog">
+  <div class="search-field"><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Search documentation" placeholder="Search documentation" autocomplete="off"><button type="submit" aria-label="Close search"><svg class="icon icon-close" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+  <div class="search-results" aria-live="polite"></div>
+</form></dialog>
 </body>
 </html>

@@ -6,6 +6,7 @@ ardashir_test_validation(CornellDenoising OPTIONAL)
 if(WIN32 AND ARDASHIR_BACKEND_D3D12)
     ardashir_deploy_d3d12_agility(CornellDenoising)
 endif()
+ardashir_deploy_compute_extensions(CornellDenoising)
 set_target_properties(CornellDenoising PROPERTIES FOLDER "Ardashir/Tests/Examples/CornellDenoising")
 
 set(ARDASHIR_CORNELL_DENOISING_PACKAGE "" CACHE FILEPATH "Optional exported 256x256 HDR package for CornellDenoising GPU tests")

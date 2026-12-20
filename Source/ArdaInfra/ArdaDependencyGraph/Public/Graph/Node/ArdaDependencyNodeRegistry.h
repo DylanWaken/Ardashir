@@ -79,12 +79,12 @@ namespace arda
 		eastl::function<eastl::string(const void*)> mCanonicalKey;
 		eastl::function<TArdaRHIResult<FArdaDependencyNodeDesc>(const void*)> mDescribe;
 		eastl::function<FArdaRHIStatus(FArdaDependencyExecutionContext&, const void*)> mRecord;
-		/** Registry for provider selection and resource allocation preflight. */
-		eastl::shared_ptr<const FArdaNativeComputeRegistry> mNativeRegistry;
-		eastl::function<TArdaRHIResult<EArdaNativeExecutionMode>(const FArdaNativeComputeContext&, eastl::string&)>
+		/** True when graph memory planning should configure direct runtime interop flags on accessed resources. */
+		bool mbConfigureDirectRuntimeResources = true;
+		eastl::function<TArdaRHIResult<EArdaComputeExecutionMode>(const FArdaComputeContext&, eastl::string&)>
 		    mSelectNativeExecutionMode;
 		/** Freeze one invocation using the route compatible with its compiled accesses. */
-		eastl::function<TArdaRHIResult<FArdaNativeComputePlan>(FArdaDependencyExecutionContext&, const void*)>
+		eastl::function<TArdaRHIResult<FArdaComputePlan>(FArdaDependencyExecutionContext&, const void*)>
 		    mPrepareNative;
 		/** Per-stage dynamic state, called once in each consuming draw with the terminal's resource context. */
 		eastl::function<FArdaRHIStatus(FArdaDependencyExecutionContext&, const void*, FArdaGraphicsWork&)>

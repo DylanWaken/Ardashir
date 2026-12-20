@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="670" viewBox="0 0 1100 670" role="img" aria-labelledby="title desc">
+  <title id="title">External resource import and lifetime</title>
+  <desc id="desc">A stable provider name and resource ID resolve to a truthful native descriptor and canonical lifetime token. Import either creates or deduplicates a wrapper, GPU work uses it, completion is proven, and references are released. A lower comparison shows D3D12 COM retention versus Vulkan raw handles, which require explicit host and token lifetime.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d0f12"/><stop offset="1" stop-color="#12161d"/></linearGradient>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#22d3ee"/></marker>
+    <style>
+      .title{font:700 28px system-ui,sans-serif;fill:#f2f5f9}.sub{font:14px system-ui,sans-serif;fill:#9aa6b8}
+      .box{rx:2;stroke-width:2}.identity{fill:#101f29;stroke:#38bdf8}.resolve{fill:#1b1628;stroke:#a78bfa}.wrapper{fill:#0f221b;stroke:#34d399}.gpu{fill:#201d0e;stroke:#f5e600}.danger{fill:#281318;stroke:#ff5c6c}
+      .label{font:700 15px system-ui,sans-serif;fill:#f2f5f9;text-anchor:middle}.body{font:12px system-ui,sans-serif;fill:#c7d0dc;text-anchor:middle}.left{font:13px system-ui,sans-serif;fill:#c7d0dc}
+      .flow{fill:none;stroke:#22d3ee;stroke-width:2.5;marker-end:url(#arrow)}.life{fill:none;stroke:#f5e600;stroke-width:2;stroke-dasharray:7 5}
+    </style>
+    <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+  <rect width="1100" height="670" rx="0" fill="url(#bg)"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="1100" height="670" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="1099" height="669" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M1088 668 H1098 V658" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M1088 2 H1098 V12 M2 658 V668 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+  <text x="42" y="48" class="title">One stable identity, one truthful descriptor, one lifetime domain</text>
+  <text x="42" y="76" class="sub">Import deduplication is safe only when native identity, metadata, initial state, and token ownership identity agree.</text>
+
+  <rect x="36" y="128" width="176" height="100" class="box identity"/>
+  <text x="124" y="160" class="label">Stable key</text>
+  <text x="124" y="186" class="body">provider: Engine</text>
+  <text x="124" y="207" class="body">resource ID + generation</text>
+
+  <rect x="254" y="128" width="208" height="100" class="box resolve"/>
+  <text x="358" y="160" class="label">Resolve callback</text>
+  <text x="358" y="186" class="body">native handle + true desc</text>
+  <text x="358" y="207" class="body">state + canonical token</text>
+
+  <rect x="504" y="128" width="196" height="100" class="box wrapper"/>
+  <text x="602" y="160" class="label">Import / dedup</text>
+  <text x="602" y="186" class="body">same identity &#8594; reuse</text>
+  <text x="602" y="207" class="body">different token &#8594; conflict</text>
+
+  <rect x="742" y="128" width="150" height="100" class="box gpu"/>
+  <text x="817" y="160" class="label">GPU work</text>
+  <text x="817" y="186" class="body">record + submit</text>
+  <text x="817" y="207" class="body">retain to completion</text>
+
+  <rect x="934" y="128" width="130" height="100" class="box wrapper"/>
+  <text x="999" y="160" class="label">Release</text>
+  <text x="999" y="186" class="body">GPU done</text>
+  <text x="999" y="207" class="body">refs reset</text>
+
+  <path d="M212 178H250" class="flow"/><path d="M462 178H500" class="flow"/><path d="M700 178H738" class="flow"/><path d="M892 178H930" class="flow"/>
+  <path d="M358 228V278H999V232" class="life"/>
+  <text x="680" y="270" class="body">token/native host lifetime spans wrapper and GPU use</text>
+
+  <rect x="46" y="342" width="478" height="170" class="box wrapper"/>
+  <text x="285" y="378" class="label">D3D12 resource</text>
+  <text x="76" y="410" class="left">" native wrapper retains required COM reference</text>
+  <text x="76" y="436" class="left">" host ownership and coordination still remain external</text>
+  <text x="76" y="462" class="left">" final native destruction follows GPU completion and all refs</text>
+  <text x="76" y="488" class="left">" token can pin plugin/device lifetime beyond one resource</text>
+
+  <rect x="576" y="342" width="478" height="170" class="box danger"/>
+  <text x="815" y="378" class="label">Vulkan resource</text>
+  <text x="606" y="410" class="left">" VkImage/VkBuffer raw handles are not reference-counted</text>
+  <text x="606" y="436" class="left">" host/token must retain device, memory, and allocation state</text>
+  <text x="606" y="462" class="left">" Vulkan host synchronization remains the host's duty</text>
+  <text x="606" y="488" class="left">" destroying or recycling a handle early is use-after-free</text>
+
+  <rect x="178" y="558" width="744" height="66" class="box gpu"/>
+  <text x="550" y="584" class="label">Safe retirement condition</text>
+  <text x="550" y="608" class="body">host use finished + Arda GPU use completed + imported refs released + copied device refs released</text>
+</svg>

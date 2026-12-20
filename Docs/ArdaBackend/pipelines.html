@@ -1,0 +1,734 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Create and cache graphics and compute pipeline state, with framebuffer compatibility and device limits checked before use.">
+  <title>Pipeline states | Ardashir</title>
+  <script>
+    (() => {
+      let preference = "dark";
+      try {
+        preference = localStorage.getItem("arda-theme") || preference;
+      } catch {
+        // Local files and privacy settings can disable storage.
+      }
+      const systemLight = preference === "system" && !matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = preference === "light" || systemLight ? "light" : "dark";
+    })();
+  </script>
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/glossary-data.js" defer></script>
+  <script src="../assets/doc-search-index.js" defer></script>
+  <script src="../assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="site-header" id="top">
+  <a class="announcement" href="../ArdaRDG/native-compute.html"><span aria-hidden="true">//</span> Write a native compute node <svg class="icon icon-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+  <div class="site-header__bar"><div class="site-header__inner">
+    <a class="site-brand" href="../index.html" aria-label="Ardashir home">Ardashir</a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html">Docs</a><a href="../Essays/arda-graph-and-inductor.html">Essays</a><details class="nav-popover"><summary>Guides<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="index.html">GPU backend</a><a href="../ArdaRDG/index.html">Dependency graph</a><a href="../ArdaNativeCompute/index.html">Native compute</a><a href="../ArdaTrace/index.html">ArdaTrace</a><a href="../ArdaScene/index.html">ArdaScene</a></div></details><details class="nav-popover"><summary>Reference<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="api-reference.html">GPU backend</a><a href="../ArdaRDG/api-reference.html">Dependency graph</a><a href="../ArdaNativeCompute/api-reference.html">Native compute</a></div></details><a href="../glossary.html">Glossary</a></nav>
+    <div class="header-tools"><details class="section-switcher"><summary aria-label="Choose a module">Modules<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><nav aria-label="Modules"><a href="index.html">GPU backend</a>
+<a href="../ArdaRDG/index.html">Dependency graph</a>
+<a href="../ArdaNativeCompute/index.html">Native compute</a>
+<a href="../index.html#module-ardagraph">ArdaGraph</a>
+<a href="../index.html#module-ardatests">ArdaTests</a>
+<a href="../ArdaTrace/index.html">ArdaTrace</a>
+<a href="../ArdaScene/index.html">ArdaScene</a></nav></details><button type="button" class="search-toggle" data-doc-search aria-label="Search documentation" hidden><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>Ctrl K</kbd></button><div class="theme-control" hidden><button type="button" class="theme-toggle" data-theme-toggle aria-label="Change theme" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu"><svg class="icon icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg><svg class="icon icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><svg class="icon icon-system" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/></svg></button><div class="theme-menu" id="theme-menu" role="menu" aria-label="Theme" hidden><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="dark"><svg class="icon icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg>Dark</button><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="light"><svg class="icon icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>Light</button><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="system"><svg class="icon icon-system" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>System</button></div></div>
+      <details class="mobile-nav"><summary aria-label="Navigation menu"><svg class="icon icon-menu" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></summary>
+        <div class="mobile-nav-panel"><nav aria-label="Primary navigation"><a href="../index.html">Docs</a><a href="../Essays/arda-graph-and-inductor.html">Essays</a><details class="nav-popover"><summary>Guides<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="index.html">GPU backend</a><a href="../ArdaRDG/index.html">Dependency graph</a><a href="../ArdaNativeCompute/index.html">Native compute</a><a href="../ArdaTrace/index.html">ArdaTrace</a><a href="../ArdaScene/index.html">ArdaScene</a></div></details><details class="nav-popover"><summary>Reference<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="api-reference.html">GPU backend</a><a href="../ArdaRDG/api-reference.html">Dependency graph</a><a href="../ArdaNativeCompute/api-reference.html">Native compute</a></div></details><a href="../glossary.html">Glossary</a></nav><button type="button" class="search-toggle" data-doc-search aria-label="Search documentation" hidden><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>Ctrl K</kbd></button></div>
+      </details>
+    </div>
+  </div></div>
+</header>
+<nav class="mobile-docs" aria-label="Docs menu"><details class="docs-menu"><summary><svg class="icon icon-list" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zm5 0v16"/></svg><span>Docs menu</span><span aria-hidden="true">/</span><span class="current-title">Pipeline states</span><svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+  <div class="mobile-docs-panel"><nav class="sidebar-sections" aria-label="Documentation sections"><a href="../index.html"><svg class="icon icon-book" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H3zm18 0h-6a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h5z"/></svg>Overview</a>
+<a href="../ArdaRDG/getting-started.html" aria-current="page"><svg class="icon icon-guide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7zm-6 8v6c4 4 8 4 12 0v-6m4-3v8"/></svg>Guides</a>
+<a href="../ArdaNativeCompute/api-reference.html"><svg class="icon icon-layers" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg>Reference</a></nav><hr><nav class="sidebar-chapters" aria-label="Documentation navigation"><details class="sidebar-group" open><summary>Start here<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="index.html">Overview</a>
+<a href="getting-started.html">Getting started</a>
+<a href="quick-guide.html">Quick guide</a>
+<a href="architecture.html">Architecture</a></div></details>
+<details class="sidebar-group" open><summary>Rendering hardware interface<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="backend-modules.html">Backend modules</a>
+<a href="rhi.html">Resources and memory</a>
+<a href="resource-recipes.html">Resource recipes</a>
+<a href="gpu-allocator.html">GPU allocator</a>
+<a href="commands.html">Commands and submission</a>
+<a href="external-interop.html">External devices and resources</a>
+<a href="shaders.html">Shaders</a>
+<a href="pipelines.html" aria-current="page">Pipeline states</a>
+<a href="presentation.html">Presentation</a>
+<a href="diagnostics.html">Diagnostics</a></div></details>
+<details class="sidebar-group"><summary>CUDA interoperability<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="cuda-graphics.html">How CUDA works with graphics</a>
+<a href="cuda-interop.html">Precompiled CUDA operands</a>
+<a href="cuda-sequences.html">CUDA sequences</a>
+<a href="cuda-external-calls.html">External CUDA calls</a>
+<a href="cuda-texture-buffers.html">CUDA texture buffers</a>
+<a href="cuda-backend-plan.html">CUDA implementation record</a></div></details>
+<details class="sidebar-group"><summary>Reference and testing<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="api-reference.html">API reference</a>
+<a href="rhi-feature-guide.html">RHI feature guide</a>
+<a href="capability-recipes.html">Capability recipes</a>
+<a href="gpu-examples.html">Complete GPU examples</a>
+<a href="validation.html">GPU validation setup</a>
+<a href="validation-tests.html">Validation test suites</a>
+<a href="unreal-rhi-audit.html">Unreal RHI comparison</a>
+<a href="unreal-rhi-parity-plan.html">Unreal RHI parity review</a>
+<a href="simplification-review.html">Backend and graph review</a>
+<a href="documentation.html">Maintain this documentation</a></div></details></nav><details class="sidebar-group mobile-outline"><summary>On this page<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="#objectives">Learning objectives</a><a href="#prerequisites">Prerequisites</a><a href="#theory">Why immutable PSOs</a><a href="#architecture">Project architecture</a><a href="#graphics-state">Graphics state</a><a href="#compute-state">Compute state</a><a href="#compatibility">Framebuffer compatibility</a><a href="#identity">Equality and hash identity</a><a href="#flow">Resolution flow</a><a href="#worked-example">Worked graphics example</a><a href="#concurrency">Concurrent creation</a><a href="#lru">LRU and ownership</a><a href="#persistent-cache">Persistent native cache</a><a href="#precache">Precaching</a><a href="#sizing">Sizing and thrashing</a><a href="#strategy">Production strategy</a><a href="#failures">Failure analysis</a><a href="#summary">Summary</a><a href="#checkpoints">Checkpoints</a><a href="#further-reading">Further reading</a></div></details></div>
+</details><details class="section-switcher"><summary aria-label="Choose a module">Modules<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><nav aria-label="Modules"><a href="index.html">GPU backend</a>
+<a href="../ArdaRDG/index.html">Dependency graph</a>
+<a href="../ArdaNativeCompute/index.html">Native compute</a>
+<a href="../index.html#module-ardagraph">ArdaGraph</a>
+<a href="../index.html#module-ardatests">ArdaTests</a>
+<a href="../ArdaTrace/index.html">ArdaTrace</a>
+<a href="../ArdaScene/index.html">ArdaScene</a></nav></details></nav>
+<div class="site-layout">
+  <aside class="sidebar" aria-label="Docs sidebar"><div class="sidebar-inner"><nav class="sidebar-sections" aria-label="Documentation sections"><a href="../index.html"><svg class="icon icon-book" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H3zm18 0h-6a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h5z"/></svg>Overview</a>
+<a href="../ArdaRDG/getting-started.html" aria-current="page"><svg class="icon icon-guide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7zm-6 8v6c4 4 8 4 12 0v-6m4-3v8"/></svg>Guides</a>
+<a href="../ArdaNativeCompute/api-reference.html"><svg class="icon icon-layers" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg>Reference</a></nav><hr><nav class="sidebar-chapters" aria-label="Documentation navigation"><details class="sidebar-group" open><summary>Start here<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="index.html">Overview</a>
+<a href="getting-started.html">Getting started</a>
+<a href="quick-guide.html">Quick guide</a>
+<a href="architecture.html">Architecture</a></div></details>
+<details class="sidebar-group" open><summary>Rendering hardware interface<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="backend-modules.html">Backend modules</a>
+<a href="rhi.html">Resources and memory</a>
+<a href="resource-recipes.html">Resource recipes</a>
+<a href="gpu-allocator.html">GPU allocator</a>
+<a href="commands.html">Commands and submission</a>
+<a href="external-interop.html">External devices and resources</a>
+<a href="shaders.html">Shaders</a>
+<a href="pipelines.html" aria-current="page">Pipeline states</a>
+<a href="presentation.html">Presentation</a>
+<a href="diagnostics.html">Diagnostics</a></div></details>
+<details class="sidebar-group"><summary>CUDA interoperability<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="cuda-graphics.html">How CUDA works with graphics</a>
+<a href="cuda-interop.html">Precompiled CUDA operands</a>
+<a href="cuda-sequences.html">CUDA sequences</a>
+<a href="cuda-external-calls.html">External CUDA calls</a>
+<a href="cuda-texture-buffers.html">CUDA texture buffers</a>
+<a href="cuda-backend-plan.html">CUDA implementation record</a></div></details>
+<details class="sidebar-group"><summary>Reference and testing<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="api-reference.html">API reference</a>
+<a href="rhi-feature-guide.html">RHI feature guide</a>
+<a href="capability-recipes.html">Capability recipes</a>
+<a href="gpu-examples.html">Complete GPU examples</a>
+<a href="validation.html">GPU validation setup</a>
+<a href="validation-tests.html">Validation test suites</a>
+<a href="unreal-rhi-audit.html">Unreal RHI comparison</a>
+<a href="unreal-rhi-parity-plan.html">Unreal RHI parity review</a>
+<a href="simplification-review.html">Backend and graph review</a>
+<a href="documentation.html">Maintain this documentation</a></div></details></nav></div></aside>
+  <main id="main-content" tabindex="-1">
+    <article class="prose" data-doc-article>
+<header class="page-header">
+          <h1>Pipeline states</h1>
+          <p>A pipeline state object packages a compatible set of programmable and fixed-function choices for the GPU. ArdaBackend lets renderer code describe graphics or compute intent, completes target-dependent fields, validates compatibility, and resolves the result through a bounded thread-safe <a class="term" data-term="cache" href="../glossary.html#term-cache">cache</a>.</p>
+        </header>
+
+
+
+        <section id="objectives">
+          <h2>Learning objectives</h2>
+          <p>By the end of this chapter, you should be able to:</p>
+          <ul>
+            <li>name the shader, vertex-input, raster, depth/stencil, blend, topology, format, and sample state captured by a graphics <a class="term" data-term="pso" href="../glossary.html#term-pso">PSO</a>;</li>
+            <li>explain why explicit APIs favor immutable PSOs over independent mutable state calls;</li>
+            <li>distinguish graphics and compute pipeline descriptors from dynamic command state;</li>
+            <li>derive a complete graphics descriptor from an ArdaBackend initializer and <a class="term" data-term="framebuffer" href="../glossary.html#term-framebuffer">framebuffer</a>;</li>
+            <li>predict whether two descriptors compare equal and share a cache entry;</li>
+            <li>reason about same-key creation, waiters, failures, and ownership across eviction;</li>
+            <li>measure cache sizing and diagnose thrashing; and</li>
+            <li>distinguish the live-object LRU from D3D12/Vulkan disk persistence and design a production cache strategy.</li>
+          </ul>
+        </section>
+
+        <section id="prerequisites">
+          <h2>Prerequisites and chapter scope</h2>
+          <p>Read <a href="shaders.html">Shaders</a> first: pipeline descriptors retain shader objects and shader-derived binding layouts. Read <a href="rhi.html">RHI types &amp; resources</a> for device affinity, descriptors, formats, and intrusive references. This chapter assumes familiarity with rasterization, depth testing, blending, and multisampling.</p>
+          <p>The renderer-facing cache covers graphics and compute pipelines. The RHI exposes other pipeline families, but their creation and caching policies are outside this class. Viewports, scissors, framebuffers, vertex/index buffer bindings, resource binding sets, and push-constant values are command state rather than cache-key PSO state.</p>
+        </section>
+
+        <section id="theory">
+          <h2>Foundational theory: why immutable PSOs?</h2>
+          <p>Older graphics APIs presented shaders, blend modes, depth tests, vertex declarations, and render targets as independent mutable state. Drivers had to discover the effective combination at draw time, validate it, compile hidden native state, and cache the result heuristically. That made a nominally cheap draw call capable of triggering unpredictable CPU work.</p>
+          <p>Explicit APIs move the combination step earlier. An <a class="term" data-term="immutable" href="../glossary.html#term-immutable">immutable</a> <a class="term" data-term="pipeline" href="../glossary.html#term-pipeline">pipeline</a> state object captures the compatibility-sensitive choices. Creation may be expensive because the driver can validate interfaces, specialize machine code, and configure hardware state; binding the completed object can then be predictable.</p>
+          <p>Immutability also gives a stable cache key. If state could mutate after insertion, the key would stop describing the object. With value-like descriptors, the cache can ask two questions:</p>
+          <ol>
+            <li>Does this complete descriptor equal one already retained?</li>
+            <li>If not, can exactly one thread create it while peers wait?</li>
+          </ol>
+          <p>The tradeoff is combinatorial growth. If a renderer has 20 shader combinations, 4 blend variants, 3 depth modes, 2 sample counts, and 3 target-format families, the theoretical graphics space is <code>20 × 4 × 3 × 2 × 3 = 1,440</code> PSOs. Real workloads use a sparse subset, so production strategy centers on identifying and warming the working set rather than creating every possible Cartesian product.</p>
+        </section>
+
+        <section id="architecture">
+          <h2>ArdaBackend pipeline architecture</h2>
+          <p><a href="api-reference.html#api-arda-backend-fardacomputepipelinestateinitializer-ec43cb04"><code>arda::FArdaComputePipelineStateInitializer</code></a> and <a href="api-reference.html#api-arda-backend-fardagraphicspipelinestateinitializer-bfc2348a"><code>arda::FArdaGraphicsPipelineStateInitializer</code></a> are renderer-facing descriptions, never concrete RHI pipeline objects. Each wraps an RHI descriptor. The graphics initializer adds a convention: omitted target formats and a zero sample count can be completed from the actual framebuffer. Its default constructor sets zero; the <code>FromGlobalShaders</code> factory copies the supplied fixed-state descriptor, whose own default sample count is one, so set the result back to zero when framebuffer-derived samples are intended.</p>
+          <p><a href="api-reference.html#api-arda-backend-fardapipelinestatecache-182d380c"><code>arda::FArdaPipelineStateCache</code></a> is permanently bound to one RHI <a class="term" data-term="device" href="../glossary.html#term-device">device</a>. It owns cache entries, synchronization, statistics, and bounded diagnostics. It returns intrusive RHI references, so the cache and caller can share <a class="term" data-term="ownership" href="../glossary.html#term-ownership">ownership</a> of a created pipeline.</p>
+          <p>The device's direct <code>CreateComputePipeline</code> and <code>CreateGraphicsPipeline</code> operations remain predictable construction primitives: repeated direct calls return distinct live objects and do not populate the renderer descriptor LRU. They can still consult and extend the lower backend-native persistent cache. Renderer-level object reuse, framebuffer completion, LRU policy, and same-key coordination belong to <code>FArdaPipelineStateCache</code>.</p>
+
+          <h3>Initializer, completed descriptor, cached object, command state</h3>
+          <dl>
+            <dt>Initializer</dt>
+            <dd>Reusable renderer intent. Graphics compatibility fields may be unspecified.</dd>
+            <dt>Completed descriptor</dt>
+            <dd>Concrete, validated PSO identity after framebuffer-derived fields are filled.</dd>
+            <dt>Cached pipeline</dt>
+            <dd>Device-created immutable RHI object retained under descriptor equality.</dd>
+            <dt>Command state</dt>
+            <dd>Dynamic state such as framebuffer, viewports, scissors, bindings, and vertex buffers combined with a resolved pipeline for recording.</dd>
+          </dl>
+        </section>
+
+        <section id="graphics-state">
+          <h2>What a graphics PSO captures</h2>
+          <p><code>FArdaRHIGraphicsPipelineDesc</code> contains the state that affects how vertex data becomes fragments and how those fragments interact with attachments:</p>
+          <ul>
+            <li><strong>Primitive topology:</strong> point, line, triangle, or patch interpretation, plus patch control-point count for tessellation.</li>
+            <li><strong>Input layout:</strong> attribute semantics, formats, buffer slots, offsets, and per-vertex or per-instance stepping, associated with the vertex shader.</li>
+            <li><strong>Programmable stages:</strong> vertex and optional hull, domain, geometry, and pixel shader references.</li>
+            <li><strong>Binding layouts:</strong> the resource schema visible to the participating stages.</li>
+            <li><strong>Raster state:</strong> fill/cull mode, front-face convention, depth bias, clipping, scissor and multisample behavior.</li>
+            <li><strong>Depth/stencil state:</strong> depth enable/write/compare and stencil masks and operations.</li>
+            <li><strong>Blend state:</strong> alpha-to-coverage and per-target source/destination blend factors and write behavior.</li>
+            <li><strong>Attachment compatibility:</strong> ordered color formats, optional depth format, and sample count.</li>
+          </ul>
+
+          <h3>Vertex and input stages</h3>
+          <p>The input assembler interprets bound <a class="term" data-term="vertex-buffer" href="../glossary.html#term-vertex-buffer">vertex buffers</a> according to the input layout and topology. A semantic mismatch may fail pipeline creation or produce incorrect attributes. Input-layout identity includes its attributes and associated vertex shader object; changing only the command-time vertex buffer does not require a new PSO when its stride/layout contract remains compatible.</p>
+          <p>Indexed draws additionally bind an <a class="term" data-term="index-buffer" href="../glossary.html#term-index-buffer">index buffer</a> and format as command state. The index buffer selects vertices but does not alter shader interfaces or fixed-function compilation, so it is not in the graphics descriptor.</p>
+
+          <h3>Fixed-function stages and platform detail</h3>
+          <p>Raster, depth/stencil, and blend state are “fixed function” because specialized hardware executes them, but their configuration still affects native pipeline compilation. D3D12 and Vulkan expose similar concepts with different object boundaries and optional dynamic-state features. ArdaBackend chooses a portable descriptor identity; do not assume a field can be varied dynamically merely because one Vulkan extension permits it.</p>
+          <p>Viewport and <a class="term" data-term="scissor" href="../glossary.html#term-scissor">scissor</a> rectangles are deliberately dynamic in <code>FArdaRHIGraphicsState</code>. Their values commonly change with resolution, atlas tiles, shadow cascades, or split-screen views. Keeping them outside the PSO prevents unnecessary variants.</p>
+        </section>
+
+        <section id="compute-state">
+          <h2>What a compute PSO captures</h2>
+          <p>A compute PSO is smaller: <code>FArdaRHIComputePipelineDesc</code> contains one compute shader and its binding layouts. There is no vertex assembly, rasterization, blend state, depth/stencil state, framebuffer format, or sample count. Dispatch dimensions and concrete bindings are command state.</p>
+          <pre><code>using namespace arda;
+
+const FArdaGlobalShaderInstance* shader =
+    shaderMap.Find(FArdaBlurCS::GetStaticType());
+if (!shader)
+    return false;
+
+FArdaPipelineStateCache cache(GetDevice());
+auto initializer =
+    FArdaComputePipelineStateInitializer::FromGlobalShader(
+        *shader, "Blur compute");
+
+arda::FArdaRHIComputePipelineRef pipeline;
+auto status = cache.GetOrCreateCompute(initializer, pipeline);
+if (!status)
+    return Report(status.mMessage);</code></pre>
+          <p><a href="api-reference.html#api-arda-backend-fardacomputepipelinestateinitializer-fromglobalshader-cab318f7"><code>arda::FArdaComputePipelineStateInitializer::FromGlobalShader</code></a> copies the global shader object's RHI reference and binding layouts and supplies the requested debug name, or the shader type name by default.</p>
+
+          <h3>Bind and dispatch</h3>
+          <pre><code>auto command = GetDevice()-&gt;CreateCommandList(
+    arda::EArdaRHIQueueType::Compute);
+if (!command)
+    return Report(command.mStatus.mMessage);
+if (auto opened = command.mValue-&gt;Open(); !opened)
+    return Report(opened.mMessage);
+
+arda::FArdaRHIComputeState state;
+state.mBindings.push_back(bindingSet);
+if (auto bound = cache.SetComputePipelineState(
+        *command.mValue, initializer, eastl::move(state)); !bound)
+    return Report(bound.mMessage);
+
+command.mValue-&gt;Dispatch(groupsX, groupsY, 1);
+if (auto closed = command.mValue-&gt;Close(); !closed)
+    return Report(closed.mMessage);
+return GetDevice()-&gt;ExecuteCommandList(command.mValue).mStatus;</code></pre>
+          <p><a href="api-reference.html#api-arda-backend-fardapipelinestatecache-setcomputepipelinestate-5e0a55bc"><code>arda::FArdaPipelineStateCache::SetComputePipelineState</code></a> resolves the pipeline into <code>state.mPipeline</code> and then calls the command list. It passes the command list's device as the requesting device, making cross-device cache use a recoverable <code>WrongDevice</code> failure.</p>
+        </section>
+
+        <section id="compatibility">
+          <h2>Render-target, depth, and sample compatibility</h2>
+          <p>A graphics PSO must be compatible with the attachments used at draw time. Color attachment count and ordered formats determine pixel-output interpretation and blend-target structure. The depth/stencil format determines available depth and stencil aspects. The sample count controls multisample rasterization and must agree across attachments and pipeline state.</p>
+          <p>ArdaBackend lets a graphics initializer omit these fields:</p>
+          <ul>
+            <li>an empty <code>mColorFormats</code> means derive the complete ordered vector;</li>
+            <li><code>mDepthFormat == Unknown</code> means derive the depth format, or remain <code>Unknown</code> when no depth attachment exists; and</li>
+            <li><code>mSampleCount == 0</code> means derive one common attachment sample count.</li>
+          </ul>
+
+          <h3>Framebuffer completion derivation</h3>
+          <p>For each color attachment and then the optional depth attachment, resolution performs:</p>
+          <pre><code>effectiveFormat(target) =
+    target.attachment.format != Unknown
+        ? target.attachment.format
+        : target.texture.desc.format
+
+samples(target) = target.texture.desc.sampleCount</code></pre>
+          <p>Every attachment must contain a texture and have a known effective format. The first attachment establishes <var>S</var>, the common sample count; every later attachment must have <code>samples(target) == S</code>. A framebuffer with no color or depth attachment cannot establish <var>S</var> and is rejected.</p>
+          <p>The completed descriptor is then:</p>
+          <pre><code>completed.colorFormats =
+    initializer.colorFormats.empty()
+        ? framebuffer.colorFormats
+        : requireEqual(initializer.colorFormats, framebuffer.colorFormats)
+
+completed.depthFormat =
+    initializer.depthFormat == Unknown
+        ? framebuffer.depthFormat
+        : requireEqual(initializer.depthFormat, framebuffer.depthFormat)
+
+completed.sampleCount =
+    initializer.sampleCount == 0
+        ? framebuffer.sampleCount
+        : requireEqual(initializer.sampleCount, framebuffer.sampleCount)</code></pre>
+          <p>Order matters. <code>[RGBA8, RG16F]</code> is not equal to <code>[RG16F, RGBA8]</code> because shader output locations and blend targets are positional. Format compatibility is exact descriptor equality here, not a broad “same byte width” rule.</p>
+          <figure>
+            <img src="Assets/pipeline-compatibility-cache.svg" alt="A partial graphics initializer is completed from framebuffer formats and sample count before equality, hashing, cache lookup, creation, and LRU retention.">
+            <figcaption>The compatibility/cache diagram makes the key boundary explicit: completion and validation happen before cache identity is computed.</figcaption>
+          </figure>
+          <aside class="callout warning">
+            <h3>Null framebuffer is only conditionally legal</h3>
+            <p>Without a framebuffer, graphics resolution requires explicit color formats and a nonzero sample count, then validates the descriptor directly. A partially specified initializer always requires the real framebuffer. In normal binding through <code>SetGraphicsPipelineState</code>, put the target framebuffer in the dynamic state.</p>
+          </aside>
+        </section>
+
+        <section id="identity">
+          <h2>Descriptor equality and hash identity</h2>
+          <p>Equality decides in-memory object identity. A <a class="term" data-term="hash" href="../glossary.html#term-hash">hash</a> provides a compact diagnostic summary; the outer cache scans candidate descriptors with full equality rather than treating that hash as unique. Correctness requires <code>a == b ⇒ HashValue(a) == HashValue(b)</code>. A collision cannot merge entries because full descriptors are compared.</p>
+          <p>Graphics equality includes topology, patch count, input layout reference, shader references, ordered binding-layout references, blend/raster/depth state values, ordered color formats, depth format, and sample count. Compute equality includes shader and ordered binding-layout references. Object references are identity-bearing: two separately created equivalent shader objects generally produce different pipeline keys.</p>
+
+          <h3>Why debug names are excluded</h3>
+          <p><code>mDebugName</code> is diagnostic-only. Both descriptor equality and <code>HashValue</code> omit it. Thus changing <code>"Depth prepass"</code> to <code>"Main camera depth"</code> reuses the same PSO when all semantic fields match. Including labels would fragment the cache for no GPU-state difference and make localization or marker improvements expensive.</p>
+          <p>The exclusion has a diagnostic consequence: on a hit, the returned native object may retain the label from the first creator, while a later request has another label. Treat names as breadcrumbs, not identity. Creation failures still record the requesting initializer's name alongside the normalized descriptor hash.</p>
+
+          <h3>Worked identity examples</h3>
+          <pre><code>A: shader=S, layouts=[L0], debug="Blur X"
+B: shader=S, layouts=[L0], debug="Blur Y"   -&gt; equal, same cache entry
+
+C: shader=S, layouts=[L0, L1]
+D: shader=S, layouts=[L1, L0]              -&gt; not equal; order differs
+
+E: graphics initializer formats=[]
+F: graphics initializer formats=[RGBA8]
+Framebuffer formats=[RGBA8]                -&gt; completed E equals completed F
+
+G: same state, sampleCount=1
+H: same state, sampleCount=4                -&gt; not equal</code></pre>
+          <p>This is why graphics lookup hashes the completed descriptor, not the partial initializer. Two ways of expressing the same concrete compatibility become one key.</p>
+          <p>Native persistence uses a different <a class="term" data-term="stable-semantic-key" href="../glossary.html#term-stable-semantic-key">stable semantic key</a>. Arda hashes shader stage/entry/bytecode rather than process pointer identity, serializes binding-layout and input-layout descriptions, and includes graphics topology, fixed state, ordered formats, depth format, and sample count. Debug names remain excluded. The stable key lets equivalent descriptors address native cache entries across process executions; the full in-memory descriptor still guards live object reuse.</p>
+        </section>
+
+        <section id="flow">
+          <h2>PSO resolution and command flow</h2>
+          <figure>
+            <img src="Assets/pso-command-flow.svg" alt="PSO flow from initializer validation and framebuffer completion through descriptor lookup or creation, state binding, and draw or dispatch.">
+            <figcaption>Pipeline resolution is a CPU-side prerequisite; command recording receives an already compatible pipeline reference.</figcaption>
+          </figure>
+          <ol>
+            <li>Receive a compute initializer or a graphics initializer plus framebuffer.</li>
+            <li>For graphics, derive omitted compatibility fields and reject explicit mismatches.</li>
+            <li>Compute a diagnostic hash from the complete descriptor.</li>
+            <li>Validate the optional requesting device against the cache's permanent device.</li>
+            <li>Search by full descriptor equality.</li>
+            <li>Return and touch a completed hit, wait for matching in-flight creation, or insert one in-flight miss.</li>
+            <li>Create the native pipeline outside the cache mutex.</li>
+            <li>Publish success and apply capacity, or remove the failed placeholder and retain a bounded diagnostic.</li>
+            <li>Optionally write the pipeline into dynamic state and bind that state to the <a class="term" data-term="command-list" href="../glossary.html#term-command-list">command list</a>.</li>
+            <li>Record draw or dispatch operations.</li>
+          </ol>
+
+          <h3>Framebuffer-compatible graphics example</h3>
+          <pre><code>auto initializer =
+    FArdaGraphicsPipelineStateInitializer::FromGlobalShaders(
+        *vertexShader, pixelShader, inputLayout);
+initializer.mDesc.mDebugName = "Main pass";
+// The factory copied fixed-state sample count 1; opt into derivation.
+initializer.mDesc.mSampleCount = 0;
+
+arda::FArdaRHIGraphicsState state;
+state.mFramebuffer = framebuffer;
+state.mBindings = passBindings;
+state.mViewports.push_back({0.f, width, 0.f, height, 0.f, 1.f});
+state.mScissors.push_back(
+    {0, int32_t(width), 0, int32_t(height)});
+
+auto status = cache.SetGraphicsPipelineState(
+    *commandList, initializer, eastl::move(state));
+if (!status)
+    LogPipelineFailure(status.mMessage);</code></pre>
+          <p><a href="api-reference.html#api-arda-backend-fardagraphicspipelinestateinitializer-fromglobalshaders-4f811f06"><code>arda::FArdaGraphicsPipelineStateInitializer::FromGlobalShaders</code></a> starts from optional fixed state, then supplies the input layout, vertex shader, optional pixel shader, and their layouts. Pixel layouts already present by reference are not duplicated.</p>
+        </section>
+
+        <section id="worked-example">
+          <h2>Worked example: a cached graphics draw across two frames</h2>
+          <p>This example follows one realistic renderer path from registered global shaders to a second-frame cache hit. The calls to <code>AcquireMainFramebuffer()</code>, <code>AcquireSceneInputLayout()</code>, <code>BuildSceneBindings()</code>, <code>Report()</code>, and the logging functions are application helpers; all ArdaBackend and RHI calls use their current signatures. The cache is deliberately created outside the frame function—constructing it every frame would discard reuse.</p>
+
+          <h3>1. Resolve long-lived shader and target inputs</h3>
+          <pre><code>using namespace arda;
+
+arda::FArdaRHIDeviceRef device = GetDevice();
+if (!device)
+    return false;
+
+// Borrowed pointers into shaderMap; shaderMap must outlive this setup.
+const FArdaGlobalShaderInstance* vertexShader =
+    shaderMap.Find(FSceneVS::GetStaticType());
+const FArdaGlobalShaderInstance* pixelShader =
+    shaderMap.Find(FScenePS::GetStaticType());
+if (!vertexShader || !pixelShader)
+    return false;
+
+// Application helpers: omitted resource/render-target setup.
+arda::FArdaRHIInputLayoutRef inputLayout =
+    AcquireSceneInputLayout(*device, vertexShader-&gt;GetShader());
+arda::FArdaRHIFramebufferRef framebuffer =
+    AcquireMainFramebuffer();
+eastl::vector&lt;arda::FArdaRHIBindingSetRef&gt; passBindings =
+    BuildSceneBindings(*device, *vertexShader, *pixelShader);
+if (!inputLayout || !framebuffer)
+    return false;
+
+auto initializer =
+    FArdaGraphicsPipelineStateInitializer::FromGlobalShaders(
+        *vertexShader,
+        pixelShader,
+        inputLayout);
+initializer.mDesc.mDebugName = "Scene opaque";
+
+// Opt into framebuffer-derived sample count. Color formats are already
+// empty and depth format is Unknown in the default fixed-state descriptor.
+initializer.mDesc.mSampleCount = 0;
+
+// Persist this cache across every frame that should share PSOs.
+FArdaPipelineStateCache cache(device);</code></pre>
+          <p><a href="api-reference.html#api-arda-backend-fardaglobalshadermap-find-5c8b97fb"><code>arda::FArdaGlobalShaderMap::Find</code></a> returns borrowed pointers to <a href="api-reference.html#api-arda-backend-fardaglobalshaderinstance-ff1b9952"><code>arda::FArdaGlobalShaderInstance</code></a> objects owned by the map. The instances retain their RHI shaders and binding layouts. Do not reset the global shader map while an initializer or cached PSO still depends on those objects.</p>
+
+          <h3>2. Understand the reusable initializer and cache</h3>
+          <p><a href="api-reference.html#api-arda-backend-fardagraphicspipelinestateinitializer-fromglobalshaders-4f811f06"><code>arda::FArdaGraphicsPipelineStateInitializer::FromGlobalShaders</code></a> copies RHI references for the input layout, shaders, and merged shader binding layouts into the initializer descriptor. Those references keep their objects alive. The <a href="api-reference.html#api-arda-backend-fardapipelinestatecache-182d380c"><code>arda::FArdaPipelineStateCache</code></a> then retains the device and, after a miss, the created pipeline.</p>
+
+          <h3>3. Record, bind, draw, and submit</h3>
+          <pre><code>auto recordAndSubmitFrame = [&amp;]() -&gt; arda::FArdaRHIStatus
+{
+    auto commandResult =
+        device-&gt;CreateCommandList(arda::EArdaRHIQueueType::Graphics);
+    if (!commandResult)
+        return commandResult.mStatus;
+    auto commandList = eastl::move(commandResult.mValue);
+
+    if (auto status = commandList-&gt;Open(); !status)
+        return status;
+
+    arda::FArdaRHIGraphicsState state;
+    state.mFramebuffer = framebuffer;
+    state.mBindings = passBindings;
+    state.mViewports.push_back(
+        {0.f, float(width), 0.f, float(height), 0.f, 1.f});
+    state.mScissors.push_back(
+        {0, int32_t(width), 0, int32_t(height)});
+
+    auto status = cache.SetGraphicsPipelineState(
+        *commandList, initializer, eastl::move(state));
+    if (!status)
+        return status;
+
+    // SetGraphicsPipelineState has already called SetGraphicsState with
+    // the resolved pipeline inserted into state.mPipeline.
+    commandList-&gt;Draw({3, 1, 0, 0, 0});
+
+    if (status = commandList-&gt;Close(); !status)
+        return status;
+    auto submission = device-&gt;ExecuteCommandList(commandList);
+    return submission.mStatus;
+};</code></pre>
+          <p><a href="api-reference.html#api-arda-backend-fardapipelinestatecache-setgraphicspipelinestate-259a2286"><code>arda::FArdaPipelineStateCache::SetGraphicsPipelineState</code></a> first resolves the PSO, places it in <code>state.mPipeline</code>, and then invokes <a href="api-reference.html#api-arda-rhi-iardarhicommandlist-setgraphicsstate-c7eb13f7"><code>arda::IArdaRHICommandList::SetGraphicsState</code></a>. Calling <code>SetGraphicsState</code> again is unnecessary. Only after that status succeeds is <a href="api-reference.html#api-arda-rhi-iardarhicommandlist-draw-472d77cb"><code>arda::IArdaRHICommandList::Draw</code></a> safe to record.</p>
+
+          <h3>4. Derive the key and observe the second-frame hit</h3>
+          <p>On frame one, resolution reads the framebuffer attachments. Each attachment's explicit view format wins over its texture format; all attachment sample counts must agree. Because the initializer left color formats empty, depth format <code>Unknown</code>, and sample count zero, those fields are copied into a temporary complete descriptor. The resulting key is the full descriptor: topology, patch count, input-layout reference, shader references, ordered binding-layout references, blend/raster/depth-stencil values, ordered color formats, depth format, and sample count. The framebuffer object itself is not part of the key.</p>
+          <pre><code>const auto before = cache.GetStats();
+if (auto status = recordAndSubmitFrame(); !status) // frame 1: cold
+    return Report(status.mMessage);
+const auto afterFirst = cache.GetStats();
+
+if (auto status = recordAndSubmitFrame(); !status) // frame 2: same key
+    return Report(status.mMessage);
+const auto afterSecond = cache.GetStats();
+
+const bool observedColdMiss =
+    afterFirst.mMisses == before.mMisses + 1;
+const bool observedSecondFrameHit =
+    afterSecond.mHits == afterFirst.mHits + 1;
+LogCacheObservation(observedColdMiss, observedSecondFrameHit);</code></pre>
+          <p>The first request inserts an in-flight entry, creates the native PSO, and records one miss. The second frame rebuilds dynamic <a href="api-reference.html#api-arda-rhi-fardarhigraphicsstate-38f88d04"><code>arda::FArdaRHIGraphicsState</code></a>, but completion produces the same descriptor, so equality finds the retained pipeline and records a hit. New viewport/scissor values, concrete binding sets, or another framebuffer with the same ordered formats and sample count do not change this PSO key.</p>
+
+          <h3>5. Inspect failures and clean up in ownership order</h3>
+          <pre><code>for (const FArdaPipelineStateDiagnostic&amp; diagnostic :
+     cache.GetDiagnostics())
+{
+    LogPipelineFailure(
+        diagnostic.mDescriptorHash,
+        diagnostic.mDebugName,
+        diagnostic.mMessage);
+}
+
+const FArdaPipelineStateCacheStats finalStats = cache.GetStats();
+LogCacheTotals(
+    finalStats.mHits,
+    finalStats.mMisses,
+    finalStats.mCreateFailures,
+    finalStats.mGraphicsEntries);
+
+// Shutdown/device-recovery path, not ordinary per-frame code.
+if (auto idle = device-&gt;WaitForIdle(); !idle)
+    return Report(idle.mMessage);
+cache.Clear();       // releases cache-owned completed PSO references
+passBindings.clear();
+framebuffer.Reset();
+inputLayout.Reset();</code></pre>
+          <p><a href="api-reference.html#api-arda-backend-fardapipelinestatecache-getdiagnostics-f56c2938"><code>arda::FArdaPipelineStateCache::GetDiagnostics</code></a> returns bounded records for compatibility, device, and creation failures; <a href="api-reference.html#api-arda-backend-fardapipelinestatecache-getstats-1f8e93c5"><code>arda::FArdaPipelineStateCache::GetStats</code></a> returns cumulative counters and current occupancy. <a href="api-reference.html#api-arda-backend-fardapipelinestatecache-clear-56766c39"><code>arda::FArdaPipelineStateCache::Clear</code></a> removes completed cache entries but does not reset statistics or diagnostics and cannot invalidate pipeline references retained elsewhere.</p>
+
+          <h3>Errors and changes that produce a miss</h3>
+          <ul>
+            <li>A null shader lookup, input layout, or framebuffer fails before recording.</li>
+            <li>Missing attachments, unknown formats, mixed sample counts, or explicit initializer/framebuffer disagreement return <code>InvalidArgument</code> during completion.</li>
+            <li>A command list from another device returns <code>WrongDevice</code>; native descriptor or state-binding rejection propagates its RHI status.</li>
+            <li>Changing shader object identity, input-layout identity, binding-layout identity or order, topology, patch count, blend/raster/depth-stencil state, completed color/depth formats, or sample count produces a different descriptor and therefore a miss.</li>
+            <li>Changing only <code>mDebugName</code>, viewport, scissor, vertex/index buffers, binding-set resources, or framebuffer identity with unchanged compatibility fields does not produce a miss.</li>
+            <li><code>Draw</code> returns <code>void</code>; propagate the preceding state-binding status, then use command close/submission status and native validation output to diagnose later failures.</li>
+          </ul>
+          <aside class="callout warning">
+            <h3>Do not clear a live frame's ownership</h3>
+            <p>A submitted <a class="term" data-term="command-list" href="../glossary.html#term-command-list">command list</a> may keep GPU work alive after the CPU function returns. Normal frame code should retain its cache and resources. Wait for the relevant <a class="term" data-term="synchronization" href="../glossary.html#term-synchronization">synchronization</a> point before teardown or device recovery; <code>WaitForIdle</code> is intentionally used only in the cleanup path above.</p>
+          </aside>
+        </section>
+
+        <section id="concurrency">
+          <h2>Thread-safe same-key creation</h2>
+          <p>Pipeline construction is expensive enough that worker threads may request the same key concurrently during scene loading or parallel command preparation. A naïve “check, unlock, create, insert” implementation races: every thread can miss and create a duplicate. Holding one global mutex during driver creation avoids duplicates but blocks unrelated keys.</p>
+          <p>ArdaBackend uses an in-flight placeholder:</p>
+          <ol>
+            <li>The first requester inserts the complete descriptor with <code>mbInFlight = true</code>, increments misses and in-flight count, then unlocks.</li>
+            <li>A same-key requester finds the placeholder, increments waits, and sleeps on a condition variable.</li>
+            <li>Different-key requests can inspect or insert entries while creation runs.</li>
+            <li>The creator reacquires the lock and either publishes the pipeline or removes the placeholder on failure.</li>
+            <li>All waiters wake. On success they loop, observe a completed hit, update recency, and share the same pipeline reference. On failure one awakened requester may retry creation.</li>
+          </ol>
+          <p>Current tests launch eight same-key requests and require one miss, seven hits, one retained entry, zero final in-flight operations, and identical pipeline object identity. <code>mWaits</code> can be less than the number of hits when creation finishes before some threads reach the placeholder.</p>
+          <p>Creation happens outside the mutex, which protects throughput, but descriptor objects and every referenced shader/layout must remain valid through the call. RHI references stored in the copied descriptor provide that ownership.</p>
+        </section>
+
+        <section id="lru">
+          <h2>LRU behavior, eviction, and ownership</h2>
+          <p>Each access receives a monotonically increasing use serial. A cache hit updates the entry's serial; successful creation updates it again. When occupancy exceeds configured capacity, ArdaBackend evicts the completed entry with the smallest serial—the <a class="term" data-term="lru" href="../glossary.html#term-lru">least recently used</a> pipeline. Compute and graphics have independent capacities.</p>
+          <pre><code>capacity = 2
+
+request A: cache [A]
+request B: cache [A, B]
+hit A:     recency B &lt; A
+request C: create C, evict B -&gt; cache [A, C]
+request B: miss and recreate B</code></pre>
+          <p><a href="api-reference.html#api-arda-backend-fardapipelinestatecache-trim-5e67d209"><code>arda::FArdaPipelineStateCache::Trim</code></a> waits until internal creation count reaches zero, then evicts to caller-supplied compute and graphics limits. <a href="api-reference.html#api-arda-backend-fardapipelinestatecache-clear-56766c39"><code>arda::FArdaPipelineStateCache::Clear</code></a> similarly waits and removes every completed entry.</p>
+          <p>Eviction releases only the cache's intrusive reference. A caller-held <code>FArdaRHIComputePipelineRef</code> or <code>FArdaRHIGraphicsPipelineRef</code> keeps the object alive. Therefore eviction removes lookup reuse; it does not invalidate already recorded state or a live caller reference. Once all references are released, destruction follows the RHI object's ownership rules.</p>
+          <aside class="callout">
+            <h3>Capacity zero is valid but specialized</h3>
+            <p>A zero capacity can make each successful request return a valid pipeline while retaining no reusable entry after capacity enforcement. This may be useful for tests or explicit external ownership, but repeated lookups will recreate and should not be used as a normal frame-loop policy.</p>
+          </aside>
+        </section>
+
+        <section id="precache">
+          <h2>Precaching and startup work</h2>
+          <p>Precaching calls the same get-or-create path but discards the returned local reference after the cache retains it. <a href="api-reference.html#api-arda-backend-fardapipelinestatecache-precachecompute-2608a22e"><code>arda::FArdaPipelineStateCache::PrecacheCompute</code></a> requires only the compute initializer. <a href="api-reference.html#api-arda-backend-fardapipelinestatecache-precachegraphics-d7023d3d"><code>arda::FArdaPipelineStateCache::PrecacheGraphics</code></a> also needs the framebuffer so its key is the same complete descriptor later used for binding.</p>
+          <pre><code>for (const auto&amp; pass : startupPasses)
+{
+    auto status = cache.PrecacheGraphics(
+        pass.mInitializer,
+        pass.mRepresentativeFramebuffer);
+    if (!status)
+        return Report(status.mMessage);
+}
+
+for (const auto&amp; job : startupComputeJobs)
+{
+    auto status = cache.PrecacheCompute(job.mInitializer);
+    if (!status)
+        return Report(status.mMessage);
+}</code></pre>
+          <p>The key word is representative. A PSO warmed for <code>RGBA8, 1×</code> will not satisfy <code>RGBA16F, 1×</code> or <code>RGBA8, 4×</code>. Build the warmup list from actual pass format families and quality settings. Warm after the global shader map and required input layouts exist, but before latency-sensitive recording.</p>
+          <p>Precaching can be parallelized across different keys because native creation runs outside the outer mutex. Measure the driver and platform: excessive parallel compilation can saturate CPU, serialize inside the native driver, or increase startup memory. A bounded worker pool is usually safer than one task per PSO.</p>
+        </section>
+
+        <section id="persistent-cache">
+          <h2>Persistent backend-native pipeline cache</h2>
+          <p>A <a class="term" data-term="persistent-pipeline-cache" href="../glossary.html#term-persistent-pipeline-cache">persistent pipeline cache</a> stores driver-native optimization data across process executions; it does not retain live Arda pipeline objects.</p>
+          <p><code>FArdaBackendConfiguration::mPipelineCacheDirectory</code> defaults to <code>.arda-cache/pipelines</code>, is resolved to an absolute path, and may be empty to disable disk I/O. The checked-in <code>ArdaBackendD3D12</code> and <code>ArdaBackendVulkan</code> modules persist backend-tagged native sidecars when this path is enabled.</p>
+          <p>A backend reports this optional service through <a href="api-reference.html#api-arda-rhi-fardarhicapabilities-mbpipelinecachepersistence-7dc65353"><code>FArdaRHICapabilities::mbPipelineCachePersistence</code></a>. It still implements the public pipeline creation and <code>FlushAndDisablePipelineCachePersistence</code> entry point, but may report persistence unsupported and make flushing a no-op. Native representation, compatibility fingerprint, filenames, validation, and fallback policy belong to the module. Invalid persistence data must remain an optimization miss rather than preventing creation from a valid semantic pipeline descriptor.</p>
+          <figure>
+            <img src="Assets/persistent-pso-cache.svg" alt="Complete descriptors using an in-memory bounded LRU, then stable semantic keys and backend-native D3D12 pipeline-library or Vulkan pipeline-cache data persisted to backend-named disk blobs.">
+            <figcaption>The object LRU and native disk cache solve different problems: one avoids duplicate live PSOs; the other reduces driver compilation after restart.</figcaption>
+          </figure>
+
+          <h3>D3D12 pipeline library</h3>
+          <p>The native D3D12 provider uses an <a class="term" data-term="d3d12-pipeline-library" href="../glossary.html#term-d3d12-pipeline-library"><code>ID3D12PipelineLibrary</code></a> and stable semantic keys to persist driver-native pipeline data. Library bytes are adapter- and driver-specific; rejection is treated as a cache miss/fallback condition, not proof that the semantic descriptor is invalid.</p>
+
+          <h3>Vulkan <code>VkPipelineCache</code></h3>
+          <p>The native Vulkan provider initializes an <a class="term" data-term="vk-pipeline-cache" href="../glossary.html#term-vk-pipeline-cache"><code>VkPipelineCache</code></a> from a validated payload and persists updated bytes at shutdown. Vulkan's payload contains its own implementation compatibility information, while the module additionally applies backend/schema/size validation so incompatible, truncated, or oversized data never reaches the driver.</p>
+
+          <h3>Invalid blob fallback and shutdown</h3>
+          <p>A malformed wrapper or wrong backend produces a warning, is ignored, and initializes an empty native cache. If the wrapper is valid but the native API rejects its driver blob, Arda warns and continues with normal pipeline creation. Cache persistence is an optimization: invalid disk state must not prevent a valid descriptor from compiling.</p>
+          <p>Successful graphics, compute, meshlet, or ray-tracing pipeline creation marks persistence dirty. <a href="api-reference.html#api-arda-backend-shutdownbackend-f4d11995"><code>ShutdownBackend</code></a> calls the device's flush-and-disable operation while the process context still owns it. Under one mutex, a dirty cache waits for idle, extracts native bytes, writes a temporary wrapper, atomically replaces the destination, and then clears the dirty flag, path, callback, and enabled state. This ordering prevents retained device references from writing later through stale application configuration.</p>
+          <p>The RHI device retains its backend lifetime object. Consequently, a copied device reference can remain functional after process shutdown and can keep an externally supplied native-device lifetime token alive. Persistence is nevertheless disabled at shutdown; the retained device's later destructor performs no second configured write and cannot call the released diagnostic callback.</p>
+        </section>
+
+        <section id="sizing">
+          <h2>Cache sizing, performance, and thrashing</h2>
+          <p><a href="api-reference.html#api-arda-backend-fardapipelinestatecacheconfiguration-e7f7a046"><code>arda::FArdaPipelineStateCacheConfiguration</code></a> defaults to 128 compute entries, 128 graphics entries, and 64 diagnostics. Those are policy defaults, not universal performance targets. A deferred desktop renderer, a compute-only tool, and a memory-constrained mobile workload have different working sets.</p>
+
+          <h3>Working-set reasoning</h3>
+          <p>Let <var>W</var> be the number of distinct complete descriptors reused within the observation window and <var>C</var> the relevant capacity. If <code>C ≥ W</code>, compulsory misses dominate and steady-state hit rate can approach 100%. If <code>C &lt; W</code> and access cycles evenly through all <var>W</var> keys, LRU can miss every request.</p>
+          <pre><code>capacity C = 3
+cyclic workload = A, B, C, D, A, B, C, D, ...
+
+after A B C: cache holds A B C
+D evicts A
+A evicts B
+B evicts C
+C evicts D
+
+steady-state hit rate = 0%</code></pre>
+          <p>This is cache thrashing: bounded memory is achieved by repeatedly paying the most expensive operation. Raising capacity above the active set fixes this pattern; so can reducing unnecessary descriptor variants, separating phase-specific caches, or keeping strong caller references and avoiding repeated cache lookups for very hot pipelines.</p>
+
+          <h3>Measurements</h3>
+          <p><a href="api-reference.html#api-arda-backend-fardapipelinestatecache-getstats-1f8e93c5"><code>arda::FArdaPipelineStateCache::GetStats</code></a> returns cumulative hits, misses, waits, creation failures, current in-flight count, and retained compute/graphics counts. Derive:</p>
+          <pre><code>requests = hits + misses
+hitRate = requests != 0 ? hits / requests : 0
+creationFailureRate =
+    misses != 0 ? createFailures / misses : 0
+sameKeyContention =
+    requests != 0 ? waits / requests : 0</code></pre>
+          <p>Sample per loading phase and gameplay interval, not only over process lifetime. A high aggregate hit rate can hide a frame spike caused by one new PSO. Correlate misses with frame time, descriptor hash, debug name, pass, format family, sample count, and content transition.</p>
+          <p>Cache memory is not just the small C++ entry. Native driver pipeline objects may retain compiled code and metadata. Profile process and driver-visible memory on each platform while changing capacities. Keep diagnostics bounded because failure storms should not create a second unbounded cache.</p>
+        </section>
+
+        <section id="strategy">
+          <h2>Why this cache, and a production strategy</h2>
+          <h3>Why a shared renderer cache?</h3>
+          <p>An unbounded global map maximizes reuse but retains every transient variant. Per-thread maps reduce lock contention but duplicate expensive native PSOs and make warmup fragmented. ArdaBackend chooses a shared same-key creation domain with bounded LRU retention. The costs are mutex traffic, waiter coordination, and possible eviction churn; the benefits are one object per active descriptor and centralized telemetry.</p>
+
+          <h3>Recommended layered strategy</h3>
+          <ol>
+            <li><strong>Control permutations:</strong> remove shader defines and fixed-state variants that do not materially change output or performance.</li>
+            <li><strong>Enumerate known passes:</strong> derive expected descriptors from render-graph passes, materials, format families, quality levels, and sample counts.</li>
+            <li><strong>Warm the stable set:</strong> precache startup, menu, first-scene, and common transition pipelines against representative framebuffers.</li>
+            <li><strong>Allow bounded runtime discovery:</strong> let uncommon content create on miss, but capture telemetry and avoid doing so on latency-critical threads where possible.</li>
+            <li><strong>Size from traces:</strong> choose compute and graphics capacities above measured simultaneous working sets with headroom for transitions.</li>
+            <li><strong>Preserve native caches:</strong> configure a writable per-user <code>mPipelineCacheDirectory</code>; the in-memory object cache is not a replacement for API/driver persistence.</li>
+            <li><strong>Let invalid blobs fall back:</strong> cache data is driver-specific optimization state, never required application content.</li>
+            <li><strong>Plan invalidation:</strong> reset cache ownership during device loss, shader-map replacement, or incompatible render-target reconfiguration.</li>
+          </ol>
+          <p>ArdaBackend does not serialize its renderer LRU. A backend whose <code>mbPipelineCachePersistence</code> capability is true can persist backend-native data below the RHI: the Arda cache avoids duplicate live objects, while a D3D12 pipeline library or Vulkan <code>VkPipelineCache</code> can reduce creation cost after process restart.</p>
+
+          <h3>Platform considerations</h3>
+          <ul>
+            <li><strong>D3D12:</strong> the persistent payload backs an <code>ID3D12PipelineLibrary</code> addressed by Arda's stable semantic key.</li>
+            <li><strong>Vulkan:</strong> the persistent payload initializes <code>VkPipelineCache</code>; native implementation compatibility still decides whether prior data is reusable.</li>
+            <li><strong>Mobile and integrated GPUs:</strong> smaller memory budgets favor tighter capacities, but thermal and CPU limits make runtime churn especially undesirable.</li>
+            <li><strong>Console-style fixed hardware:</strong> offline enumeration and controlled content can support more comprehensive warmup.</li>
+            <li><strong>Multi-device systems:</strong> each <code>FArdaPipelineStateCache</code> belongs to exactly one device; descriptors referencing another device are invalid even if semantically equivalent.</li>
+          </ul>
+        </section>
+
+        <section id="failures">
+          <h2>Failure analysis</h2>
+          <dl>
+            <dt><code>InvalidArgument</code> before native creation</dt>
+            <dd>The graphics descriptor could not be completed: a framebuffer is missing, an attachment has no texture or unknown format, attachments disagree on sample count, the framebuffer is empty, or explicit fields mismatch. Compare the complete ordered formats and samples rather than only checking dimensions.</dd>
+
+            <dt><code>InvalidArgument</code> during native creation</dt>
+            <dd>A required shader is absent, shader stages are wrong, binding layouts are incompatible, tessellation fields are malformed, or fixed state is unsupported. Read the retained RHI message and enable native validation.</dd>
+
+            <dt><code>WrongDevice</code></dt>
+            <dd>The requesting command list or explicit requesting device differs from the cache's device, or dynamic state references a foreign framebuffer/resource. Rebuild shaders, layouts, framebuffer, pipeline cache, and command list in one device domain.</dd>
+
+            <dt>One request fails while peers wait</dt>
+            <dd>The failed creator removes the in-flight placeholder and wakes waiters. A waiter can become a new miss and retry. If the failure is deterministic, repeated concurrent retries can amplify work; stop scheduling the bad descriptor and surface the first diagnostic.</dd>
+
+            <dt>Unexpected miss after changing only a label</dt>
+            <dd>Debug names are excluded, so another semantic field changed. Compare shader and layout object identity, layout order, input layout, fixed state, completed formats, and sample count.</dd>
+
+            <dt>Unexpected hit</dt>
+            <dd>Verify the field you intended to vary actually participates in descriptor equality. Dynamic viewport, scissor, binding resources, and framebuffer object identity do not create different PSOs when completed compatibility fields are equal.</dd>
+
+            <dt>High <code>mWaits</code></dt>
+            <dd>Many threads converge on cold keys. Precache earlier, deduplicate scheduling, or designate compilation workers. Waits are not duplicate creation, but they can stall parallel recording.</dd>
+
+            <dt>High misses with occupancy pinned at capacity</dt>
+            <dd>This is likely LRU churn. Trace descriptor hashes and reuse distance, increase capacity, reduce variants, or separate workload phases. Merely calling precache cannot help if warm entries are evicted before use.</dd>
+
+            <dt>Pipeline remains alive after <code>Clear</code></dt>
+            <dd>This is expected when a caller or recorded state retains an intrusive reference. Clear removes cache ownership and future hits; it is not a forced destruction API.</dd>
+
+            <dt>Stutter despite high hit rate</dt>
+            <dd>Inspect misses at the exact spike, native driver compilation below a nominal cache hit elsewhere, command synchronization, shader loading, and resource transitions. Aggregate cache ratios do not establish causality.</dd>
+
+            <dt>Persistent pipeline-cache warning at startup</dt>
+            <dd>The wrapper was corrupt, truncated, oversized, tagged for another backend, or its driver payload was rejected. Arda falls back to an empty native cache. Verify the per-user cache path and driver update; deleting only the affected backend blob is safe because it is optimization data.</dd>
+
+            <dt>Diagnostic buffer lacks the oldest failure</dt>
+            <dd>Diagnostics are bounded. When full, the oldest record is removed. Increase <code>mMaxDiagnostics</code> during investigation or stream failures to the application log as they occur.</dd>
+          </dl>
+        </section>
+
+        <section id="summary">
+          <h2>Chapter summary</h2>
+          <ul>
+            <li>Immutable PSOs move compatibility validation and potentially expensive driver compilation ahead of draw or dispatch.</li>
+            <li>Graphics PSOs capture shader stages, input and fixed-function state, layouts, ordered attachment formats, depth format, and sample count; compute PSOs capture one shader and layouts.</li>
+            <li>Framebuffer completion converts partial graphics intent into a concrete descriptor before hashing and lookup.</li>
+            <li>Equality defines identity; hashes accelerate it; debug names are deliberately excluded from both.</li>
+            <li>An in-flight placeholder guarantees one same-key creation while allowing different keys to progress.</li>
+            <li>LRU eviction removes cache ownership but does not invalidate references retained by callers.</li>
+            <li>The checked-in native modules persist D3D12 pipeline-library or Vulkan <code>VkPipelineCache</code> sidecars separately from the live-object LRU.</li>
+            <li>Stable semantic keys avoid process pointer identity; modules that report persistence support treat invalid driver blobs as misses and atomically flush and disable their native cache at shutdown.</li>
+            <li>Precaching removes known cold misses only when warmed descriptors exactly match runtime compatibility.</li>
+            <li>Capacity must be based on measured working sets; undersized cyclic workloads can produce zero steady-state hits.</li>
+          </ul>
+        </section>
+
+        <section id="checkpoints">
+          <h2>Checkpoint questions</h2>
+          <ol>
+            <li>Which graphics state belongs in a PSO, and which commonly changing state remains on the command list?</li>
+            <li>Why does PSO immutability improve both driver predictability and cache correctness?</li>
+            <li>What fields distinguish a compute descriptor from a graphics descriptor?</li>
+            <li>Given two color attachments with sample counts 1 and 4, can framebuffer completion succeed?</li>
+            <li>If an attachment view format is known and its texture format differs, which one does completion use?</li>
+            <li>Why must format completion occur before hash lookup?</li>
+            <li>Will changing only <code>mDebugName</code> produce a new cache entry? What diagnostic ambiguity follows?</li>
+            <li>How does the in-flight placeholder prevent duplicate creation without serializing all keys behind driver work?</li>
+            <li>Why can an evicted PSO remain valid?</li>
+            <li>Why can the in-memory cache miss while the backend-native disk cache still accelerate creation?</li>
+            <li>What does flush-and-disable prevent when callers retain a device reference after shutdown?</li>
+            <li>In a four-key cyclic workload with capacity three, why does LRU reach a zero percent steady-state hit rate?</li>
+            <li>Why must graphics precaching use a representative framebuffer?</li>
+            <li>Which statistics would distinguish cold-start misses, same-key contention, creation failure, and capacity thrashing?</li>
+          </ol>
+        </section>
+
+        <section id="further-reading">
+          <h2>Further reading within these docs</h2>
+          <ul>
+            <li><a href="shaders.html">Shaders</a> — understand artifact, stage, binding-layout, and global shader lifetimes feeding pipeline descriptors.</li>
+            <li><a href="rhi.html">RHI types &amp; resources</a> — study descriptor equality, formats, framebuffers, input layouts, and intrusive references.</li>
+            <li><a href="commands.html">Commands</a> — bind graphics/compute state and record draws or dispatches with correct resource transitions.</li>
+            <li><a href="presentation.html">Presentation</a> — see how swap-chain format and sample strategy influence the final graphics compatibility family.</li>
+            <li><a href="diagnostics.html">Diagnostics</a> — combine cache diagnostics with D3D12 or Vulkan validation output.</li>
+            <li><a href="../glossary.html">Glossary</a> — revisit PSO, pipeline, immutable, hash, framebuffer, format, sample count, cache, LRU, and ownership.</li>
+            <li><a href="api-reference.html">API reference</a> — search exact signatures after learning the subsystem model here.</li>
+          </ul>
+        </section>
+    </article>
+    <nav class="page-nav" aria-label="Document navigation"><a href="shaders.html" rel="prev"><span class="page-nav-label"><svg class="icon icon-previous" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Previous</span><span class="page-nav-title">Shaders</span></a><a href="presentation.html" rel="next"><span class="page-nav-label">Next<svg class="icon icon-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span><span class="page-nav-title">Presentation</span></a></nav>
+  </main>
+  <aside class="page-outline" aria-label="Page outline"><nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#objectives">Learning objectives</a></li><li><a href="#prerequisites">Prerequisites</a></li><li><a href="#theory">Why immutable PSOs</a></li><li><a href="#architecture">Project architecture</a></li><li><a href="#graphics-state">Graphics state</a></li><li><a href="#compute-state">Compute state</a></li><li><a href="#compatibility">Framebuffer compatibility</a></li><li><a href="#identity">Equality and hash identity</a></li><li><a href="#flow">Resolution flow</a></li><li><a href="#worked-example">Worked graphics example</a></li><li><a href="#concurrency">Concurrent creation</a></li><li><a href="#lru">LRU and ownership</a></li><li><a href="#persistent-cache">Persistent native cache</a></li><li><a href="#precache">Precaching</a></li><li><a href="#sizing">Sizing and thrashing</a></li><li><a href="#strategy">Production strategy</a></li><li><a href="#failures">Failure analysis</a></li><li><a href="#summary">Summary</a></li><li><a href="#checkpoints">Checkpoints</a></li><li><a href="#further-reading">Further reading</a></li></ul></nav></aside>
+</div>
+<footer class="site-footer"><div class="site-footer__inner"><a class="site-brand" href="../index.html">Ardashir</a><div class="footer-group"><p>Documentation</p><a href="../index.html">Overview</a><a href="../ArdaRDG/getting-started.html">Getting started</a><a href="../Essays/arda-graph-and-inductor.html">Engineering essays</a></div><div class="footer-group"><p>Modules</p><a href="index.html">GPU backend</a><a href="../ArdaRDG/index.html">Dependency graph</a><a href="../ArdaNativeCompute/index.html">Native compute</a><a href="../index.html#module-ardagraph">ArdaGraph</a><a href="../index.html#module-ardatests">ArdaTests</a><a href="../ArdaTrace/index.html">ArdaTrace</a><a href="../ArdaScene/index.html">ArdaScene</a></div><div class="footer-group"><p>Reference</p><a href="api-reference.html">GPU backend</a><a href="../ArdaRDG/api-reference.html">Dependency graph</a><a href="../ArdaNativeCompute/api-reference.html">Native compute</a><a href="../glossary.html">Glossary</a></div></div></footer>
+<dialog class="doc-search" aria-label="Search documentation"><form method="dialog">
+  <div class="search-field"><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Search documentation" placeholder="Search documentation" autocomplete="off"><button type="submit" aria-label="Close search"><svg class="icon icon-close" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+  <div class="search-results" aria-live="polite"></div>
+</form></dialog>
+</body>
+</html>

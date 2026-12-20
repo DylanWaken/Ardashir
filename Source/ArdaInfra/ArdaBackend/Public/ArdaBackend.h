@@ -4,12 +4,12 @@
  */
 #pragma once
 
-#include "NativeCompute/ArdaNativeCompute.h"
 #include "RHI/Config/ArdaAssert.h"
 #include "RHI/Config/ArdaLog.h"
 #include "RHI/Config/ArdaBackendConfiguration.h"
 #include "RHI/Device/ArdaRHIDevice.h"
 #include "RHI/Interop/ArdaExternalInterop.h"
+#include "RHI/Interop/ArdaHostInteropService.h"
 #include "RHI/Scheduling/ArdaSwapChain.h"
 #include "RHI/Providers/ArdaBackendProvider.h"
 #include "RHI/Pipelines/ArdaRHIProviderPipelineCache.h"

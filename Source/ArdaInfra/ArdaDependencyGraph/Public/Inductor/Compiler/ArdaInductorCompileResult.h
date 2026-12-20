@@ -37,8 +37,8 @@ namespace arda
 	{
 		struct FArdaNativeRoute
 		{
-			eastl::string mProviderId;
-			TArdaRHIResult<EArdaNativeExecutionMode> mSelection{EArdaNativeExecutionMode::Direct,
+			eastl::string mRuntimeId;
+			TArdaRHIResult<EArdaComputeExecutionMode> mSelection{EArdaComputeExecutionMode::Direct,
 			    FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
 			        "Native compute route was not evaluated for this queue.")};
 		};

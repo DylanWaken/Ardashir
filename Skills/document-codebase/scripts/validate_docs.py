@@ -116,19 +116,21 @@ class ModuleConfig:
 
 
 NATIVE_COMPUTE_FACADE_HEADERS = (
-    "Source/ArdaInfra/ArdaBackend/Public/NativeCompute/ArdaNativeCompute.h",
-    "Source/ArdaInfra/ArdaBackend/Public/NativeCompute/ArdaNativeKernelLibrary.h",
-    "Source/ArdaInfra/ArdaBackend/Public/NativeCompute/ArdaNativeOperand.h",
+    "Source/ArdaInfra/ArdaNativeCompute/Public/NativeCompute/ArdaComputeTypes.h",
+    "Source/ArdaInfra/ArdaNativeCompute/Public/NativeCompute/ArdaComputeRuntimeExtensionAbi.h",
+    "Source/ArdaInfra/ArdaNativeCompute/Public/NativeCompute/ArdaComputeKernelExtensionAbi.h",
+    "Source/ArdaInfra/ArdaNativeCompute/Public/NativeCompute/ArdaComputeRuntimeExtension.h",
+    "Source/ArdaInfra/ArdaNativeCompute/Public/NativeCompute/ArdaComputeKernelExtension.h",
+    "Source/ArdaInfra/ArdaNativeCompute/Public/NativeCompute/ArdaComputeOperand.h",
+    "Source/ArdaInfra/ArdaNativeCompute/Public/NativeCompute/ArdaNativeCompute.h",
 )
 
 BACKEND_COMPATIBILITY_HEADER_ROOTS = (
     "Source/ArdaInfra/ArdaBackendImpls/Cuda/Public/RHI",
-    "Source/ArdaInfra/ArdaBackendImpls/NVAPI/Public/RHI",
 )
 
 NATIVE_COMPUTE_PROVIDER_HEADER_ROOTS = (
     ("Source/ArdaInfra/ArdaBackendImpls/Cuda/Public/CUDA", "cuda"),
-    ("Source/ArdaInfra/ArdaBackendImpls/NVAPI/Public/NVAPI", "nvapi"),
 )
 
 

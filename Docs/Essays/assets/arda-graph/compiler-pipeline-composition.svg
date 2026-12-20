@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" role="img" aria-labelledby="title desc">
+<title id="title">Stage composition is distinct from shader compilation</title><desc id="desc">Graphics stage contributions assemble into one node-local pipeline description. Inductor validates bindings and contracts. Native pipeline objects are created for device execution. Shader code must already be supplied or compiled through its own toolchain.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="#22d3ee"/></marker>  <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+<rect width="1000" height="500" fill="#0d0f12"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="1000" height="500" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="999" height="499" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M988 498 H998 V488" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M988 2 H998 V12 M2 488 V498 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#f2f5f9} .small{font-size:17px}.label{font-size:19px}.title{font-size:26px;font-weight:600}.muted{fill:#8f9cad}</style>
+<text x="36" y="44" class="title">Stage composition is distinct from shader compilation</text>
+<rect x="40" y="90" width="260" height="78" rx="2" fill="#101f29" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="170.0" y="135.0" class="label" text-anchor="middle">Vertex stage</text>
+<path d="M310 129L360 129" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="370" y="90" width="260" height="78" rx="2" fill="#101f29" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="500.0" y="123.0" class="label" text-anchor="middle">Raster stage</text>
+<text x="500.0" y="147.0" class="small" text-anchor="middle">fixed state</text>
+<path d="M640 129L690 129" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="700" y="90" width="260" height="78" rx="2" fill="#101f29" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="830.0" y="123.0" class="label" text-anchor="middle">Pixel stage</text>
+<text x="830.0" y="147.0" class="small" text-anchor="middle">terminal draw</text>
+<rect x="270" y="245" width="460" height="80" rx="2" fill="#0f221b" stroke="#34d399" stroke-width="1.5"/>
+<text x="500.0" y="279.0" class="label" text-anchor="middle">Assembled operation-local description</text>
+<text x="500.0" y="303.0" class="small" text-anchor="middle">shader stages + bindings + render state</text>
+<path d="M170 178L350 235" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M500 178L500 235" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M830 178L650 235" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="70" y="385" width="350" height="65" rx="2" fill="#0f221b" stroke="#34d399" stroke-width="1.5"/>
+<text x="245.0" y="423.5" class="label" text-anchor="middle">Infer and validate pipeline</text>
+<rect x="590" y="385" width="350" height="65" rx="2" fill="#201d0e" stroke="#f5e600" stroke-width="1.5"/>
+<text x="765.0" y="423.5" class="label" text-anchor="middle">Prepare native pipeline</text>
+<path d="M430 418L580 418" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M500 335 L500 355 L245 355 L245 375" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="36" y="473" class="small muted">Combining compatible stage declarations does not synthesize or fuse arbitrary shader instructions.</text>
+</svg>

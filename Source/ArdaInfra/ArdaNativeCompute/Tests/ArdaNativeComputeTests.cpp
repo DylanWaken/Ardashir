@@ -1,26 +1,27 @@
 #include "NativeCompute/ArdaNativeCompute.h"
 #include "ArdaTestBackend.h"
-#include "FileOperations/ArdaFileOperations.h"
+
+#include <EASTL/algorithm.h>
 #include <gtest/gtest.h>
+
 #include <cstring>
-#include <fstream>
 
 namespace arda
 {
 	namespace
 	{
-		class FArdaTestNativeSource final : public IArdaNativeKernelSource
+		class FArdaMockPreparedKernel final : public IArdaComputePreparedKernel
 		{
 		public:
-			explicit FArdaTestNativeSource(eastl::string ProviderId = "example", eastl::string Format = "example-image")
-			    : mProviderId(eastl::move(ProviderId)),
-			      mFormat(eastl::move(Format))
+			FArdaMockPreparedKernel(eastl::string RuntimeId, eastl::string Format)
+			    : mRuntimeId(eastl::move(RuntimeId))
+			    , mFormat(eastl::move(Format))
 			{
 			}
 
-			const char* GetProviderId() const noexcept override
+			const char* GetRuntimeId() const noexcept override
 			{
-				return mProviderId.c_str();
+				return mRuntimeId.c_str();
 			}
 
 			const char* GetFormat() const noexcept override
@@ -29,89 +30,86 @@ namespace arda
 			}
 
 		private:
-			eastl::string mProviderId;
+			eastl::string mRuntimeId;
 			eastl::string mFormat;
 		};
 
-		class FArdaTestNativeProvider final : public IArdaNativeComputeProvider
+		class FArdaMockRuntime final : public IArdaComputeRuntimeExtension
 		{
 		public:
-			FArdaNativeProviderDesc mDesc{"example", {"native-vulkan", "native-d3d12"}, {"example-image"}};
+			FArdaComputeRuntimeDesc mDesc{"mock-runtime",
+			    "Mock Runtime",
+			    "In-process mock runtime for unit testing.",
+			    {"*"},
+			    {"mock-bin"},
+			    {{"linear", EArdaRHIResourceType::Buffer}}};
 			mutable unsigned mProbeCount = 0;
 			mutable eastl::vector<size_t> mBatchSizes;
-			FArdaNativeProviderSupport mSupport;
+			FArdaComputeRuntimeSupport mSupport;
 			FArdaRHIStatus mProbeStatus;
 			eastl::function<void()> mOnRecord;
 			FArdaRHIStatus mPrepareStatus;
 			FArdaRHIStatus mRecordStatus;
 			bool mbDirectBufferHandoff = false;
 
-			TArdaRHIResult<FArdaNativeProviderSupport> ProbeDevice(const IArdaRHIDevice&) const override
+			const FArdaComputeRuntimeDesc& GetDesc() const noexcept override
+			{
+				return mDesc;
+			}
+
+			TArdaRHIResult<FArdaComputeRuntimeSupport> ProbeDevice(const IArdaRHIDevice&) const override
 			{
 				++mProbeCount;
 				return {mSupport, mProbeStatus};
 			}
 
-			TArdaRHIResult<eastl::shared_ptr<const IArdaNativeKernelSource>> LoadKernel(
-			    const FArdaNativeKernelBinary& Binary,
-			    const FArdaNativeKernelLayout&) const override
-			{
-				if (eastl::find(mDesc.mSourceFormats.begin(), mDesc.mSourceFormats.end(), Binary.mFormat) ==
-				    mDesc.mSourceFormats.end())
-				{
-					return {{}, FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Unsupported fake binary format.")};
-				}
-				return {eastl::make_shared<FArdaTestNativeSource>(mDesc.mId, Binary.mFormat), {}};
-			}
-
-			FArdaRHIStatus RecordBatch(IArdaRHICommandList& Commands,
-			    const eastl::vector<FArdaNativeWorkRef>& Work) const override
-			{
-				mBatchSizes.push_back(Work.size());
-				for (const auto& Item : Work)
-				{
-					if (auto Status = Item->Record(Commands); !Status)
-					{
-						return Status;
-					}
-				}
-				return {};
-			}
-
-			const FArdaNativeProviderDesc& GetDesc() const noexcept override
-			{
-				return mDesc;
-			}
-
-			FArdaRHIStatus CheckSupport(const FArdaNativeComputeContext&,
-			    const FArdaNativeOperand&,
-			    const IArdaNativeKernelSource&) const override
-			{
-				return {};
-			}
-
-			TArdaRHIResult<FArdaNativeResourceHandoff> QueryHandoff(const FArdaNativeComputeContext&,
-			    const FArdaNativeResourceSlot& Slot,
-			    const FArdaNativeResourceView& View) const override
+			TArdaRHIResult<FArdaComputeResourceHandoff> QueryHandoff(const FArdaComputeContext&,
+			    const FArdaComputeResourceSlot& Slot,
+			    const FArdaComputeResourceView& View) const override
 			{
 				if (Slot.mType == EArdaRHIResourceType::Count && View.mNativeResource)
 				{
-					return {{EArdaNativeHandoff::Direct, EArdaRHIResourceState::Common}, {}};
+					return {{EArdaComputeHandoff::Direct, EArdaRHIResourceState::Common}, {}};
 				}
 				if (mbDirectBufferHandoff && Slot.mType == EArdaRHIResourceType::Buffer)
 				{
-					return {{EArdaNativeHandoff::Direct, EArdaRHIResourceState::UnorderedAccess}, {}};
+					return {{EArdaComputeHandoff::Direct, EArdaRHIResourceState::UnorderedAccess}, {}};
 				}
-				return {{EArdaNativeHandoff::ConversionRequired, EArdaRHIResourceState::UnorderedAccess}, {}};
+				return {{EArdaComputeHandoff::ConversionRequired, EArdaRHIResourceState::UnorderedAccess}, {}};
 			}
 
-			TArdaRHIResult<FArdaNativeWorkRef> Prepare(const FArdaNativeComputeContext&,
-			    const FArdaNativeOperand&,
-			    const IArdaNativeKernelSource&,
-			    const FArdaNativeInvocation&,
-			    const FArdaNativeLaunch&) const override
+			TArdaRHIResult<eastl::shared_ptr<const IArdaComputePreparedKernel>> LoadKernel(
+			    const FArdaComputeKernelBinary& Binary,
+			    const FArdaComputeKernelLayout&) const override
 			{
-				return {MakeArdaNativeWork(
+				if (eastl::find(mDesc.mKernelFormats.begin(), mDesc.mKernelFormats.end(), Binary.mFormat) ==
+				    mDesc.mKernelFormats.end())
+				{
+					return {{}, FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Unsupported mock binary format.")};
+				}
+				return {eastl::make_shared<FArdaMockPreparedKernel>(mDesc.mRuntimeId, Binary.mFormat), {}};
+			}
+
+			FArdaRHIStatus CheckSupport(const FArdaComputeContext&,
+			    const FArdaComputeOperand&,
+			    const IArdaComputePreparedKernel&,
+			    const eastl::shared_ptr<IArdaComputeRuntimeDeviceContext>&) const override
+			{
+				return {};
+			}
+
+			TArdaRHIResult<FArdaComputeWorkRef> Prepare(const FArdaComputeContext&,
+			    const FArdaComputeOperand&,
+			    const IArdaComputePreparedKernel&,
+			    const FArdaComputeInvocation&,
+			    const FArdaComputeLaunch&,
+			    const eastl::shared_ptr<IArdaComputeRuntimeDeviceContext>&) const override
+			{
+				if (!mPrepareStatus)
+				{
+					return {{}, mPrepareStatus};
+				}
+				return {MakeArdaComputeWork(
 				            [Status = mRecordStatus, OnRecord = mOnRecord](IArdaRHICommandList&)
 				            {
 					            if (OnRecord)
@@ -120,19 +118,33 @@ namespace arda
 					            }
 					            return Status;
 				            }),
-				    mPrepareStatus};
+				    {}};
+			}
+
+			FArdaRHIStatus RecordBatch(IArdaRHICommandList& Commands,
+			    const eastl::vector<FArdaComputeWorkRef>& Work) const override
+			{
+				mBatchSizes.push_back(Work.size());
+				for (const auto& Item : Work)
+				{
+					if (const auto Status = Item->Record(Commands); !Status)
+					{
+						return Status;
+					}
+				}
+				return {};
 			}
 		};
 
-		FArdaNativeShaderFallback MakeNoopShaderFallback(
-		    EArdaNativeComputeRoute Route = EArdaNativeComputeRoute::ComputeShader)
+		FArdaComputeShaderFallback MakeNoopFallback(EArdaComputeRoute Route = EArdaComputeRoute::ComputeShader)
 		{
-			FArdaNativeShaderFallback Fallback;
+			FArdaComputeShaderFallback Fallback;
 			Fallback.mRoute = Route;
-			Fallback.mPrepare = [](const FArdaNativeComputeContext&,
-			                        const FArdaNativeInvocation&) -> TArdaRHIResult<FArdaNativeWorkRef>
+			Fallback.mFallbackId = Route == EArdaComputeRoute::GraphicsShader ? "noop.graphics" : "noop.compute";
+			Fallback.mPrepare = [](const FArdaComputeContext&,
+			                        const FArdaComputeInvocation&) -> TArdaRHIResult<FArdaComputeWorkRef>
 			{
-				return {MakeArdaNativeWork(
+				return {MakeArdaComputeWork(
 				            [](IArdaRHICommandList&)
 				            {
 					            return FArdaRHIStatus{};
@@ -142,658 +154,409 @@ namespace arda
 			return Fallback;
 		}
 
-		EArdaNativePluginStatus SelectSingleBinary(const FArdaNativePluginSelectInputV1* Input,
-		    FArdaNativePluginSelectionV1* OutSelection)
+		FArdaComputeKernelDesc MakeMockKernel(eastl::string KernelId = "mock.kernel.fill",
+		    eastl::vector<eastl::string> SupportedRuntimes = {"mock-runtime"})
 		{
-			OutSelection->mBinaryIndex = 0;
-			OutSelection->mLaunch = Input->mDefaultLaunch;
-			return EArdaNativePluginStatus::Ok;
-		}
-
-		EArdaNativePluginStatus SelectByProviderOrWidth(const FArdaNativePluginSelectInputV1* Input,
-		    FArdaNativePluginSelectionV1* OutSelection)
-		{
-			OutSelection->mLaunch = Input->mDefaultLaunch;
-			if (!Input->mbProbeOnly && Input->mDefaultLaunch.mBlockSize[0] >= 128)
-			{
-				OutSelection->mBinaryIndex = 1;
-				return EArdaNativePluginStatus::Ok;
-			}
-			OutSelection->mBinaryIndex = 0;
-			return EArdaNativePluginStatus::Ok;
-		}
-
-		FArdaRHIStatus RegisterExamplePlugin(FArdaNativeComputeRegistry& Registry,
-		    const char* PluginId = "test.plugin.example",
-		    const char* OperatorId = "example.fill",
-		    const char* const* Providers = nullptr,
-		    uint32_t ProviderCount = 0,
-		    const FArdaNativePluginSlotDescV1* Slots = nullptr,
-		    uint32_t SlotCount = 0,
-		    const FArdaNativePluginSlotDescV1* NativeSlots = nullptr,
-		    uint32_t NativeSlotCount = 0,
-		    const uint32_t* GraphicsStates = nullptr,
-		    uint32_t GraphicsStateCount = 0,
-		    bool bWithShaderFallback = true)
-		{
-			static const uint8_t BaselineBytes[] = {'B', 'A', 'S', 'E'};
-			static const uint8_t WideBytes[] = {'W', 'I', 'D', 'E'};
-			static const char* const DefaultProviders[] = {"example"};
-			static const char* const DefaultTags[] = {"example-fill", "test-op"};
-			static const FArdaNativePluginBinaryDescV1 Binaries[] = {
-			    {"baseline", "*", "example-image", 0, 0, "Baseline", BaselineBytes, sizeof(BaselineBytes), nullptr, 0},
-			    {"wide", "*", "example-image", 0, 0, "Wide", WideBytes, sizeof(WideBytes), nullptr, 0}};
-
-			FArdaNativePluginOperatorDescV1 Op;
-			Op.mOperatorId = OperatorId;
-			Op.mDisplayName = "Example Fill";
-			Op.mDescription = "Synthetic test plugin operand.";
-			Op.mSignature = "example-v1";
-			Op.mFunctionalities = DefaultTags;
-			Op.mFunctionalityCount = 2;
-			Op.mSlots = Slots;
-			Op.mSlotCount = SlotCount;
-			Op.mNativeSlots = NativeSlots;
-			Op.mNativeSlotCount = NativeSlotCount;
-			Op.mGraphicsStates = GraphicsStates;
-			Op.mGraphicsStateCount = GraphicsStateCount;
-			Op.mSupportedProviders = Providers ? Providers : DefaultProviders;
-			Op.mSupportedProviderCount = Providers ? ProviderCount : 1;
-			Op.mBinaries = Binaries;
-			Op.mBinaryCount = 2;
-			Op.mSelectKernel = SelectByProviderOrWidth;
-
-			FArdaNativeComputePluginDescriptorV1 Plugin;
-			Plugin.mPluginId = PluginId;
-			Plugin.mPluginVersion = "1.0.0";
-			Plugin.mOperators = &Op;
-			Plugin.mOperatorCount = 1;
-			if (auto Status = Registry.RegisterPlugin(&Plugin); !Status)
-			{
-				return Status;
-			}
-			if (bWithShaderFallback)
-			{
-				return Registry.AttachOperandFallback(OperatorId, "example-v1", MakeNoopShaderFallback());
-			}
-			return {};
+			FArdaComputeKernelDesc Kernel;
+			Kernel.mKernelId = eastl::move(KernelId);
+			Kernel.mDisplayName = "Mock Kernel";
+			Kernel.mSignature = "mock-v1";
+			Kernel.mFunctionalities = {"mock-fill", "test-op"};
+			Kernel.mSupportedRuntimeIds = eastl::move(SupportedRuntimes);
+			Kernel.mBinaries = {{"baseline", "*", "mock-bin", "Baseline", 80u, false, {}, {'B', 'A', 'S', 'E'}},
+			    {"fast", "*", "mock-bin", "Fast", 89u, false, {}, {'F', 'A', 'S', 'T'}}};
+			return Kernel;
 		}
 	}
 
-	TEST(ArdaNativeComputeRegistry, SlotsCollisionsPluginAbiValidationAndDiscovery)
+	TEST(ArdaNativeComputeRegistries, SeparatedRegistriesAbiChecksAndSingleSourceOfTruthOperand)
 	{
-		// Finalizes resource slots in binding order and resets for subsequent lists.
+		// Runtime Extension Registry: categories, collisions, and C-ABI rejection.
 		{
-			FArdaNativeResourceSlotsCreator Slots;
-			Slots.AddBuffer("Input", EArdaComputeAccess::Read)
-			    .AddTexture("Output", EArdaComputeAccess::Write, EArdaRHIFormat::RGBA8UInt, "surface");
-			FArdaNativeResourceSlot Scratch;
-			Scratch.mName = "Scratch";
-			Scratch.mType = EArdaRHIResourceType::Count;
-			Scratch.mAccess = EArdaComputeAccess::ReadWrite;
-			Scratch.mCategory = "opaque";
-			Slots.AddSlot(Scratch);
-			const auto First = Slots.Finalize();
-			EXPECT_TRUE(Slots.Finalize().empty());
-			Slots.AddBuffer("Next", EArdaComputeAccess::ReadWrite, "device-buffer");
-			const auto Second = Slots.Finalize();
-			ASSERT_EQ(First.size(), 3u);
-			EXPECT_STREQ(First[0].mName.c_str(), "Input");
-			EXPECT_EQ(First[0].mType, EArdaRHIResourceType::Buffer);
-			EXPECT_EQ(First[0].mAccess, EArdaComputeAccess::Read);
-			EXPECT_EQ(First[0].mFormat, EArdaRHIFormat::Unknown);
-			EXPECT_TRUE(First[0].mCategory.empty());
-			EXPECT_STREQ(First[1].mName.c_str(), "Output");
-			EXPECT_EQ(First[1].mType, EArdaRHIResourceType::Texture);
-			EXPECT_EQ(First[1].mFormat, EArdaRHIFormat::RGBA8UInt);
-			EXPECT_STREQ(First[1].mCategory.c_str(), "surface");
-			EXPECT_STREQ(First[2].mName.c_str(), "Scratch");
-			EXPECT_EQ(First[2].mType, EArdaRHIResourceType::Count);
-			EXPECT_STREQ(First[2].mCategory.c_str(), "opaque");
-			ASSERT_EQ(Second.size(), 1u);
-			EXPECT_STREQ(Second[0].mName.c_str(), "Next");
-			EXPECT_STREQ(Second[0].mCategory.c_str(), "device-buffer");
-		}
+			FArdaComputeRuntimeRegistry Runtimes;
+			auto Runtime = eastl::make_shared<FArdaMockRuntime>();
+			Runtime->mDesc.mResourceCategories.push_back(Runtime->mDesc.mResourceCategories.front());
+			EXPECT_FALSE(Runtimes.RegisterRuntime(Runtime));
+			Runtime->mDesc.mResourceCategories.pop_back();
+			ASSERT_TRUE(Runtimes.RegisterRuntime(Runtime));
+			EXPECT_FALSE(Runtimes.RegisterRuntime(eastl::make_shared<FArdaMockRuntime>()));
+			EXPECT_EQ(Runtimes.FindRuntime("mock-runtime"), Runtime);
 
-		// Validates provider categories, plugin ABI checks, functionality discovery, and UnloadPlugin.
-		{
-			FArdaNativeComputeRegistry Registry;
-			auto Provider = eastl::make_shared<FArdaTestNativeProvider>();
-			Provider->mDesc.mResourceCategories = {{"linear", EArdaRHIResourceType::Buffer}};
-			Provider->mDesc.mResourceCategories.push_back(Provider->mDesc.mResourceCategories.front());
-			EXPECT_FALSE(Registry.RegisterProvider(Provider));
-			Provider->mDesc.mResourceCategories.pop_back();
-			ASSERT_TRUE(Registry.RegisterProvider(Provider));
-			EXPECT_FALSE(Registry.RegisterProvider(eastl::make_shared<FArdaTestNativeProvider>()));
-			EXPECT_EQ(Registry.FindProvider("example"), Provider);
-			auto Category = Registry.FindResourceCategory("example", "linear");
+			auto Category = Runtimes.FindResourceCategory("mock-runtime", "linear");
 			ASSERT_TRUE(Category);
 			EXPECT_EQ(Category.mValue.mType, EArdaRHIResourceType::Buffer);
-			EXPECT_FALSE(Registry.FindResourceCategory("absent", "linear"));
+			EXPECT_FALSE(Runtimes.FindResourceCategory("absent", "linear"));
 
-			// Rejects bad ABI descriptors and forged bindings.
-			EXPECT_FALSE(Registry.RegisterPlugin(nullptr));
-			FArdaNativeComputePluginDescriptorV1 BadVersion;
-			BadVersion.mAbiVersion = ARDA_NATIVE_COMPUTE_PLUGIN_ABI_VERSION + 99;
-			EXPECT_FALSE(Registry.RegisterPlugin(&BadVersion));
-			FArdaNativeComputePluginDescriptorV1 BadSize;
-			BadSize.mStructSize = 1;
-			EXPECT_FALSE(Registry.RegisterPlugin(&BadSize));
-			EXPECT_FALSE(Registry.LoadPlugin("nonexistent_arda_plugin_binary.dll"));
+			// Rejects bad ABI runtime descriptors and nonexistent libraries.
+			EXPECT_FALSE(Runtimes.RegisterRuntimeExtension(nullptr));
+			FArdaComputeRuntimeExtensionDescriptorV1 BadVersion;
+			BadVersion.mAbiVersion = ArdaComputeRuntimeExtensionAbiVersion + 99u;
+			EXPECT_FALSE(Runtimes.RegisterRuntimeExtension(&BadVersion));
+			FArdaComputeRuntimeExtensionDescriptorV1 BadSize;
+			BadSize.mStructSize = 1u;
+			EXPECT_FALSE(Runtimes.RegisterRuntimeExtension(&BadSize));
+			EXPECT_FALSE(Runtimes.LoadRuntimeExtension("nonexistent_arda_runtime_ext.dll"));
+		}
 
-			// Rejects custom un-admitted IArdaNativePluginBinding subclasses.
-			struct FArdaForgedBinding final : IArdaNativePluginBinding
-			{
-				eastl::vector<eastl::string> mProviders{"example"};
+		// Kernel Extension Registry: ABI rejection, registration, discovery, and unload.
+		{
+			FArdaComputeKernelRegistry Kernels;
+			EXPECT_FALSE(Kernels.RegisterKernelExtension(nullptr));
+			FArdaComputeKernelExtensionDescriptorV1 BadVersion;
+			BadVersion.mAbiVersion = ArdaComputeKernelExtensionAbiVersion + 99u;
+			EXPECT_FALSE(Kernels.RegisterKernelExtension(&BadVersion));
+			FArdaComputeKernelExtensionDescriptorV1 BadSize;
+			BadSize.mStructSize = 1u;
+			EXPECT_FALSE(Kernels.RegisterKernelExtension(&BadSize));
+			EXPECT_FALSE(Kernels.LoadKernelExtension("nonexistent_arda_kernel_ext.dll"));
 
-				const char* GetPluginId() const noexcept override
-				{
-					return "forged";
-				}
-
-				const eastl::vector<eastl::string>& GetSupportedProviders() const noexcept override
-				{
-					return mProviders;
-				}
-			};
-
-			FArdaNativeOperand Forged;
-			Forged.mId = "forged.op";
-			Forged.mPluginBinding = eastl::make_shared<FArdaForgedBinding>();
-			UseArdaNativeDirectResources(Forged);
-			EXPECT_FALSE(Registry.RegisterOperand(Forged));
-
-			ASSERT_TRUE(RegisterExamplePlugin(Registry, "test.plugin.a", "example.fill"));
-			EXPECT_FALSE(RegisterExamplePlugin(Registry, "test.plugin.a", "example.other"));
-			EXPECT_FALSE(RegisterExamplePlugin(Registry, "test.plugin.b", "example.fill"));
-
-			const auto Found = Registry.FindOperand("example.fill");
+			auto Kernel = MakeMockKernel("mock.kernel.a");
+			ASSERT_TRUE(Kernels.RegisterKernel(Kernel));
+			EXPECT_FALSE(Kernels.RegisterKernel(Kernel));
+			const auto Found = Kernels.FindKernel("mock.kernel.a");
 			ASSERT_TRUE(Found);
-			EXPECT_TRUE(Found->HasNativePlugin());
-			EXPECT_TRUE(Found->HasShaderFallback());
-			EXPECT_TRUE(Found->HasFunctionality("example-fill"));
-			EXPECT_FALSE(Found->HasFunctionality("missing-tag"));
-			const auto ByTag = Registry.FindOperandsByFunctionality("example-fill");
+			EXPECT_EQ(Found->mSignature, "mock-v1");
+			const auto ByTag = Kernels.FindKernelsByFunctionality("mock-fill");
 			ASSERT_EQ(ByTag.size(), 1u);
-			EXPECT_EQ(ByTag.front()->mId, "example.fill");
-			EXPECT_EQ(Registry.GetPluginIds(), (eastl::vector<eastl::string>{"test.plugin.a"}));
+			EXPECT_EQ(ByTag.front()->mKernelId, "mock.kernel.a");
+			ASSERT_TRUE(Kernels.UnregisterKernel("mock.kernel.a"));
+			EXPECT_EQ(Kernels.FindKernel("mock.kernel.a"), nullptr);
+		}
 
-			// Unloading detaches the plugin binding while keeping host-attached shader fallback intact.
-			ASSERT_TRUE(Registry.UnloadPlugin("test.plugin.a"));
-			EXPECT_TRUE(Registry.GetPluginIds().empty());
-			const auto AfterUnload = Registry.FindOperand("example.fill");
-			ASSERT_TRUE(AfterUnload);
-			EXPECT_FALSE(AfterUnload->HasNativePlugin());
-			EXPECT_TRUE(AfterUnload->HasShaderFallback());
+		// Single Source of Truth Operand validation: explicit required runtime + kernel IDs.
+		{
+			FArdaNativeCompute Compute;
+			EXPECT_FALSE(Compute.RegisterOperand(FArdaComputeOperand{}));
+
+			// Missing required runtime ID -> rejected!
+			auto MissingRuntime = FArdaComputeOperand("op.missing.runtime").RequireKernel("mock.kernel.fill");
+			EXPECT_EQ(Compute.RegisterOperand(MissingRuntime).mCode, EArdaRHIResult::InvalidArgument);
+
+			// Missing required kernel ID -> rejected!
+			auto MissingKernel = FArdaComputeOperand("op.missing.kernel").RequireRuntime("mock-runtime");
+			EXPECT_EQ(Compute.RegisterOperand(MissingKernel).mCode, EArdaRHIResult::InvalidArgument);
+
+			// Shader-only operand without native runtime/kernel IDs -> valid when fallback present!
+			auto ShaderOnly = FArdaComputeOperand("op.shader.only")
+			                      .WithPreference(EArdaComputePreference::ShaderOnly);
+			ShaderOnly.mShaderFallbacks.push_back(MakeNoopFallback());
+			ASSERT_TRUE(Compute.RegisterOperand(eastl::move(ShaderOnly)));
+
+			// Fluent Single-Source-of-Truth operand with required runtime + kernel + layout -> valid!
+			auto ValidOp = FArdaComputeOperand("op.fluent.fill")
+			                   .RequireRuntimes({"cuda-in-graphics", "cuda"})
+			                   .RequireKernel("mock.kernel.fill", "mock-v1")
+			                   .WithMetadata("Fluent Fill", "Ergonomic single-source-of-truth operand.")
+			                   .WithFunctionalities({"fill", "demo"})
+			                   .AddBufferArg("Output", EArdaComputeAccess::Write, 0)
+			                   .AddScalarArg("Base", 8, 4, 4)
+			                   .SetParameterLayout(16, 8);
+			ASSERT_TRUE(Compute.RegisterOperand(ValidOp));
+			EXPECT_FALSE(Compute.RegisterOperand(ValidOp));
+
+			const auto Found = Compute.FindOperand("op.fluent.fill");
+			ASSERT_TRUE(Found);
+			EXPECT_EQ(Found->mRequiredRuntimeIds, (eastl::vector<eastl::string>{"cuda-in-graphics", "cuda"}));
+			EXPECT_EQ(Found->mRequiredKernelId, "mock.kernel.fill");
+			EXPECT_EQ(Found->mResources.size(), 1u);
+			EXPECT_EQ(Found->mLayout.mArguments.size(), 2u);
+			EXPECT_EQ(Found->mParameterSize, 16u);
+			EXPECT_EQ(Compute.FindOperandsByFunctionality("fill").size(), 1u);
 		}
 	}
 
-	TEST(ArdaNativeKernelLibrary, ValidatesTheWholeLibraryBeforePublishingEntries)
-	{
-		const FArdaNativeKernelKey Key{"arda-atomic-a", "sample", "operand", "v1"};
-		const FArdaNativeKernelBinary Binary{"sample-format", "entry", {1, 2}, {81, 82, 83}};
-		ASSERT_TRUE(RegisterArdaNativeKernelBinary(Key, Binary));
-		ASSERT_TRUE(RegisterArdaNativeKernelBinary(Key, Binary));
-		auto Different = Binary;
-		Different.mBytes.pop_back();
-		EXPECT_FALSE(RegisterArdaNativeKernelBinary(Key, Different));
-		const auto TestDirectory =
-		    fileops::TemporaryPath(std::filesystem::temp_directory_path() / "arda-catalog", "test");
-		const auto Original = TestDirectory / "arda-atomic-a.ardakernels";
-		const auto Changed = TestDirectory / "arda-atomic-b.ardakernels";
-
-		struct FArdaCleanup
-		{
-			std::filesystem::path mDirectory, mA, mB;
-
-			~FArdaCleanup()
-			{
-				std::error_code Error;
-				for (const auto& Path :
-				    {mDirectory / "save-as" / mB.filename(), mDirectory / "save-as", mA, mB, mDirectory})
-				{
-					std::filesystem::remove(Path, Error);
-				}
-			}
-		} Cleanup{TestDirectory, Original, Changed};
-
-		ASSERT_TRUE(SaveArdaNativeKernelLibrary(Key.mLibrary, TestDirectory));
-		ASSERT_TRUE(SaveArdaNativeKernelLibrary(Key.mLibrary, TestDirectory));
-		eastl::string Bytes;
-		ASSERT_EQ(fileops::ReadBinaryFile(Original, Bytes, 4096), fileops::EArdaFileReadResult::Success);
-		const auto Name = Bytes.find("arda-atomic-a");
-		ASSERT_NE(Name, eastl::string::npos);
-		Bytes[Name + Key.mLibrary.size() - 1] = 'b';
-		auto OtherKey = Key;
-		OtherKey.mLibrary = "arda-atomic-b";
-		ASSERT_TRUE(fileops::AtomicWrite(Changed, Bytes + "trailing"));
-		EXPECT_FALSE(LoadArdaNativeKernelLibrary(Changed));
-		EXPECT_FALSE(FindArdaNativeKernelBinary(OtherKey));
-		ASSERT_TRUE(fileops::AtomicWrite(Changed, Bytes));
-		ASSERT_TRUE(LoadArdaNativeKernelLibrary(Changed));
-		auto Found = FindArdaNativeKernelBinary(OtherKey);
-		ASSERT_TRUE(Found);
-		EXPECT_EQ(Found.mValue->mBytes, Binary.mBytes);
-		const auto Export = TestDirectory / "save-as";
-		ASSERT_TRUE(StageArdaNativeKernelLibrary(OtherKey.mLibrary, Export));
-		eastl::string Restored;
-		ASSERT_EQ(fileops::ReadBinaryFile(Export / Changed.filename(), Restored, 4096),
-		    fileops::EArdaFileReadResult::Success);
-		EXPECT_EQ(Restored, Bytes);
-		EXPECT_TRUE(StageArdaNativeKernelLibrary("absent-deployment", Export));
-		EXPECT_FALSE(std::filesystem::exists(Export / "absent-deployment.ardakernels"));
-		OtherKey.mSignature = "v2";
-		EXPECT_FALSE(FindArdaNativeKernelBinary(OtherKey));
-	}
-
-	class FArdaNativeRegistryDevice : public FArdaTestBackendFixture
+	class FArdaNativeComputeDevice : public FArdaTestBackendFixture
 	{
 	};
 
-	TEST_P(FArdaNativeRegistryDevice, ExternalPluginDllMultiArchAndDimensionSelection)
+	TEST_P(FArdaNativeComputeDevice, DynamicRuntimeAndKernelExtensionDllsMultiArchAndSession)
 	{
-		FArdaNativeComputeRegistry Registry;
-		auto Loaded = Registry.LoadPlugin(ARDA_TEST_NATIVE_PLUGIN_PATH);
-		ASSERT_TRUE(Loaded) << Loaded.mStatus.mMessage.c_str();
-		EXPECT_EQ(Loaded.mValue, "arda.test.native-plugin");
+		FArdaNativeCompute Compute;
 
-		// Discover operands by advertised functionalities.
-		const auto MultiArchOps = Registry.FindOperandsByFunctionality("multi-arch");
-		ASSERT_EQ(MultiArchOps.size(), 1u);
-		EXPECT_EQ(MultiArchOps.front()->mId, "plugin.multiarch.demo");
+		// Dynamically load separate Runtime Extension DLL and Kernel Extension DLL at runtime.
+		auto LoadedRuntimeExt = Compute.LoadRuntime(ARDA_TEST_RUNTIME_EXTENSION_PATH);
+		ASSERT_TRUE(LoadedRuntimeExt) << LoadedRuntimeExt.mStatus.mMessage.c_str();
+		EXPECT_EQ(LoadedRuntimeExt.mValue, "arda.test.runtime");
+		EXPECT_TRUE(Compute.Runtimes().FindRuntime("test-runtime-direct") != nullptr);
+		EXPECT_TRUE(Compute.Runtimes().FindRuntime("test-runtime-batched") != nullptr);
 
-		const auto FillOps = Registry.FindOperandsByFunctionality("plugin-cuda");
-		ASSERT_EQ(FillOps.size(), 1u);
-		EXPECT_EQ(FillOps.front()->mId, "plugin.cuda.fill");
+		auto LoadedKernelExt = Compute.LoadKernel(ARDA_TEST_KERNEL_EXTENSION_PATH);
+		ASSERT_TRUE(LoadedKernelExt) << LoadedKernelExt.mStatus.mMessage.c_str();
+		EXPECT_EQ(LoadedKernelExt.mValue, "arda.test.kernels");
+		EXPECT_TRUE(Compute.Kernels().FindKernel("test.synthetic.multiarch") != nullptr);
+		EXPECT_TRUE(Compute.Kernels().FindKernel("test.synthetic.custom_select") != nullptr);
 
-		// Verify plugin-owned multi-arch (sm86/sm89/sm120) and input-dimension selection.
-		auto Provider86 = eastl::make_shared<FArdaTestNativeProvider>();
-		Provider86->mDesc.mId = "example";
-		Provider86->mSupport.mComputeArch = 86;
-		Provider86->mbDirectBufferHandoff = true;
-		auto Provider120 = eastl::make_shared<FArdaTestNativeProvider>();
-		Provider120->mDesc.mId = "other";
-		Provider120->mSupport.mComputeArch = 120;
-		Provider120->mbDirectBufferHandoff = true;
-		ASSERT_TRUE(Registry.RegisterProvider(Provider86) && Registry.RegisterProvider(Provider120));
+		// One-line ergonomic operand registration directly from a dynamically loaded kernel.
+		ASSERT_TRUE(Compute.RegisterOperandFromKernel("test.synthetic.multiarch"));
+		ASSERT_TRUE(Compute.RegisterOperandFromKernel("test.synthetic.custom_select"));
 
-		FArdaRHIBufferDesc SmallDesc;
-		SmallDesc.mByteSize = 256;
-		SmallDesc.mUsage = EArdaRHIBufferUsage::UnorderedAccess;
-		auto SmallBuf = mDevice->CreateBuffer(SmallDesc);
-		ASSERT_TRUE(SmallBuf);
+		FArdaRHIBufferDesc BufDesc;
+		BufDesc.mByteSize = 256;
+		BufDesc.mUsage = EArdaRHIBufferUsage::UnorderedAccess;
+		auto Buffer = mDevice->CreateBuffer(BufDesc);
+		ASSERT_TRUE(Buffer);
 
-		FArdaRHIBufferDesc LargeDesc;
-		LargeDesc.mByteSize = 4096;
-		LargeDesc.mUsage = EArdaRHIBufferUsage::UnorderedAccess;
-		auto LargeBuf = mDevice->CreateBuffer(LargeDesc);
-		ASSERT_TRUE(LargeBuf);
+		// Automatic multi-arch selection (NO mSelectKernel callback needed on test.synthetic.multiarch):
+		// test-runtime-direct reports arch 89 -> selects synth.sm89.bin (Direct mode).
+		const auto Inv = FArdaComputeInvocation::Create().BindBuffer(Buffer.mValue).SetGrid(1).SetBlock(32);
+		const auto DirectCtx = FArdaComputeContext::ForDevice(mDevice).WithPreference(EArdaComputePreference::NativeOnly);
+		auto DirectPlan = Compute.Prepare("test.synthetic.multiarch", DirectCtx, Inv);
+		ASSERT_TRUE(DirectPlan) << DirectPlan.mStatus.mMessage.c_str();
+		EXPECT_EQ(DirectPlan.mValue.GetRuntimeId(), "test-runtime-direct");
+		EXPECT_EQ(DirectPlan.mValue.GetKernelId(), "test.synthetic.multiarch");
+		EXPECT_EQ(DirectPlan.mValue.GetSelectedBinaryId(), "synth.sm89.bin");
+		EXPECT_EQ(DirectPlan.mValue.GetExecutionMode(), EArdaComputeExecutionMode::Direct);
 
-		FArdaNativeComputeContext Context{mDevice,
-		    EArdaRHIQueueType::Graphics,
-		    EArdaNativeComputePreference::NativeOnly};
-		FArdaNativeInvocation SmallInv;
-		SmallInv.mResources = {{SmallBuf.mValue}};
-		FArdaNativeInvocation LargeInv;
-		LargeInv.mResources = {{LargeBuf.mValue}};
+		// Selecting test-runtime-batched (arch 80) -> automatically selects synth.sm80.bin (ContextSwitching).
+		const auto BatchedCtx = DirectCtx.RequireRuntime("test-runtime-batched");
+		auto BatchedPlan = Compute.Prepare("test.synthetic.multiarch", BatchedCtx, Inv);
+		ASSERT_TRUE(BatchedPlan) << BatchedPlan.mStatus.mMessage.c_str();
+		EXPECT_EQ(BatchedPlan.mValue.GetRuntimeId(), "test-runtime-batched");
+		EXPECT_EQ(BatchedPlan.mValue.GetSelectedBinaryId(), "synth.sm80.bin");
+		EXPECT_EQ(BatchedPlan.mValue.GetExecutionMode(), EArdaComputeExecutionMode::ContextSwitching);
 
-		// Provider priority in plugin is {"other" (sm120), "example" (sm86)}.
-		auto Plan120Small = Registry.Prepare("plugin.multiarch.demo", Context, SmallInv);
-		ASSERT_TRUE(Plan120Small) << Plan120Small.mStatus.mMessage.c_str();
-		EXPECT_EQ(Plan120Small.mValue.GetProviderId(), "other");
-		EXPECT_EQ(Plan120Small.mValue.GetSelectedBinaryId(), "small.sm120");
+		// Custom invocation validator + selector callback on test.synthetic.custom_select.
+		const uint32_t ZeroTag = 0;
+		const uint32_t ValidTag = 42;
+		auto BadCustomInv = FArdaComputeInvocation::Create().BindBuffer(Buffer.mValue).SetParameters(ZeroTag);
+		EXPECT_EQ(Compute.Prepare("test.synthetic.custom_select", DirectCtx, BadCustomInv).mStatus.mCode,
+		    EArdaRHIResult::InvalidArgument);
 
-		auto Plan120Large = Registry.Prepare("plugin.multiarch.demo", Context, LargeInv);
-		ASSERT_TRUE(Plan120Large) << Plan120Large.mStatus.mMessage.c_str();
-		EXPECT_EQ(Plan120Large.mValue.GetProviderId(), "other");
-		EXPECT_EQ(Plan120Large.mValue.GetSelectedBinaryId(), "large.sm120");
+		auto GoodCustomInv = FArdaComputeInvocation::Create().BindBuffer(Buffer.mValue).SetParameters(ValidTag);
+		auto CustomPlan = Compute.Prepare("test.synthetic.custom_select", DirectCtx, GoodCustomInv);
+		ASSERT_TRUE(CustomPlan) << CustomPlan.mStatus.mMessage.c_str();
+		EXPECT_EQ(CustomPlan.mValue.GetSelectedBinaryId(), "synth.sm89.bin");
 
-		// Restrict to SM 86 provider: plugin picks sm86 binaries for small/large inputs.
-		Context.mAllowedProviderIds = {"example"};
-		auto Plan86Small = Registry.Prepare("plugin.multiarch.demo", Context, SmallInv);
-		ASSERT_TRUE(Plan86Small) << Plan86Small.mStatus.mMessage.c_str();
-		EXPECT_EQ(Plan86Small.mValue.GetProviderId(), "example");
-		EXPECT_EQ(Plan86Small.mValue.GetSelectedBinaryId(), "small.sm86");
+		// Recording onto a closed command list returns InvalidState; open list records & batches cleanly.
+		auto Commands = mDevice->CreateCommandList(EArdaRHIQueueType::Graphics);
+		ASSERT_TRUE(Commands);
+		EXPECT_EQ(DirectPlan.mValue.Record(*Commands.mValue).mCode, EArdaRHIResult::InvalidState);
 
-		auto Plan86Large = Registry.Prepare("plugin.multiarch.demo", Context, LargeInv);
-		ASSERT_TRUE(Plan86Large) << Plan86Large.mStatus.mMessage.c_str();
-		EXPECT_EQ(Plan86Large.mValue.GetProviderId(), "example");
-		EXPECT_EQ(Plan86Large.mValue.GetSelectedBinaryId(), "large.sm86");
+		ASSERT_TRUE(Commands.mValue->Open());
+		FArdaComputeSession Session;
+		ASSERT_TRUE(Session.Append(eastl::move(DirectPlan.mValue), *Commands.mValue));
+		ASSERT_TRUE(Session.Append(eastl::move(BatchedPlan.mValue), *Commands.mValue));
+		auto SecondBatched = Compute.Prepare("test.synthetic.multiarch", BatchedCtx, Inv);
+		ASSERT_TRUE(SecondBatched);
+		ASSERT_TRUE(Session.Append(eastl::move(SecondBatched.mValue), *Commands.mValue));
+		ASSERT_TRUE(Session.Flush(*Commands.mValue));
+		// Ergonomic one-liner Record() directly onto an open command list.
+		ASSERT_TRUE(Compute.Record("test.synthetic.multiarch", *Commands.mValue, Inv, EArdaComputePreference::NativeOnly));
+		ASSERT_TRUE(Commands.mValue->Close());
 
-		// Unload removes plugin-only operands cleanly.
-		ASSERT_TRUE(Registry.UnloadPlugin("arda.test.native-plugin"));
-		EXPECT_EQ(Registry.FindOperand("plugin.multiarch.demo"), nullptr);
-		EXPECT_EQ(Registry.FindOperand("plugin.cuda.fill"), nullptr);
+		// Dynamic unloading detaches both extensions cleanly.
+		ASSERT_TRUE(Compute.UnloadKernel("arda.test.kernels"));
+		EXPECT_EQ(Compute.Kernels().FindKernel("test.synthetic.multiarch"), nullptr);
+		EXPECT_EQ(Compute.CheckSupport("test.synthetic.multiarch", DirectCtx).mCode, EArdaRHIResult::Unsupported);
+
+		ASSERT_TRUE(Compute.UnloadRuntime("arda.test.runtime"));
+		EXPECT_EQ(Compute.Runtimes().FindRuntime("test-runtime-direct"), nullptr);
+		EXPECT_EQ(Compute.Runtimes().FindRuntime("test-runtime-batched"), nullptr);
 	}
 
-	TEST_P(FArdaNativeRegistryDevice, ProviderFilteringFallbacksAndProbing)
+	TEST_P(FArdaNativeComputeDevice, RuntimeFilteringFallbacksProbingConversionsAndDynamicFeatures)
 	{
-		// Filters selected provider when plugin supports multiple providers.
+		// Runtime priority filtering (mRequiredRuntimeIds order vs mAllowedRuntimeIds / mRequiredRuntimeId).
 		{
-			FArdaNativeComputeRegistry Registry;
-			auto Default = eastl::make_shared<FArdaTestNativeProvider>();
-			auto Other = eastl::make_shared<FArdaTestNativeProvider>();
-			Other->mDesc.mId = "other";
-			ASSERT_TRUE(Registry.RegisterProvider(Default) && Registry.RegisterProvider(Other));
-			const char* const Providers[] = {"other", "example"};
-			ASSERT_TRUE(RegisterExamplePlugin(Registry, "test.multi", "example.fill", Providers, 2));
-			FArdaNativeComputeContext Context{mDevice,
-			    EArdaRHIQueueType::Graphics,
-			    EArdaNativeComputePreference::NativeOnly};
-			Context.mAllowedProviderIds = {"example", "other"};
-			EXPECT_STREQ(Registry.Prepare("example.fill", Context, {}).mValue.GetProviderId().c_str(), "other");
-			Context.mAllowedProviderIds = {"example"};
-			EXPECT_STREQ(Registry.Prepare("example.fill", Context, {}).mValue.GetProviderId().c_str(), "example");
-			Context.mRequiredProviderId = "other";
-			EXPECT_EQ(Registry.CheckSupport("example.fill", Context).mCode, EArdaRHIResult::Unsupported);
-			Context.mAllowedProviderIds.clear();
-			EXPECT_STREQ(Registry.Prepare("example.fill", Context, {}).mValue.GetProviderId().c_str(), "other");
+			FArdaNativeCompute Compute;
+			auto First = eastl::make_shared<FArdaMockRuntime>();
+			First->mDesc.mRuntimeId = "runtime-a";
+			auto Second = eastl::make_shared<FArdaMockRuntime>();
+			Second->mDesc.mRuntimeId = "runtime-b";
+			ASSERT_TRUE(Compute.Runtimes().RegisterRuntime(First) && Compute.Runtimes().RegisterRuntime(Second));
+			ASSERT_TRUE(Compute.Kernels().RegisterKernel(MakeMockKernel("mock.multi", {"runtime-b", "runtime-a"})));
+			ASSERT_TRUE(Compute.RegisterOperand(FArdaComputeOperand("op.multi")
+			                                        .RequireRuntimes({"runtime-b", "runtime-a"})
+			                                        .RequireKernel("mock.multi")));
+
+			auto Ctx = FArdaComputeContext::ForDevice(mDevice).WithPreference(EArdaComputePreference::NativeOnly);
+			Ctx.mAllowedRuntimeIds = {"runtime-a", "runtime-b"};
+			EXPECT_EQ(Compute.Prepare("op.multi", Ctx, {}).mValue.GetRuntimeId(), "runtime-b");
+			Ctx.mAllowedRuntimeIds = {"runtime-a"};
+			EXPECT_EQ(Compute.Prepare("op.multi", Ctx, {}).mValue.GetRuntimeId(), "runtime-a");
+			Ctx.mRequiredRuntimeId = "runtime-b";
+			EXPECT_EQ(Compute.CheckSupport("op.multi", Ctx).mCode, EArdaRHIResult::Unsupported);
+			Ctx.mAllowedRuntimeIds.clear();
+			EXPECT_EQ(Compute.Prepare("op.multi", Ctx, {}).mValue.GetRuntimeId(), "runtime-b");
 		}
 
-		// Plugin selector chooses between binaries and freezes before recording; failed record closes with error.
+		// Record failure propagates through command list so Close() also fails.
 		{
-			FArdaNativeComputeRegistry Registry;
-			auto Provider = eastl::make_shared<FArdaTestNativeProvider>();
-			Provider->mRecordStatus = FArdaRHIStatus::Error(EArdaRHIResult::BackendFailure, "Recording failed.");
-			ASSERT_TRUE(Registry.RegisterProvider(Provider));
-			ASSERT_TRUE(RegisterExamplePlugin(Registry, "test.select", "example.fill"));
-			FArdaNativeComputeContext Context{mDevice};
-			FArdaNativeInvocation Inv;
-			ASSERT_TRUE(Registry.CheckSupport("example.fill", Context));
-			EXPECT_STREQ(Registry.Prepare("example.fill", Context, Inv).mValue.GetSelectedBinaryId().c_str(),
-			    "baseline");
-			Inv.mLaunch.mBlockSize[0] = 256;
-			auto Wide = Registry.Prepare("example.fill", Context, Inv);
-			ASSERT_TRUE(Wide);
-			EXPECT_STREQ(Wide.mValue.GetSelectedBinaryId().c_str(), "wide");
-			auto Commands = mDevice->CreateCommandList(Context.mQueue);
-			ASSERT_TRUE(Commands);
-			EXPECT_EQ(Commands.mValue->RecordNativeCompute(Wide.mValue).mCode, EArdaRHIResult::InvalidState);
-			ASSERT_TRUE(Commands.mValue->Open());
-			EXPECT_EQ(Commands.mValue->RecordNativeCompute(Wide.mValue).mCode, EArdaRHIResult::BackendFailure);
+			FArdaNativeCompute Compute;
+			auto Runtime = eastl::make_shared<FArdaMockRuntime>();
+			Runtime->mRecordStatus = FArdaRHIStatus::Error(EArdaRHIResult::BackendFailure, "Mock record error.");
+			ASSERT_TRUE(Compute.Runtimes().RegisterRuntime(Runtime));
+			ASSERT_TRUE(Compute.Kernels().RegisterKernel(MakeMockKernel("mock.fail")));
+			ASSERT_TRUE(Compute.RegisterOperandFromKernel("mock.fail"));
+
+			auto Plan = Compute.Prepare("mock.fail", mDevice, {}, EArdaComputePreference::NativeOnly);
+			ASSERT_TRUE(Plan);
+			auto Commands = mDevice->CreateCommandList(EArdaRHIQueueType::Graphics);
+			ASSERT_TRUE(Commands && Commands.mValue->Open());
+			EXPECT_EQ(Plan.mValue.Record(*Commands.mValue).mCode, EArdaRHIResult::BackendFailure);
 			EXPECT_FALSE(Commands.mValue->Close());
 		}
 
-		// Shader fallback handles absence, prepare failure, range validation, and queue eligibility.
+		// Portable shader fallback handles missing runtime, prepare failure, range validation, and queue eligibility.
 		{
-			FArdaNativeComputeRegistry Registry;
-			ASSERT_TRUE(RegisterExamplePlugin(Registry, "test.fallback", "example.fill"));
-			FArdaNativeComputeContext Context{mDevice};
-			ASSERT_TRUE(Registry.CheckSupport("example.fill", Context));
-			EXPECT_EQ(Registry.Prepare("example.fill", Context, {}).mValue.GetRoute(),
-			    EArdaNativeComputeRoute::ComputeShader);
-			auto Provider = eastl::make_shared<FArdaTestNativeProvider>();
-			Provider->mPrepareStatus = FArdaRHIStatus::Error(EArdaRHIResult::BackendFailure, "Kernel load failed.");
-			ASSERT_TRUE(Registry.RegisterProvider(Provider));
-			EXPECT_EQ(Registry.Prepare("example.fill", Context, {}).mValue.GetRoute(),
-			    EArdaNativeComputeRoute::ComputeShader);
-			Context.mPreference = EArdaNativeComputePreference::NativeOnly;
-			EXPECT_EQ(Registry.Prepare("example.fill", Context, {}).mStatus.mCode, EArdaRHIResult::BackendFailure);
+			FArdaNativeCompute Compute;
+			ASSERT_TRUE(Compute.Kernels().RegisterKernel(MakeMockKernel("mock.fb")));
+			auto Op = FArdaComputeOperand("op.fb")
+			              .RequireRuntime("mock-runtime")
+			              .RequireKernel("mock.fb");
+			Op.mShaderFallbacks.push_back(MakeNoopFallback());
+			ASSERT_TRUE(Compute.RegisterOperand(eastl::move(Op)));
 
-			const FArdaNativePluginSlotDescV1 StoreSlots[] = {
-			    {"output", EArdaNativePluginResourceKind::Buffer, EArdaNativePluginAccess::Write, 0, nullptr}};
-			ASSERT_TRUE(RegisterExamplePlugin(Registry, "test.store", "example.store", nullptr, 0, StoreSlots, 1));
-			FArdaRHIBufferDesc BufferDesc;
-			BufferDesc.mByteSize = 16;
-			BufferDesc.mUsage = EArdaRHIBufferUsage::UnorderedAccess;
-			auto Buffer = mDevice->CreateBuffer(BufferDesc);
-			ASSERT_TRUE(Buffer);
-			FArdaNativeInvocation Inv;
-			Inv.mResources.push_back({Buffer.mValue});
-			EXPECT_EQ(Registry.Prepare("example.store", Context, Inv).mStatus.mCode, EArdaRHIResult::Unsupported);
-			Context.mPreference = EArdaNativeComputePreference::PreferNative;
-			EXPECT_EQ(Registry.Prepare("example.store", Context, Inv).mValue.GetRoute(),
-			    EArdaNativeComputeRoute::ComputeShader);
-			Inv.mResources[0].mBufferRange = {12, 8};
-			EXPECT_EQ(Registry.Prepare("example.store", Context, Inv).mStatus.mCode, EArdaRHIResult::InvalidArgument);
+			auto Ctx = FArdaComputeContext::ForDevice(mDevice);
+			ASSERT_TRUE(Compute.CheckSupport("op.fb", Ctx));
+			EXPECT_EQ(Compute.Prepare("op.fb", Ctx, {}).mValue.GetRoute(), EArdaComputeRoute::ComputeShader);
 
-			FArdaNativeComputeRegistry FallbackReg;
-			FArdaNativeOperand Multi;
-			Multi.mId = "example.fill";
-			Multi.mShaderFallbacks = {MakeNoopShaderFallback(EArdaNativeComputeRoute::GraphicsShader),
-			    MakeNoopShaderFallback(EArdaNativeComputeRoute::ComputeShader)};
-			ASSERT_TRUE(FallbackReg.RegisterOperand(eastl::move(Multi)));
-			FArdaNativeComputeContext Ctx{mDevice};
-			EXPECT_EQ(FallbackReg.Prepare("example.fill", Ctx, {}).mValue.GetRoute(),
-			    EArdaNativeComputeRoute::GraphicsShader);
+			auto Broken = eastl::make_shared<FArdaMockRuntime>();
+			Broken->mPrepareStatus = FArdaRHIStatus::Error(EArdaRHIResult::BackendFailure, "Prepare failed.");
+			ASSERT_TRUE(Compute.Runtimes().RegisterRuntime(Broken));
+			EXPECT_EQ(Compute.Prepare("op.fb", Ctx, {}).mValue.GetRoute(), EArdaComputeRoute::ComputeShader);
+			Ctx.mPreference = EArdaComputePreference::NativeOnly;
+			EXPECT_EQ(Compute.Prepare("op.fb", Ctx, {}).mStatus.mCode, EArdaRHIResult::BackendFailure);
+
+			// Queue eligibility for GraphicsShader vs ComputeShader fallbacks.
+			FArdaNativeCompute FallbackOnly;
+			auto MultiFb = FArdaComputeOperand("op.multi.fb").WithPreference(EArdaComputePreference::ShaderOnly);
+			MultiFb.mShaderFallbacks = {MakeNoopFallback(EArdaComputeRoute::GraphicsShader),
+			    MakeNoopFallback(EArdaComputeRoute::ComputeShader)};
+			ASSERT_TRUE(FallbackOnly.RegisterOperand(eastl::move(MultiFb)));
+			auto FbCtx = FArdaComputeContext::ForDevice(mDevice);
+			EXPECT_EQ(FallbackOnly.Prepare("op.multi.fb", FbCtx, {}).mValue.GetRoute(),
+			    EArdaComputeRoute::GraphicsShader);
 			if (mDevice->GetFeatures()->Supports("queue.compute"))
 			{
-				Ctx.mQueue = EArdaRHIQueueType::Compute;
-				EXPECT_EQ(FallbackReg.Prepare("example.fill", Ctx, {}).mValue.GetRoute(),
-				    EArdaNativeComputeRoute::ComputeShader);
+				FbCtx.mQueue = EArdaRHIQueueType::Compute;
+				EXPECT_EQ(FallbackOnly.Prepare("op.multi.fb", FbCtx, {}).mValue.GetRoute(),
+				    EArdaComputeRoute::ComputeShader);
 			}
 		}
 
-		// Failed probe disables only that provider on the device.
+		// Opaque native resource conversion, before/after conversion ordering, and session batch boundaries.
 		{
-			FArdaNativeComputeRegistry Registry;
-			auto Disabled = eastl::make_shared<FArdaTestNativeProvider>();
-			Disabled->mProbeStatus = FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Driver unavailable.");
-			ASSERT_TRUE(
-			    Registry.RegisterProvider(Disabled) && RegisterExamplePlugin(Registry, "test.probe", "example.fill"));
-			FArdaNativeComputeContext Context{mDevice};
-			Registry.ProbeDeviceProviders(mDevice);
-			EXPECT_FALSE(Registry.QueryProviderSupport("example", Context));
-			EXPECT_EQ(Registry.Prepare("example.fill", Context, {}).mValue.GetRoute(),
-			    EArdaNativeComputeRoute::ComputeShader);
-			EXPECT_EQ(Disabled->mProbeCount, 1u);
-
-			FArdaNativeComputeRegistry Independent;
-			auto Enabled = eastl::make_shared<FArdaTestNativeProvider>();
-			Enabled->mSupport.mComputeArch = 120;
-			ASSERT_TRUE(Independent.RegisterProvider(Enabled));
-			auto Support = Independent.QueryProviderSupport("example", Context);
-			ASSERT_TRUE(Support);
-			EXPECT_EQ(Support.mValue.mComputeArch, 120u);
-			EXPECT_EQ(Enabled->mProbeCount, 1u);
-		}
-	}
-
-	TEST_P(FArdaNativeRegistryDevice, ConversionsProviderStorageAndSessionBoundaries)
-	{
-		// Conversion can bind provider-owned opaque storage via plugin native slot override.
-		{
-			struct FArdaTestNativeTile final : IArdaNativeResource
+			struct FArdaMockNativeTile
 			{
-				const char* GetProviderId() const noexcept override
-				{
-					return "example";
-				}
-
-				const char* GetCategoryId() const noexcept override
-				{
-					return "tile";
-				}
+				uint32_t mTileId = 1;
 			};
 
-			FArdaNativeComputeRegistry Registry;
-			auto Provider = eastl::make_shared<FArdaTestNativeProvider>();
-			Provider->mDesc.mResourceCategories = {{"tile", EArdaRHIResourceType::Count}};
-			ASSERT_TRUE(Registry.RegisterProvider(Provider));
-			const FArdaNativePluginSlotDescV1 Slots[] = {
-			    {"input", EArdaNativePluginResourceKind::Buffer, EArdaNativePluginAccess::Read, 0, nullptr}};
-			const FArdaNativePluginSlotDescV1 NativeSlots[] = {
-			    {"input", EArdaNativePluginResourceKind::Opaque, EArdaNativePluginAccess::Read, 0, "tile"}};
-			const uint32_t States[] = {static_cast<uint32_t>(EArdaNativePluginResourceState::Common)};
-			ASSERT_TRUE(RegisterExamplePlugin(Registry,
-			    "test.opaque",
-			    "example.fill",
-			    nullptr,
-			    0,
-			    Slots,
-			    1,
-			    NativeSlots,
-			    1,
-			    States,
-			    1,
-			    false));
-			ASSERT_TRUE(Registry.AttachOperandConversions(
-			    "example.fill",
-			    "example-v1",
-			    [](const auto&, FArdaNativeConversion& Conversion)
-			    {
-				    auto& View = Conversion.mNative.mResources.front();
-				    View.mResource.Reset();
-				    View.mNativeResource = eastl::make_shared<FArdaTestNativeTile>();
-				    return FArdaRHIStatus{};
-			    },
-			    [](const auto&, auto&)
-			    {
-				    return FArdaRHIStatus{};
-			    }));
+			FArdaNativeCompute Compute;
+			eastl::vector<int> Order;
+			auto Runtime = eastl::make_shared<FArdaMockRuntime>();
+			Runtime->mDesc.mResourceCategories = {{"tile", EArdaRHIResourceType::Count}};
+			Runtime->mSupport.mMode = EArdaComputeExecutionMode::ContextSwitching;
+			Runtime->mOnRecord = [&]()
+			{
+				Order.push_back(2);
+			};
+			ASSERT_TRUE(Compute.Runtimes().RegisterRuntime(Runtime));
+
+			auto Kernel = MakeMockKernel("mock.conv");
+			Kernel.mResources = {{"Input", EArdaRHIResourceType::Buffer, EArdaComputeAccess::Read, EArdaRHIFormat::Unknown, {}}};
+			Kernel.mNativeResources = {{"Input", EArdaRHIResourceType::Count, EArdaComputeAccess::Read, EArdaRHIFormat::Unknown, "tile"}};
+			Kernel.mGraphicsStates = {EArdaRHIResourceState::Common};
+			ASSERT_TRUE(Compute.Kernels().RegisterKernel(Kernel));
+
+			auto Mark = [&](int Value)
+			{
+				return MakeArdaComputeWork(
+				    [&, Value](IArdaRHICommandList&)
+				    {
+					    Order.push_back(Value);
+					    return FArdaRHIStatus{};
+				    });
+			};
+
+			auto Op = FArdaComputeOperand::FromKernel(Kernel);
+			Op.mGraphicsToNative = [&](const FArdaComputeConversionContext&, FArdaComputeConversion& Conversion)
+			{
+				auto& View = Conversion.mNative.mResources.front();
+				View.mResource.Reset();
+				View.mNativeResource = eastl::make_shared<FArdaMockNativeTile>();
+				Conversion.mBeforeNative.push_back(Mark(1));
+				return FArdaRHIStatus{};
+			};
+			Op.mNativeToGraphics = [&](const FArdaComputeConversionContext&, FArdaComputeConversion& Conversion)
+			{
+				Conversion.mAfterNative.push_back(Mark(3));
+				return FArdaRHIStatus{};
+			};
+			Op.mShaderFallbacks.push_back(MakeNoopFallback());
+			EXPECT_TRUE(HasArdaComputeResourceConversions(Op));
+			ASSERT_TRUE(Compute.RegisterOperand(eastl::move(Op)));
+
 			FArdaRHIBufferDesc Desc;
 			Desc.mByteSize = 16;
 			Desc.mUsage = EArdaRHIBufferUsage::ShaderResource;
 			auto Buffer = mDevice->CreateBuffer(Desc);
 			ASSERT_TRUE(Buffer);
-			FArdaNativeInvocation Inv;
-			Inv.mResources.push_back({Buffer.mValue});
-			FArdaNativeComputeContext Context{mDevice};
-			Context.mPreference = EArdaNativeComputePreference::NativeOnly;
-			auto Plan = Registry.Prepare("example.fill", Context, Inv);
-			ASSERT_TRUE(Plan) << Plan.mStatus.mMessage.c_str();
-			EXPECT_EQ(Plan.mValue.GetRoute(), EArdaNativeComputeRoute::Native);
-		}
 
-		// Conversion work surrounds native batch and fallback discards it.
-		{
-			FArdaNativeComputeRegistry Registry;
-			eastl::vector<int> Recorded;
-			auto Provider = eastl::make_shared<FArdaTestNativeProvider>();
-			Provider->mSupport.mMode = EArdaNativeExecutionMode::ContextSwitching;
-			Provider->mOnRecord = [&]
-			{
-				Recorded.push_back(2);
-			};
-			ASSERT_TRUE(Registry.RegisterProvider(Provider));
-			ASSERT_TRUE(RegisterExamplePlugin(Registry, "test.conv", "example.fill"));
-			auto Mark = [&](int Value)
-			{
-				return MakeArdaNativeWork(
-				    [&, Value](IArdaRHICommandList&)
-				    {
-					    Recorded.push_back(Value);
-					    return FArdaRHIStatus{};
-				    });
-			};
-			ASSERT_TRUE(Registry.AttachOperandConversions(
-			    "example.fill",
-			    "example-v1",
-			    [&](const FArdaNativeConversionContext&, FArdaNativeConversion& Conversion)
-			    {
-				    Conversion.mBeforeNative.push_back(Mark(1));
-				    return FArdaRHIStatus{};
-			    },
-			    [&](const FArdaNativeConversionContext&, FArdaNativeConversion& Conversion)
-			    {
-				    Conversion.mAfterNative.push_back(Mark(3));
-				    return FArdaRHIStatus{};
-			    }));
-			EXPECT_TRUE(HasArdaNativeResourceConversions(*Registry.FindOperand("example.fill")));
-			FArdaNativeComputeContext Context{mDevice};
-			auto Plan = Registry.Prepare("example.fill", Context, {});
-			ASSERT_TRUE(Plan);
-			EXPECT_TRUE(Recorded.empty());
-			auto Commands = mDevice->CreateCommandList(Context.mQueue);
-			ASSERT_TRUE(Commands && Commands.mValue->Open());
-			FArdaNativeComputeSession Session;
-			ASSERT_TRUE(Session.Append(Plan.mValue, *Commands.mValue) && Session.Flush(*Commands.mValue));
-			EXPECT_EQ(Recorded, (eastl::vector<int>{1, 2, 3}));
-			EXPECT_EQ(Provider->mBatchSizes, (eastl::vector<size_t>{1}));
+			const auto Inv = FArdaComputeInvocation::Create().BindBuffer(Buffer.mValue);
+			auto Ctx = FArdaComputeContext::ForDevice(mDevice);
+			auto Plan1 = Compute.Prepare("mock.conv", Ctx, Inv);
+			auto Plan2 = Compute.Prepare("mock.conv", Ctx, Inv);
+			ASSERT_TRUE(Plan1 && Plan2);
+			EXPECT_EQ(Plan1.mValue.GetExecutionMode(), EArdaComputeExecutionMode::ContextSwitching);
+			EXPECT_TRUE(Order.empty());
 
-			ASSERT_TRUE(RegisterExamplePlugin(Registry, "test.conv.fb", "conversion-fallback"));
-			ASSERT_TRUE(Registry.AttachOperandConversions(
-			    "conversion-fallback",
-			    "example-v1",
-			    [&](const FArdaNativeConversionContext&, FArdaNativeConversion& Conversion)
-			    {
-				    Conversion.mBeforeNative.push_back(Mark(99));
-				    return FArdaRHIStatus{};
-			    },
-			    [](const auto&, auto&)
-			    {
-				    return FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Cannot restore format.");
-			    }));
-			auto Shader = Registry.Prepare("conversion-fallback", Context, {});
-			ASSERT_TRUE(Shader);
-			EXPECT_EQ(Shader.mValue.GetRoute(), EArdaNativeComputeRoute::ComputeShader);
-			ASSERT_TRUE(Session.Append(Shader.mValue, *Commands.mValue));
-			EXPECT_EQ(Recorded, (eastl::vector<int>{1, 2, 3}));
-			ASSERT_TRUE(Commands.mValue->Close());
-		}
-
-		// Session flushes at shader and command-list boundaries.
-		{
-			FArdaNativeComputeRegistry Registry;
-			auto Provider = eastl::make_shared<FArdaTestNativeProvider>();
-			Provider->mSupport.mMode = EArdaNativeExecutionMode::ContextSwitching;
-			ASSERT_TRUE(
-			    Registry.RegisterProvider(Provider) && RegisterExamplePlugin(Registry, "test.session", "example.fill"));
-			FArdaNativeComputeContext Context{mDevice};
-			auto Plan = Registry.Prepare("example.fill", Context, {});
-			ASSERT_TRUE(Plan);
-			EXPECT_EQ(Plan.mValue.GetExecutionMode(), EArdaNativeExecutionMode::ContextSwitching);
-			auto Commands = mDevice->CreateCommandList(Context.mQueue);
-			auto Other = mDevice->CreateCommandList(Context.mQueue);
+			auto Commands = mDevice->CreateCommandList(EArdaRHIQueueType::Graphics);
+			auto Other = mDevice->CreateCommandList(EArdaRHIQueueType::Graphics);
 			ASSERT_TRUE(Commands && Other && Commands.mValue->Open());
-			FArdaNativeComputeSession Session;
-			ASSERT_TRUE(Session.Append(Plan.mValue, *Commands.mValue));
+
+			FArdaComputeSession Session;
+			ASSERT_TRUE(Session.Append(eastl::move(Plan1.mValue), *Commands.mValue));
 			EXPECT_FALSE(Session.Flush(*Other.mValue));
-			ASSERT_TRUE(Session.Append(Plan.mValue, *Commands.mValue));
-			EXPECT_TRUE(Provider->mBatchSizes.empty());
-			Context.mPreference = EArdaNativeComputePreference::ShaderOnly;
-			auto Shader = Registry.Prepare("example.fill", Context, {});
-			ASSERT_TRUE(Shader && Session.Append(Shader.mValue, *Commands.mValue));
-			EXPECT_EQ(Provider->mBatchSizes, (eastl::vector<size_t>{2}));
-			ASSERT_TRUE(Session.Append(Plan.mValue, *Commands.mValue) && Session.Flush(*Commands.mValue) &&
-			    Session.Flush(*Commands.mValue));
-			EXPECT_EQ(Provider->mBatchSizes, (eastl::vector<size_t>{2, 1}));
+			ASSERT_TRUE(Session.Append(eastl::move(Plan2.mValue), *Commands.mValue));
+			EXPECT_TRUE(Runtime->mBatchSizes.empty());
+
+			// Shader fallback flushes pending native batch first.
+			auto ShaderPlan = Compute.Prepare("mock.conv", Ctx.WithPreference(EArdaComputePreference::ShaderOnly), Inv);
+			ASSERT_TRUE(ShaderPlan);
+			ASSERT_TRUE(Session.Append(eastl::move(ShaderPlan.mValue), *Commands.mValue));
+			EXPECT_EQ(Runtime->mBatchSizes, (eastl::vector<size_t>{2}));
+			EXPECT_EQ(Order, (eastl::vector<int>{1, 1, 2, 2, 3, 3}));
 			ASSERT_TRUE(Commands.mValue->Close());
 		}
 
-		// Dynamic UnregisterProvider/UnregisterOperand invalidates device probe cache and dynamic features.
+		// Failed probe, dynamic UnregisterRuntime cache invalidation, and dynamic device feature publication.
 		{
-			FArdaNativeComputeRegistry Registry;
-			auto First = eastl::make_shared<FArdaTestNativeProvider>();
-			ASSERT_TRUE(
-			    Registry.RegisterProvider(First) && RegisterExamplePlugin(Registry, "test.unreg", "example.fill"));
-			EXPECT_FALSE(Registry.UnregisterProvider(nullptr));
-			EXPECT_FALSE(Registry.UnregisterProvider("unknown"));
-			EXPECT_FALSE(Registry.UnregisterOperand(nullptr));
-			EXPECT_FALSE(Registry.UnregisterOperand("unknown"));
+			FArdaNativeCompute Compute;
+			auto Disabled = eastl::make_shared<FArdaMockRuntime>();
+			Disabled->mProbeStatus = FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Driver absent.");
+			ASSERT_TRUE(Compute.Runtimes().RegisterRuntime(Disabled));
+			ASSERT_TRUE(Compute.Kernels().RegisterKernel(MakeMockKernel("mock.probe")));
+			ASSERT_TRUE(Compute.RegisterOperandFromKernel("mock.probe"));
 
-			FArdaNativeComputeContext Context{mDevice};
-			Context.mPreference = EArdaNativeComputePreference::NativeOnly;
-			ASSERT_TRUE(Registry.CheckSupport("example.fill", Context));
-			EXPECT_EQ(First->mProbeCount, 1u);
+			auto Ctx = FArdaComputeContext::ForDevice(mDevice).WithPreference(EArdaComputePreference::NativeOnly);
+			EXPECT_FALSE(Compute.Runtimes().QueryRuntimeSupport("mock-runtime", Ctx));
+			EXPECT_EQ(Disabled->mProbeCount, 1u);
+			EXPECT_EQ(Compute.CheckSupport("mock.probe", Ctx).mCode, EArdaRHIResult::Unsupported);
 
-			ASSERT_TRUE(Registry.UnregisterProvider("example"));
-			EXPECT_EQ(Registry.FindProvider("example"), nullptr);
-			EXPECT_EQ(Registry.CheckSupport("example.fill", Context).mCode, EArdaRHIResult::Unsupported);
+			ASSERT_TRUE(Compute.Runtimes().UnregisterRuntime("mock-runtime"));
+			auto Replacement = eastl::make_shared<FArdaMockRuntime>();
+			Replacement->mSupport.mMode = EArdaComputeExecutionMode::ContextSwitching;
+			Replacement->mSupport.mComputeArch = 120u;
+			ASSERT_TRUE(Compute.Runtimes().RegisterRuntime(Replacement));
 
-			auto Replacement = eastl::make_shared<FArdaTestNativeProvider>();
-			Replacement->mSupport.mMode = EArdaNativeExecutionMode::ContextSwitching;
-			ASSERT_TRUE(Registry.RegisterProvider(Replacement));
 			eastl::string Selected;
-			const auto Mode = Registry.QueryExecutionMode("example.fill", Context, &Selected);
+			const auto Mode = Compute.QueryExecutionMode("mock.probe", Ctx, &Selected);
 			ASSERT_TRUE(Mode);
-			EXPECT_EQ(Mode.mValue, EArdaNativeExecutionMode::ContextSwitching);
-			EXPECT_EQ(Selected, "example");
+			EXPECT_EQ(Mode.mValue, EArdaComputeExecutionMode::ContextSwitching);
+			EXPECT_EQ(Selected, "mock-runtime");
 			EXPECT_EQ(Replacement->mProbeCount, 1u);
-			ASSERT_TRUE(Registry.UnregisterOperand("example.fill"));
-			EXPECT_EQ(Registry.FindOperand("example.fill"), nullptr);
 
-			// Global provider registration dynamically publishes features into Device->GetFeatures().
-			auto FeatureProvider = eastl::make_shared<FArdaTestNativeProvider>();
-			FeatureProvider->mDesc.mId = "dynamic.feature.test";
-			FeatureProvider->mDesc.mGraphicsApis = {"*"};
-			FeatureProvider->mSupport.mFeatures.Add("native-compute.dynamic-test", 42);
-			ASSERT_TRUE(GetArdaNativeComputeRegistry().RegisterProvider(FeatureProvider));
-			EXPECT_EQ(mDevice->GetFeatures()->GetValueOr("native-compute.dynamic-test", 0), 42u);
-			ASSERT_TRUE(GetArdaNativeComputeRegistry().UnregisterProvider("dynamic.feature.test"));
+			// Global Runtime Registry dynamically publishes features into Device->GetFeatures().
+			auto FeatureRuntime = eastl::make_shared<FArdaMockRuntime>();
+			FeatureRuntime->mDesc.mRuntimeId = "dynamic.feature.test";
+			FeatureRuntime->mSupport.mFeatures.Add("native-compute.dynamic-test", 42u);
+			ASSERT_TRUE(GetArdaComputeRuntimeRegistry().RegisterRuntime(FeatureRuntime));
+			EXPECT_EQ(mDevice->GetFeatures()->GetValueOr("native-compute.dynamic-test", 0u), 42u);
+			ASSERT_TRUE(GetArdaComputeRuntimeRegistry().UnregisterRuntime("dynamic.feature.test"));
 			EXPECT_EQ(mDevice->GetFeatures()->Find("native-compute.dynamic-test"), nullptr);
 		}
 	}
 
-	ARDA_INSTANTIATE_NATIVE_BACKENDS(Native, FArdaNativeRegistryDevice);
+	ARDA_INSTANTIATE_NATIVE_BACKENDS(Native, FArdaNativeComputeDevice);
 }

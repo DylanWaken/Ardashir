@@ -918,46 +918,60 @@ namespace arda::requirements_tests
 			    Analysis.GetNodeDescription(Node.GetHandle()).mRequirements.mFeatures.Contains("work-graph.dispatch"));
 		}
 
-		// Provider-published native compute features, required native providers, and named environment failures are reported together.
+		// Runtime-published native compute features, required compute runtimes, and named environment failures are reported together.
 		{
-			struct FArdaReqTestProvider final : IArdaNativeComputeProvider
+			struct FArdaReqTestRuntime final : IArdaComputeRuntimeExtension
 			{
-				FArdaNativeProviderDesc mDesc{"test.requirements.provider", {"*"}, {"fake-bin"}};
+				FArdaComputeRuntimeDesc mDesc{"test.requirements.runtime",
+				    "Test Requirements Runtime",
+				    "Synthetic runtime for requirements tests.",
+				    {"*"},
+				    {"fake-bin"},
+				    {}};
 				uint64_t mArch = 0;
 
-				const FArdaNativeProviderDesc& GetDesc() const noexcept override
+				const FArdaComputeRuntimeDesc& GetDesc() const noexcept override
 				{
 					return mDesc;
 				}
 
-				TArdaRHIResult<FArdaNativeProviderSupport> ProbeDevice(const IArdaRHIDevice&) const override
+				TArdaRHIResult<FArdaComputeRuntimeSupport> ProbeDevice(const IArdaRHIDevice&) const override
 				{
-					FArdaNativeProviderSupport Support;
+					FArdaComputeRuntimeSupport Support;
 					Support.mComputeArch = static_cast<uint32_t>(mArch);
 					Support.mFeatures.Add("native-compute.test", 1);
 					Support.mFeatures.Add("native-compute.test.arch", mArch);
 					return {eastl::move(Support), {}};
 				}
 
-				FArdaRHIStatus CheckSupport(const FArdaNativeComputeContext&,
-				    const FArdaNativeOperand&,
-				    const IArdaNativeKernelSource&) const override
+				TArdaRHIResult<FArdaComputeResourceHandoff> QueryHandoff(const FArdaComputeContext&,
+				    const FArdaComputeResourceSlot&,
+				    const FArdaComputeResourceView&) const override
+				{
+					return {{EArdaComputeHandoff::Direct, EArdaRHIResourceState::UnorderedAccess}, {}};
+				}
+
+				TArdaRHIResult<eastl::shared_ptr<const IArdaComputePreparedKernel>> LoadKernel(
+				    const FArdaComputeKernelBinary&,
+				    const FArdaComputeKernelLayout&) const override
+				{
+					return {{}, FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Unused in requirement test.")};
+				}
+
+				FArdaRHIStatus CheckSupport(const FArdaComputeContext&,
+				    const FArdaComputeOperand&,
+				    const IArdaComputePreparedKernel&,
+				    const eastl::shared_ptr<IArdaComputeRuntimeDeviceContext>&) const override
 				{
 					return {};
 				}
 
-				TArdaRHIResult<FArdaNativeResourceHandoff> QueryHandoff(const FArdaNativeComputeContext&,
-				    const FArdaNativeResourceSlot&,
-				    const FArdaNativeResourceView&) const override
-				{
-					return {{EArdaNativeHandoff::Direct, EArdaRHIResourceState::UnorderedAccess}, {}};
-				}
-
-				TArdaRHIResult<FArdaNativeWorkRef> Prepare(const FArdaNativeComputeContext&,
-				    const FArdaNativeOperand&,
-				    const IArdaNativeKernelSource&,
-				    const FArdaNativeInvocation&,
-				    const FArdaNativeLaunch&) const override
+				TArdaRHIResult<FArdaComputeWorkRef> Prepare(const FArdaComputeContext&,
+				    const FArdaComputeOperand&,
+				    const IArdaComputePreparedKernel&,
+				    const FArdaComputeInvocation&,
+				    const FArdaComputeLaunch&,
+				    const eastl::shared_ptr<IArdaComputeRuntimeDeviceContext>&) const override
 				{
 					return {{}, FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "Unused in requirement test.")};
 				}
@@ -968,7 +982,7 @@ namespace arda::requirements_tests
 			FArdaDependencyNodeRequirements R;
 			R.mFeatures.Require("shader.mesh");
 			R.mFeatures.Require("native-compute.test.arch", 120);
-			R.mRequiredNativeProviders = {"test.requirements.provider"};
+			R.mRequiredComputeRuntimes = {"test.requirements.runtime"};
 			uint32_t PredicateCalls = 0;
 			bool Ready = false;
 			R.mEnvironment = {{"cu-example",
@@ -984,7 +998,7 @@ namespace arda::requirements_tests
 			EXPECT_EQ(Status.mCode, EArdaRHIResult::Unsupported);
 			for (const char* Name : {"shader.mesh",
 			         "native-compute.test.arch",
-			         "test.requirements.provider",
+			         "test.requirements.runtime",
 			         "cu-example",
 			         "Required library version is unavailable."})
 			{
@@ -993,16 +1007,16 @@ namespace arda::requirements_tests
 			EXPECT_EQ(PredicateCalls, 1u);
 			mProvider->mCapabilities.mMeshShaderTier = EArdaRHIMeshShaderTier::MeshAndAmplificationShaders;
 			RefreshDeviceFeatures();
-			auto TestProvider = eastl::make_shared<FArdaReqTestProvider>();
-			TestProvider->mArch = 120;
-			ASSERT_TRUE(GetArdaNativeComputeRegistry().RegisterProvider(TestProvider));
+			auto TestRuntime = eastl::make_shared<FArdaReqTestRuntime>();
+			TestRuntime->mArch = 120;
+			ASSERT_TRUE(GetArdaComputeRuntimeRegistry().RegisterRuntime(TestRuntime));
 			Ready = true;
 			EXPECT_TRUE(R.Check(mDevice.Get()));
 			EXPECT_EQ(PredicateCalls, 2u);
-			ASSERT_TRUE(GetArdaNativeComputeRegistry().UnregisterProvider("test.requirements.provider"));
+			ASSERT_TRUE(GetArdaComputeRuntimeRegistry().UnregisterRuntime("test.requirements.runtime"));
 			Status = R.Check(mDevice.Get());
 			EXPECT_EQ(Status.mCode, EArdaRHIResult::Unsupported);
-			EXPECT_NE(Status.mMessage.find("test.requirements.provider"), eastl::string::npos);
+			EXPECT_NE(Status.mMessage.find("test.requirements.runtime"), eastl::string::npos);
 			EXPECT_EQ(PredicateCalls, 3u);
 			Status = R.Check(nullptr);
 			EXPECT_EQ(Status.mCode, EArdaRHIResult::Unsupported);
@@ -1022,7 +1036,7 @@ namespace arda::requirements_tests
 			R.mEnvironment = {{"missing predicate", {}}};
 			EXPECT_EQ(R.Check(mDevice.Get()).mCode, EArdaRHIResult::InvalidArgument);
 			R.mEnvironment.clear();
-			R.mRequiredNativeProviders = {""};
+			R.mRequiredComputeRuntimes = {""};
 			EXPECT_EQ(R.Check(mDevice.Get()).mCode, EArdaRHIResult::InvalidArgument);
 
 			for (const auto& Invalid : {FArdaBackendFeatureRequirement{"Shader.Mesh"},

@@ -1,0 +1,981 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Practical human-readable guide to using Arda Infra in C++: copyable code samples, core functionalities, and public APIs across ArdaBackend, ArdaDependencyGraph, ArdaNativeCompute, ArdaMath, and ArdaGraph.">
+  <title>Arda Infra Usage Guide | Ardashir</title>
+  <script>
+    (() => {
+      let preference = "dark";
+      try {
+        preference = localStorage.getItem("arda-theme") || preference;
+      } catch {
+        // Local files and privacy settings can disable storage.
+      }
+      const systemLight = preference === "system" && !matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = preference === "light" || systemLight ? "light" : "dark";
+    })();
+  </script>
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/glossary-data.js" defer></script>
+  <script src="../assets/doc-search-index.js" defer></script>
+  <script src="../assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="site-header" id="top">
+  <a class="announcement" href="index.html"><span aria-hidden="true">//</span> Practical Arda Infra guide &amp; C++ code samples <svg class="icon icon-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+  <div class="site-header__bar"><div class="site-header__inner">
+    <a class="site-brand" href="../index.html" aria-label="Ardashir home">Ardashir</a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html">Docs</a><a href="index.html" aria-current="page">Arda Infra</a><a href="../Essays/arda-graph-and-inductor.html">Essays</a><details class="nav-popover"><summary>Guides<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="index.html">Arda Infra usage guide</a><a href="../ArdaBackend/index.html">GPU backend</a><a href="../ArdaRDG/index.html">Dependency graph</a><a href="../ArdaNativeCompute/index.html">Native compute</a><a href="../ArdaTrace/index.html">ArdaTrace</a><a href="../ArdaScene/index.html">ArdaScene</a></div></details><details class="nav-popover"><summary>Reference<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="../ArdaBackend/api-reference.html">GPU backend</a><a href="../ArdaRDG/api-reference.html">Dependency graph</a><a href="../ArdaNativeCompute/api-reference.html">Native compute</a></div></details><a href="../glossary.html">Glossary</a></nav>
+    <div class="header-tools"><details class="section-switcher"><summary aria-label="Choose a module">Modules<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><nav aria-label="Modules"><a href="index.html">Arda Infra guide</a>
+<a href="../ArdaBackend/index.html">GPU backend</a>
+<a href="../ArdaRDG/index.html">Dependency graph</a>
+<a href="../ArdaNativeCompute/index.html">Native compute</a>
+<a href="index.html#sample-math">ArdaMath</a>
+<a href="index.html#sample-graph">ArdaGraph</a>
+<a href="../ArdaTrace/index.html">ArdaTrace</a>
+<a href="../ArdaScene/index.html">ArdaScene</a></nav></details><button type="button" class="search-toggle" data-doc-search aria-label="Search documentation" hidden><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>Ctrl K</kbd></button><div class="theme-control" hidden><button type="button" class="theme-toggle" data-theme-toggle aria-label="Change theme" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu"><svg class="icon icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg><svg class="icon icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><svg class="icon icon-system" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/></svg></button><div class="theme-menu" id="theme-menu" role="menu" aria-label="Theme" hidden><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="dark"><svg class="icon icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg>Dark</button><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="light"><svg class="icon icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>Light</button><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="system"><svg class="icon icon-system" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>System</button></div></div>
+      <details class="mobile-nav"><summary aria-label="Navigation menu"><svg class="icon icon-menu" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></summary>
+        <div class="mobile-nav-panel"><nav aria-label="Primary navigation"><a href="../index.html">Docs</a><a href="index.html" aria-current="page">Arda Infra</a><a href="../Essays/arda-graph-and-inductor.html">Essays</a><details class="nav-popover"><summary>Guides<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="index.html">Arda Infra usage guide</a><a href="../ArdaBackend/index.html">GPU backend</a><a href="../ArdaRDG/index.html">Dependency graph</a><a href="../ArdaNativeCompute/index.html">Native compute</a><a href="../ArdaTrace/index.html">ArdaTrace</a><a href="../ArdaScene/index.html">ArdaScene</a></div></details><details class="nav-popover"><summary>Reference<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="../ArdaBackend/api-reference.html">GPU backend</a><a href="../ArdaRDG/api-reference.html">Dependency graph</a><a href="../ArdaNativeCompute/api-reference.html">Native compute</a></div></details><a href="../glossary.html">Glossary</a></nav><button type="button" class="search-toggle" data-doc-search aria-label="Search documentation" hidden><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>Ctrl K</kbd></button></div>
+      </details>
+    </div>
+  </div></div>
+</header>
+<nav class="mobile-docs" aria-label="Docs menu"><details class="docs-menu"><summary><svg class="icon icon-list" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zm5 0v16"/></svg><span>Docs menu</span><span aria-hidden="true">/</span><span class="current-title">Arda Infra Usage Guide</span><svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+  <div class="mobile-docs-panel"><nav class="sidebar-sections" aria-label="Documentation sections"><a href="../index.html"><svg class="icon icon-book" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H3zm18 0h-6a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h5z"/></svg>Overview</a>
+<a href="index.html" aria-current="page"><svg class="icon icon-guide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7zm-6 8v6c4 4 8 4 12 0v-6m4-3v8"/></svg>Arda Infra</a>
+<a href="../ArdaBackend/api-reference.html"><svg class="icon icon-layers" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg>Reference</a></nav><hr><nav class="sidebar-chapters" aria-label="Documentation navigation"><details class="sidebar-group" open><summary>Start using Arda Infra<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="#objectives">Overview &amp; module map</a>
+<a href="#setup">CMake &amp; headers</a>
+<a href="#sample-backend">1. Start the GPU backend</a>
+<a href="#sample-first-graph">2. First dependency graph</a>
+<a href="#sample-custom-compute">3. Custom compute node</a>
+<a href="#sample-graphics">4. Graphics pass &amp; window</a></div></details>
+<details class="sidebar-group" open><summary>Advanced &amp; utility samples<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="#sample-direct-rhi">5. Direct low-level RHI</a>
+<a href="#sample-native-compute">6. Native plugins &amp; CUDA/CiG</a>
+<a href="#sample-subgraphs-archives">7. Subgraphs, .ardg &amp; offline compile</a>
+<a href="#sample-ml-models">8. ML model packages (.ardagpu)</a>
+<a href="#sample-math">9. CPU math &amp; HLSL packing</a>
+<a href="#sample-graph">10. Generic directed graph</a></div></details>
+<details class="sidebar-group" open><summary>Core APIs &amp; rules<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="#core-apis">Core functionalities &amp; APIs</a>
+<a href="#pitfalls">Rules of thumb &amp; pitfalls</a>
+<a href="#summary">Next steps</a></div></details></nav></div>
+</details><details class="section-switcher"><summary aria-label="Choose a module">Modules<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><nav aria-label="Modules"><a href="index.html">Arda Infra guide</a>
+<a href="../ArdaBackend/index.html">GPU backend</a>
+<a href="../ArdaRDG/index.html">Dependency graph</a>
+<a href="../ArdaNativeCompute/index.html">Native compute</a>
+<a href="#sample-math">ArdaMath</a>
+<a href="#sample-graph">ArdaGraph</a>
+<a href="../ArdaTrace/index.html">ArdaTrace</a>
+<a href="../ArdaScene/index.html">ArdaScene</a></nav></details></nav>
+
+<div class="site-layout">
+  <aside class="sidebar" aria-label="Docs sidebar"><div class="sidebar-inner"><nav class="sidebar-sections" aria-label="Documentation sections"><a href="../index.html"><svg class="icon icon-book" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H3zm18 0h-6a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h5z"/></svg>Overview</a>
+<a href="index.html" aria-current="page"><svg class="icon icon-guide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7zm-6 8v6c4 4 8 4 12 0v-6m4-3v8"/></svg>Arda Infra</a>
+<a href="../ArdaBackend/api-reference.html"><svg class="icon icon-layers" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg>Reference</a></nav><hr><nav class="sidebar-chapters" aria-label="Documentation navigation"><details class="sidebar-group" open><summary>Start using Arda Infra<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="#objectives">Overview &amp; module map</a>
+<a href="#setup">CMake &amp; headers</a>
+<a href="#sample-backend">1. Start the GPU backend</a>
+<a href="#sample-first-graph">2. First dependency graph</a>
+<a href="#sample-custom-compute">3. Custom compute node</a>
+<a href="#sample-graphics">4. Graphics pass &amp; window</a></div></details>
+<details class="sidebar-group" open><summary>Advanced &amp; utility samples<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="#sample-direct-rhi">5. Direct low-level RHI</a>
+<a href="#sample-native-compute">6. Native plugins &amp; CUDA/CiG</a>
+<a href="#sample-subgraphs-archives">7. Subgraphs, .ardg &amp; offline compile</a>
+<a href="#sample-ml-models">8. ML model packages (.ardagpu)</a>
+<a href="#sample-math">9. CPU math &amp; HLSL packing</a>
+<a href="#sample-graph">10. Generic directed graph</a></div></details>
+<details class="sidebar-group" open><summary>Core APIs &amp; rules<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="#core-apis">Core functionalities &amp; APIs</a>
+<a href="#pitfalls">Rules of thumb &amp; pitfalls</a>
+<a href="#summary">Next steps</a></div></details></nav></div></aside>
+
+  <main id="main-content" tabindex="-1">
+    <article class="prose" data-doc-article>
+      <header class="page-header">
+        <h1>Arda Infra Usage Guide</h1>
+        <p>A practical, human-readable handbook for using <code>Source/ArdaInfra</code> in C++ today — with copyable code samples for every layer and a quick map of core functionalities and APIs.</p>
+      </header>
+
+      <section id="objectives">
+        <h2>What Arda Infra is — and which layer to pick</h2>
+        <p><strong>Arda Infra</strong> is the foundation of Ardashir: six C++17 libraries under <code>Source/ArdaInfra/</code> that let you run portable graphics, compute, CUDA/CiG kernels, and compiled neural models on Direct3D 12 and Vulkan without writing per-API boilerplate.</p>
+        <p>You do not have to learn every subsystem to get started. Pick the highest layer that matches what you are building:</p>
+        <figure>
+          <img src="assets/arda-infra-layers.svg" alt="Layered diagram of ArdaInfra showing ArdaDependencyGraph and ArdaNativeCompute above ArdaBackend RHI, ArdaMath, and ArdaGraph, backed by D3D12, Vulkan, CUDA, NVAPI, and external host providers.">
+          <figcaption>Most GPU applications start with <strong>ArdaBackend</strong> (device setup) + <strong>ArdaDependencyGraph</strong> (work orchestration). Drop down to direct RHI or <strong>ArdaNativeCompute</strong> only when you need manual command control or custom native kernels.</figcaption>
+        </figure>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>If you want to...</th>
+                <th>Use this module</th>
+                <th>CMake target</th>
+                <th>Main header</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Build a multi-pass renderer or GPU compute pipeline with automatic barriers, memory aliasing, and cross-frame caching</td>
+                <td><strong>ArdaDependencyGraph</strong></td>
+                <td><code>Ardashir::ArdaDependencyGraph</code></td>
+                <td><code>#include "ArdaDependencyGraph.h"</code></td>
+              </tr>
+              <tr>
+                <td>Initialize D3D12/Vulkan, adopt a host engine device, present to a window, or record manual GPU command lists</td>
+                <td><strong>ArdaBackend</strong></td>
+                <td><code>Ardashir::ArdaBackend</code></td>
+                <td><code>#include "ArdaBackend.h"</code></td>
+              </tr>
+              <tr>
+                <td>Dynamically load compute Runtime Extensions (CUDA, CiG, NVAPI, ...) and Kernel Extensions with Single-Source-of-Truth operands and automatic HLSL/SPIR-V fallback</td>
+                <td><strong>ArdaNativeCompute</strong></td>
+                <td><code>Ardashir::ArdaNativeCompute</code></td>
+                <td><code>#include "NativeCompute/ArdaNativeCompute.h"</code></td>
+              </tr>
+              <tr>
+                <td>Build camera matrices, reversed-Z projections, normal transforms, and HLSL/ray-tracing upload structs</td>
+                <td><strong>ArdaMath</strong></td>
+                <td><code>Ardashir::ArdaMath</code></td>
+                <td><code>#include "ArdaMath.h"</code></td>
+              </tr>
+              <tr>
+                <td>Store a general-purpose directed graph with safe generational handles, snapshots, and cycle-detecting topological sort</td>
+                <td><strong>ArdaGraph</strong></td>
+                <td><code>Ardashir::ArdaGraph</code></td>
+                <td><code>#include "ArdaGraph.h"</code></td>
+              </tr>
+              <tr>
+                <td>Select concrete graphics/compute provider binaries (D3D12, Vulkan, CUDA/CiG, NVAPI) at build time</td>
+                <td><strong>ArdaBackendImpls</strong></td>
+                <td>Linked automatically via root CMake options</td>
+                <td>Provider headers only when extending providers</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="setup">
+        <h2>CMake &amp; header setup</h2>
+        <p>Ardashir is consumed directly from source via <code>add_subdirectory</code> (there is no installed <code>find_package(Ardashir)</code> package). Linking <code>Ardashir::ArdaDependencyGraph</code> transitively brings in <code>ArdaBackend</code> and <code>ArdaGraph</code>; add <code>Ardashir::ArdaMath</code> when you need CPU camera/matrix math.</p>
+        <pre><code class="language-cmake">add_executable(MyApp main.cpp)
+target_compile_features(MyApp PRIVATE cxx_std_17)
+target_link_libraries(MyApp PRIVATE
+    Ardashir::ArdaDependencyGraph   # Includes ArdaBackend + ArdaGraph + DefaultNodes
+    Ardashir::ArdaMath              # Eigen-backed camera, projection, and HLSL packing
+)
+
+# Root CMake configure options select which concrete providers are linked in:
+#   -DARDASHIR_BACKEND_VULKAN=ON
+#   -DARDASHIR_BACKEND_D3D12=ON    (Windows)
+#   -DARDASHIR_ENABLE_CUDA=ON      (optional CUDA / CiG provider)</code></pre>
+        <p>All public types live in <code>namespace arda</code>. Operations that can fail return either <a href="../ArdaBackend/api-reference.html#api-arda-rhi-fardarhistatus-a19f9625"><code>FArdaRHIStatus</code></a> or <a href="../ArdaBackend/api-reference.html#api-arda-rhi-tardarhiresult-3000786e"><code>TArdaRHIResult&lt;T&gt;</code></a> (with <code>.mValue</code> and <code>.mStatus</code>), both convertible to <code>bool</code>.</p>
+      </section>
+
+      <section id="sample-backend">
+        <h2>1. Start the GPU backend &amp; query features</h2>
+        <p>Every GPU program starts with three calls: configure, initialize, and fetch the device. Choose <strong>either</strong> headless initialization (<code>InitializeBackend</code>) <strong>or</strong> windowed presentation (<code>InitializeBackendForPresentation</code>) — never both in the same session.</p>
+
+        <h3>Headless startup (compute, offscreen rendering, tests)</h3>
+        <pre><code class="language-cpp">#include "ArdaBackend.h"
+#include &lt;cstdio&gt;
+
+int main()
+{
+    using namespace arda;
+
+    // 1. Optional: map virtual shader roots before initializing the backend.
+    // (void)AddShaderSourceDirectory("Shaders", "/MyApp");
+
+    // 2. Configure the backend. Leave mBackendName empty for the default module,
+    //    or pin "native-vulkan" / "native-d3d12".
+    FArdaBackendConfiguration Config;
+    Config.mBackendName = "native-vulkan";
+    Config.mbEnableValidation = true;
+    Config.mShaderCompilationMode = EArdaShaderCompilationMode::OnDemand;
+    Config.mRequiredFeatures.Require("queue.graphics");
+
+    if (!ConfigureBackend(Config) || !InitializeBackend())
+    {
+        std::fprintf(stderr, "Backend init failed: %s\n", GetBackendError().c_str());
+        return 1;
+    }
+
+    // 3. Retain the RHI device and inspect optional capabilities cleanly.
+    FArdaRHIDeviceRef Device = GetDevice();
+    const auto Features = Device-&gt;GetFeatures();
+    const bool bHasRayTracing = Features-&gt;Supports("ray-tracing.pipeline");
+    const bool bHasCuda = Features-&gt;Supports("native-compute.cuda");
+    std::printf("Module=%s RT=%d CUDA=%d\n", GetBackendModuleName(), bHasRayTracing, bHasCuda);
+
+    // ... create graphs or RHI resources using Device ...
+
+    // 4. Release every device, swap-chain, graph, and resource ref BEFORE shutdown.
+    Device.Reset();
+    ShutdownBackend();
+    return 0;
+}</code></pre>
+
+        <h3>Optional: pick a specific GPU adapter or open a window swap chain</h3>
+        <pre><code class="language-cpp">// Pick a specific physical GPU before InitializeBackend():
+if (auto Adapters = EnumerateAdapters("native-vulkan"); Adapters &amp;&amp; !Adapters.mValue.empty())
+{
+    Config.mAdapters.push_back(Adapters.mValue[0].mId);
+}
+
+// Or initialize WITH a window swap chain (replaces InitializeBackend()):
+// Implement IArdaWindowSurface (or reuse FArdaExampleGlfwWindow from ArdaTests).
+eastl::unique_ptr&lt;IArdaSwapChain&gt; SwapChain;
+const EArdaInitializeResult Init =
+    InitializeBackendForPresentation(MyWindowSurface, 1280, 720, SwapChain);
+if (Init != EArdaInitializeResult::Success)
+{
+    std::fprintf(stderr, "Presentation init failed: %s\n", GetBackendError().c_str());
+    return 1;
+}
+// Destroy SwapChain.reset() BEFORE calling ShutdownBackend().</code></pre>
+
+        <h3>Optional: adopt an existing engine device (Unreal / custom host)</h3>
+        <p>When a host engine already owns the D3D12 or Vulkan device and swap chain, implement <a href="../ArdaBackend/api-reference.html#api-arda-backend-iardaexternaldeviceprovider-f1c0d75e"><code>IArdaExternalDeviceProvider</code></a>, register it before startup, set <code>Config.mDeviceSource = EArdaDeviceSource::ExternalProvider</code>, and call headless <code>InitializeBackend()</code>.</p>
+      </section>
+
+      <section id="sample-first-graph">
+        <h2>2. Your first GPU workload with ArdaDependencyGraph</h2>
+        <p>The easiest way to run GPU work in Arda Infra is <a href="../ArdaRDG/api-reference.html#api-arda-fardadependencygraph-13a36d32"><code>FArdaDependencyGraph</code></a>. You describe <strong>what</strong> runs on logical resource variables inside a scoped <a href="../ArdaRDG/api-reference.html#api-arda-fardagraphedit-51647141"><code>FArdaGraphEdit</code></a>; ArdaInductor derives barriers, usage flags, queue schedules, and memory aliasing automatically.</p>
+        <pre><code class="language-cpp">#include "ArdaDependencyGraph.h"
+#include &lt;cstring&gt;
+
+arda::FArdaRHIStatus RunClearAndReadback(arda::FArdaRHIDeviceRef Device)
+{
+    using namespace arda;
+
+    FArdaDependencyGraph Graph(Device);
+
+    // 1. Open an authoring edit and declare resources + operations.
+    eastl::shared_ptr&lt;eastl::vector&lt;uint8_t&gt;&gt; ReadbackBytes;
+    {
+        FArdaGraphEdit Edit(Graph);
+
+        // mUsage defaults to EArdaRHIBufferUsage::AutoDeduction:
+        // compilation automatically deduces UnorderedAccess from Clear().
+        FArdaRHIBufferDesc Desc;
+        Desc.mByteSize = 64 * sizeof(uint32_t);
+
+        const auto Buffer = AllocateBuffer(Edit, Desc, "Numbers");
+        Clear(Edit, Buffer, 7u);                        // Fill 64 uint32s with 7
+        const auto Copied = Clone(Edit, Buffer);        // Copy into a freshly inferred buffer
+        ReadbackBytes = Readback(Edit, Copied);         // Side effect: keeps Clear + Clone live
+
+        // Check once on Commit(); any earlier authoring error is captured automatically.
+        if (auto Status = Edit.Commit(); !Status)
+            return Status;
+    }
+
+    // 2. Compile once (selects or builds a persistent executable revision).
+    if (auto Status = Graph.Compile(); !Status)
+        return Status;
+
+    // 3. Replay the compiled graph across frames (GPU storage materializes on first run).
+    for (int Frame = 0; Frame &lt; 3; ++Frame)
+    {
+        // Synchronous convenience call: submits work and waits for completion.
+        auto Result = Graph.Execute();
+        if (!Result.mStatus)
+            return Result.mStatus;
+
+        uint32_t FirstWord = 0;
+        std::memcpy(&amp;FirstWord, ReadbackBytes-&gt;data(), sizeof(FirstWord));
+        // FirstWord == 7
+    }
+
+    // Asynchronous alternative (for overlapping CPU work with GPU execution):
+    auto Ticket = Graph.Submit();
+    if (!Ticket)
+        return Ticket.mStatus;
+    // ... do CPU work while GPU runs; optionally poll Graph.IsComplete(Ticket.mValue) ...
+    auto AsyncResult = Graph.Wait(Ticket.mValue);
+    return AsyncResult.mStatus;
+}</code></pre>
+
+        <aside class="callout">
+          <h3>Re-editing per frame without losing compilation cache hits</h3>
+          <p>After <code>Execute()</code> or <code>Submit()</code>, the next <code>FArdaGraphEdit</code> starts empty — simply record the active passes for the new frame (no need to manually delete omitted nodes). Matching constructions reuse one of the cached revisions automatically. If you rebuild a graph with readback every frame, allocate the output sink once (<code>auto Sink = eastl::make_shared&lt;eastl::vector&lt;uint8_t&gt;&gt;()</code>) and call <code>ReadbackBuffer(Edit, {Copied, Sink})</code> so the sink identity stays stable and hits the revision cache.</p>
+        </aside>
+      </section>
+
+      <section id="sample-custom-compute">
+        <h2>3. Write and invoke a custom compute shader node</h2>
+        <p>A custom graph operation pairs a global shader (with C++ parameter reflection) and a zero-virtual CRTP node class derived from <a href="../ArdaRDG/api-reference.html#api-arda-tardanodedefinition-14a1939c"><code>TArdaNodeDefinition</code></a>. The parameter macros declare resource dependencies and shader bindings in one place, so you never manually build binding sets or barriers.</p>
+
+        <h3>Header: declare shader, parameters, and callable node (<code>FillValueNode.h</code>)</h3>
+        <pre><code class="language-cpp">#pragma once
+#include "RHI/Shaders/ArdaShaderType.h"
+#include "Graph/Node/ArdaNodeDefinition.h"
+
+namespace arda
+{
+    // 1. Shader parameter ABI matching your HLSL registers.
+    class FArdaFillValueShader final : public FArdaGlobalShader
+    {
+    public:
+        ARDA_BEGIN_SHADER_PARAMETER_STRUCT(FArdaParameters)
+            ARDA_SHADER_PUSH_CONSTANTS(uint32_t, mValue, 0, 0, EArdaRHIShaderStage::Compute)
+            ARDA_SHADER_BUFFER_UAV(mOutput, 0, 0, EArdaRHIShaderStage::Compute)
+        ARDA_END_SHADER_PARAMETER_STRUCT()
+        ARDA_DECLARE_GLOBAL_SHADER(FArdaFillValueShader);
+    };
+
+    // 2. Node parameter schema: connects graph resources directly to shader bindings.
+    ARDA_BEGIN_NODE_PARAMETER_STRUCT(FArdaFillValueParameters)
+        ARDA_NODE_SHADER_BUFFER(mOutput, FArdaFillValueShader::FArdaParameters, mOutput)
+        ARDA_NODE_PARAMETER_WITH_DEFAULT(uint32_t, mValue, 0)
+    ARDA_END_NODE_PARAMETER_STRUCT()
+
+    // 3. CRTP node class.
+    class FArdaFillValueNode final
+        : public TArdaNodeDefinition&lt;FArdaFillValueNode, FArdaFillValueParameters, EArdaNodeType::Compute&gt;
+    {
+    public:
+        struct FArdaState;
+        static FArdaDependencyNodeMetadata GetMetadata();
+        static FArdaRHIStatus DeclareResources(FArdaDependencyResourceContext&amp; C, FArdaParameters&amp; P);
+        static TArdaRHIResult&lt;eastl::shared_ptr&lt;const FArdaState&gt;&gt; Prepare(FArdaRHIDeviceRef Device);
+        static FArdaDependencyNodeDesc Describe(const FArdaParameters&amp; P, const FArdaState&amp; State);
+        static FArdaRHIStatus Record(FArdaDependencyExecutionContext&amp; C,
+            const FArdaParameters&amp; P, const FArdaState&amp; State, FArdaInstanceState&amp; Instance);
+    };
+
+    // 4. Publish FillValue(Edit, ...) as a clean callable in namespace arda.
+    ARDA_DECLARE_GRAPH_NODE(FArdaFillValueNode, FillValue);
+}</code></pre>
+
+        <h3>Implementation &amp; usage (<code>FillValueNode.cpp</code>)</h3>
+        <pre><code class="language-cpp">#include "FillValueNode.h"
+#include "RHI/Shaders/ArdaGlobalShaderMap.h"
+#include &lt;cstring&gt;
+
+namespace arda
+{
+    ARDA_DEFINE_GRAPH_NODE(FArdaFillValueNode, FillValue);
+    ARDA_IMPLEMENT_GLOBAL_SHADER(FArdaFillValueShader,
+        "/MyApp/FillValue.hlsl", "FillValueCS", "MainCS", EArdaRHIShaderStage::Compute)
+
+    struct FArdaFillValueNode::FArdaState
+    {
+        FArdaGlobalShaderMap mShaders;
+        eastl::shared_ptr&lt;const FArdaInductorPipelineConfiguration&gt; mConfig;
+    };
+
+    FArdaDependencyNodeMetadata FArdaFillValueNode::GetMetadata() { return {"myapp.fill-value", 1}; }
+
+    // Allocate an owned output buffer automatically if the caller leaves P.mOutput empty.
+    FArdaRHIStatus FArdaFillValueNode::DeclareResources(FArdaDependencyResourceContext&amp; C, FArdaParameters&amp; P)
+    {
+        FArdaRHIBufferDesc Desc;
+        Desc.mByteSize = Desc.mStructureStride = sizeof(uint32_t);
+        Desc.mUsage = EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::UnorderedAccess;
+        return C.Buffer(P.mOutput, "Output", Desc);
+    }
+
+    TArdaRHIResult&lt;eastl::shared_ptr&lt;const FArdaFillValueNode::FArdaState&gt;&gt;
+    FArdaFillValueNode::Prepare(FArdaRHIDeviceRef Device)
+    {
+        auto State = eastl::make_shared&lt;FArdaState&gt;();
+        if (!State-&gt;mShaders.Initialize(Device))
+            return {{}, FArdaRHIStatus::Error(EArdaRHIResult::InvalidState, "Shader map init failed.")};
+        const auto* Shader = State-&gt;mShaders.Find(FArdaFillValueShader::GetStaticType());
+        if (!Shader)
+            return {{}, FArdaRHIStatus::Error(EArdaRHIResult::InvalidState, "Shader lookup failed.")};
+
+        auto Config = eastl::make_shared&lt;FArdaInductorPipelineConfiguration&gt;();
+        Config-&gt;mKind = EArdaPipelineStateKind::Compute;
+        Config-&gt;mCompute = FArdaComputePipelineStateInitializer::FromGlobalShader(*Shader, "FillValue");
+        State-&gt;mConfig = eastl::move(Config);
+        return {eastl::move(State), {}};
+    }
+
+    FArdaDependencyNodeDesc FArdaFillValueNode::Describe(const FArdaParameters&amp; P, const FArdaState&amp; State)
+    {
+        FArdaDependencyNodeDesc Desc;
+        FArdaDependencyShaderValue Push{"mValue", {}};
+        Push.mBytes.resize(sizeof(P.mValue));
+        std::memcpy(Push.mBytes.data(), &amp;P.mValue, sizeof(P.mValue));
+        Desc.BindShader&lt;FArdaFillValueShader::FArdaParameters&gt;({}, "default", {Push});
+        Desc.mPipelines = {{"default", 0, EArdaPipelineStateKind::Compute, {}, State.mConfig}};
+        return Desc;
+    }
+
+    FArdaRHIStatus FArdaFillValueNode::Record(FArdaDependencyExecutionContext&amp; C,
+        const FArdaParameters&amp;, const FArdaState&amp;, FArdaInstanceState&amp;)
+    {
+        // Inductor has already transitioned resources and prepared pipeline + binding sets + push constants.
+        if (auto S = C.SetComputeState(); !S)
+            return S;
+        C.GetCommands().Dispatch(1, 1, 1);
+        return {};
+    }
+}
+
+// Calling the node in any FArdaGraphEdit:
+//   const auto Out = FillValue(Edit, {{}, 123}).GetBuffer("Output");
+//   const auto Bytes = Readback(Edit, Out);</code></pre>
+      </section>
+
+      <section id="sample-graphics">
+        <h2>4. Compose a graphics render pass &amp; present to a window</h2>
+        <p>Graphics pipelines can be authored either as a single <code>EArdaNodeType::Graphics</code> pass (like <code>TerrainDraw</code> in <code>ARDGExample</code>) or as composable stage nodes (<code>Vertex</code>, <code>Raster</code>, <code>Pixel</code>) connected through typed logical values (<code>FArdaGraphVertices</code>, <code>FArdaGraphFragments</code>) so ArdaInductor fuses them into one native graphics PSO with zero intermediate memory.</p>
+        <pre><code class="language-cpp">// Frame rendering loop using one cached FArdaDependencyGraph per swap-chain backbuffer:
+// (Pattern from Source/ArdaTests/RHITest/Private/ArdaTriangleRenderer.cpp)
+bool RenderPresentedFrame(IArdaSwapChain&amp; SwapChain,
+    FArdaRHIDeviceRef Device,
+    FArdaRHIBufferRef VertexBuffer,
+    FArdaRHIBufferRef IndexBuffer,
+    FArdaDependencyGraph&amp; GraphForImage)
+{
+    using namespace arda;
+
+    FArdaRHIFramebufferRef Framebuffer;
+    if (!SwapChain.AcquireFrame(Framebuffer))
+        return false;
+    const FArdaRHITextureRef BackBuffer = Framebuffer-&gt;GetDesc().mColorAttachments[0].mTexture;
+
+    // Author &amp; compile once (or re-author each frame; identical constructions hit the revision cache).
+    {
+        FArdaGraphEdit Edit(GraphForImage);
+        const auto Color   = BindTexture(Edit, BackBuffer, "Swap-chain color");
+        const auto Verts   = BindBuffer(Edit, VertexBuffer, "Vertices");
+        const auto Indices = BindBuffer(Edit, IndexBuffer, "Indices");
+
+        // Typed stage composition: Vertex -&gt; Raster -&gt; Pixel fuse into one graphics draw.
+        const auto VertexOut = TriangleVS(Edit, Verts, Indices);
+        const auto Fragments = TriangleRasterize(Edit, VertexOut, SwapChain.GetWidth(), SwapChain.GetHeight());
+        TrianglePS(Edit, Fragments, Color);
+
+        if (!Edit.Commit() || !GraphForImage.Compile())
+            return false;
+    }
+
+    // PrepareSubmit -&gt; Execute -&gt; Present is the required swap-chain order.
+    SwapChain.PrepareSubmit();
+    if (!GraphForImage.Execute().mStatus)
+        return false;
+
+    return SwapChain.Present();
+}
+
+// On window resize: release every graph holding swap-chain textures BEFORE calling SwapChain.Resize().
+//   CachedFrameGraphs.clear();
+//   SwapChain.Resize(NewWidth, NewHeight);</code></pre>
+      </section>
+
+      <section id="sample-direct-rhi">
+        <h2>5. Direct low-level RHI commands (without the graph)</h2>
+        <p>When you want full manual control over allocations, barriers, command lists, and submissions, call <a href="../ArdaBackend/api-reference.html#api-arda-rhi-iardarhidevice-3a07bb85"><code>IArdaRHIDevice</code></a> and <a href="../ArdaBackend/api-reference.html#api-arda-rhi-iardarhicommandlist-a83aba52"><code>IArdaRHICommandList</code></a> directly. Remember: direct RHI calls require <strong>concrete</strong> <code>mUsage</code> flags (never <code>AutoDeduction</code>) and explicit barriers.</p>
+        <pre><code class="language-cpp">#include "ArdaBackend.h"
+#include "RHI/Scheduling/ArdaRHICommandList.h"
+
+arda::FArdaRHIStatus DirectRhiBufferRoundTrip(arda::FArdaRHIDeviceRef Device)
+{
+    using namespace arda;
+
+    // 1. Create a GPU buffer with explicit concrete usage flags.
+    FArdaRHIBufferDesc Desc;
+    Desc.mByteSize = 16;
+    Desc.mUsage = EArdaRHIBufferUsage::UnorderedAccess | EArdaRHIBufferUsage::ShaderResource;
+    Desc.mDebugName = "DirectBuffer";
+    auto Buffer = Device-&gt;CreateBuffer(Desc);
+    if (!Buffer)
+        return Buffer.mStatus;
+
+    // 2. Create and open a command list on the graphics (or compute/copy) queue.
+    auto Cmd = Device-&gt;CreateCommandList(EArdaRHIQueueType::Graphics);
+    if (!Cmd)
+        return Cmd.mStatus;
+
+    const uint32_t Input[4] = {10, 20, 30, 40};
+    eastl::vector&lt;uint8_t&gt; OutputBytes;
+
+    if (auto S = Cmd.mValue-&gt;Open(); !S) return S;
+    if (auto S = Cmd.mValue-&gt;WriteBuffer(*Buffer.mValue, Input, sizeof(Input)); !S) return S;
+    if (auto S = Cmd.mValue-&gt;SetBufferState(*Buffer.mValue, EArdaRHIResourceState::CopySource); !S) return S;
+    Cmd.mValue-&gt;CommitBarriers();
+    if (auto S = Cmd.mValue-&gt;CopyBufferDeviceToHost(*Buffer.mValue, OutputBytes); !S) return S;
+    if (auto S = Cmd.mValue-&gt;Close(); !S) return S;
+
+    // 3. Submit and wait for the specific submission token.
+    auto Submission = Device-&gt;ExecuteCommandList(Cmd.mValue);
+    if (!Submission)
+        return Submission.mStatus;
+    return Device-&gt;WaitForSubmission(Submission.mValue);
+}</code></pre>
+      </section>
+
+      <section id="sample-native-compute">
+        <h2>6. Dynamic Runtime Extensions, Kernel Extensions &amp; shader fallback</h2>
+        <p><a href="../ArdaNativeCompute/index.html">ArdaNativeCompute</a> separates compute <strong>Runtime Extensions</strong> (<code>"cuda"</code>, <code>"cuda-in-graphics"</code>, <code>"nvapi"</code>, ROCm, CoreML, ...) from <strong>Kernel / Operator Extensions</strong> behind pure C-ABI shared libraries (<code>.dll</code> / <code>.so</code> / <code>.dylib</code>). Each Single-Source-of-Truth <a href="../ArdaNativeCompute/api-reference.html#api-arda-fardacomputeoperand-9e1383d2"><code>FArdaComputeOperand</code></a> declares its required runtime ID(s), required kernel ID, resource slots, ABI layout, and optional portable shader fallback. At preparation time, <a href="../ArdaNativeCompute/api-reference.html#api-arda-getardanativecompute-b61ce640"><code>GetArdaNativeCompute()</code></a> selects the best supported runtime + architecture binary or falls back cleanly to a portable compute shader.</p>
+
+        <h3>Load extensions dynamically and run directly or inside a dependency graph</h3>
+        <pre><code class="language-cpp">#include "ArdaBackend.h"
+#include "ArdaDependencyGraph.h"
+#include "NativeCompute/ArdaNativeCompute.h"
+
+struct alignas(8) FArdaFillParams
+{
+    uint64_t mOutput = 0;   // Patched automatically with the GPU device address
+    uint32_t mBase = 0;
+    uint32_t mPadding = 0;
+};
+
+arda::FArdaRHIStatus RunDynamicKernel(arda::FArdaRHIDeviceRef Device,
+    const std::filesystem::path&amp; KernelExtPath)
+{
+    using namespace arda;
+    auto&amp; Compute = GetArdaNativeCompute();
+
+    // 1. Built-in Runtime Extensions (CUDA, CiG, NVAPI) auto-discover from ComputeExtensions/Runtimes/.
+    //    Load a dynamic Kernel Extension (.dll / .so) and register a Single-Source-of-Truth Operand in 1 line:
+    if (auto Ext = Compute.LoadKernel(KernelExtPath); !Ext) return Ext.mStatus;
+    if (auto Reg = Compute.RegisterOperandFromKernel("Example.CiG.Fill", {"cuda-in-graphics", "cuda"}); !Reg)
+        return Reg;
+
+    // 2. Build an invocation fluently and record onto an open command list in 1 call:
+    FArdaRHIBufferDesc Desc;
+    Desc.mByteSize = 8 * sizeof(uint32_t);
+    Desc.mUsage = EArdaRHIBufferUsage::UnorderedAccess | EArdaRHIBufferUsage::ShaderResource;
+    auto Buf = Device-&gt;CreateBuffer(Desc);
+    if (!Buf) return Buf.mStatus;
+
+    const auto Call = FArdaComputeInvocation::Create()
+                          .BindBuffer(Buf.mValue, {0, Desc.mByteSize})
+                          .SetParameters(FArdaFillParams{0, 40, 0})
+                          .SetBlock(8);
+
+    auto Cmd = Device-&gt;CreateCommandList(EArdaRHIQueueType::Graphics);
+    if (!Cmd) return Cmd.mStatus;
+    if (auto S = Cmd.mValue-&gt;Open(); !S) return S;
+    if (auto S = Cmd.mValue-&gt;SetBufferState(*Buf.mValue, EArdaRHIResourceState::UnorderedAccess); !S) return S;
+    Cmd.mValue-&gt;CommitBarriers();
+    if (auto S = Compute.Record("Example.CiG.Fill", *Cmd.mValue, Call); !S) return S;
+    if (auto S = Cmd.mValue-&gt;Close(); !S) return S;
+    if (auto Sub = Device-&gt;ExecuteCommandList(Cmd.mValue); !Sub) return Sub.mStatus;
+    return Device-&gt;WaitForIdle();
+}</code></pre>
+
+        <h3>Fluent Single-Source-of-Truth Operand with portable shader fallback &amp; graph node</h3>
+        <pre><code class="language-cpp">// Author an operand fluently with explicit required runtime(s), required kernel, and shader fallback:
+auto Operand = FArdaComputeOperand("MyApp.Filter")
+                   .RequireRuntimes({"cuda-in-graphics", "cuda"})
+                   .RequireKernel("myapp.filter.kernel", "rgba8-filter-v1")
+                   .WithFunctionalities({"image-filter"})
+                   .AddTexture("Input", EArdaComputeAccess::Read, EArdaRHIFormat::RGBA8UInt)
+                   .AddTexture("Output", EArdaComputeAccess::Write, EArdaRHIFormat::RGBA8UInt)
+                   .SetParameterLayout(sizeof(FMyParams), alignof(FMyParams))
+                   .WithShaderFallback(EArdaComputeRoute::ComputeShader, PrepareMyComputeShaderFallback);
+(void)GetArdaNativeCompute().RegisterOperand(eastl::move(Operand));
+
+// Invoke inside any FArdaGraphEdit via FArdaRuntimeNodeDesc::FromKernel + fluent parameters:
+//   auto NodeDesc = FArdaRuntimeNodeDesc::FromKernel("Example.CiG.Fill", *Kernel);
+//   FArdaRuntimeNodeDefinition::Register(NodeDesc);
+//   auto Args = FArdaRuntimeNodeParameters::Create().AddBuffer(Output).AddScalar(40u).SetBlock(8);
+//   FArdaRuntimeNodeDefinition::Invoke(Edit, "Example.CiG.Fill", eastl::move(Args), "Fill");</code></pre>
+      </section>
+
+      <section id="sample-subgraphs-archives">
+        <h2>7. Reusable subgraphs, graph archives (<code>.ardg</code>) &amp; offline compilation</h2>
+        <p>Larger renderers benefit from composing reusable building blocks, saving/loading authored graphs across runs, and decoupling preprocessing/compilation from runtime execution.</p>
+
+        <h3>Define a reusable subgraph node (expanded during preprocessing)</h3>
+        <pre><code class="language-cpp">#include "Graph/Node/ArdaNodeDefinition.h"
+#include "Graph/Node/ArdaSubgraph.h"
+
+ARDA_BEGIN_NODE_PARAMETER_STRUCT(FArdaClonePassParameters)
+    ARDA_NODE_BUFFER(mSource, EArdaDependencyAccess::Read, EArdaRHIResourceState::CopySource)
+    ARDA_NODE_BUFFER(mOutput, EArdaDependencyAccess::Write, EArdaRHIResourceState::CopyDest)
+ARDA_END_NODE_PARAMETER_STRUCT()
+
+struct FArdaCloneSubgraphNode final
+    : TArdaNodeDefinition&lt;FArdaCloneSubgraphNode, FArdaClonePassParameters, EArdaNodeType::Subgraph&gt;
+{
+    static FArdaDependencyNodeMetadata GetMetadata() { return {"myapp.clone-subgraph", 1}; }
+
+    static FArdaRHIStatus DeclareResources(FArdaDependencyResourceContext&amp; C, FArdaParameters&amp; P)
+    {
+        FArdaRHIBufferDesc Desc;
+        Desc.mByteSize = 256;
+        return C.Buffer(P.mOutput, "Destination", Desc);
+    }
+
+    // Build expands into ordinary graph edits during Preprocess() (up to 64 levels deep).
+    static FArdaRHIStatus Build(FArdaSubgraphContext&amp; Context, const FArdaParameters&amp;)
+    {
+        auto&amp; Edit = Context.GetEdit();
+        const auto Src = Context.RequestBufferInput("mSource");
+        const auto Result = Clone(Edit, Src);
+        return Context.DeclareOutput("Destination", Result);
+    }
+};
+
+ARDA_DECLARE_GRAPH_NODE(FArdaCloneSubgraphNode, CloneSubgraph);</code></pre>
+
+        <h3>Save &amp; load a portable <code>.ardg</code> archive, and compile/execute independently</h3>
+        <pre><code class="language-cpp">// Author offline (no GPU device required) using named external resource slots:
+FArdaDependencyGraph OfflineGraph;
+{
+    FArdaGraphEdit Edit(OfflineGraph);
+    FArdaRHIBufferDesc Expected;
+    Expected.mByteSize = 256;
+    Expected.mUsage = EArdaRHIBufferUsage::UnorderedAccess;
+
+    const auto Input = DeclareExternalBuffer(Edit, Expected, "InputBuffer");
+    Clear(Edit, Input, 42u);
+    Edit.Keep(Input);
+    if (auto S = Edit.Commit(); !S) return S;
+}
+if (auto S = OfflineGraph.Save("pipeline.ardg"); !S) return S;
+
+// Later (or in another process): load, bind a live GPU buffer, preprocess, compile, and execute:
+auto Loaded = FArdaDependencyGraph::Load("pipeline.ardg", Device);
+if (!Loaded) return Loaded.mStatus;
+if (auto S = Loaded.mValue-&gt;BindExternalResource("InputBuffer", MyNativeBuffer); !S) return S;
+
+// Standalone decoupled pipeline: Preprocess -&gt; FArdaInductor::Compile -&gt; FArdaGraphExecutor
+auto Preprocessed = Loaded.mValue-&gt;Preprocess();
+if (!Preprocessed) return Preprocessed.mStatus;
+
+auto Compiled = FArdaInductor::Compile(*Preprocessed.mValue, Device);
+if (!Compiled) return Compiled.mStatus;
+
+FArdaGraphExecutor Executor(eastl::move(Compiled.mValue));
+if (!Executor.GetStatus()) return Executor.GetStatus();
+return Executor.Execute().mStatus;</code></pre>
+      </section>
+
+      <section id="sample-ml-models">
+        <h2>8. Export &amp; run neural / ML models inside your render graph</h2>
+        <p>Arda compiles static PyTorch / ONNX models offline into self-contained version 4 <code>.ardagpu</code> graph descriptors (with embedded PTX kernel descriptors) and replaceable <code>.ardastate</code> weight checkpoints. At runtime, <a href="../ArdaRDG/api-reference.html#api-arda-fardagraphpackage-58658ff2"><code>FArdaGraphPackage</code></a> registers the embedded kernels into <code>FArdaComputeKernelRegistry</code> and expands the neural network directly into the same <code>FArdaGraphEdit</code> as your rendering passes — with zero PyTorch, ONNX Runtime, or TensorRT dependencies in C++.</p>
+
+        <h3>Step A — Export a PyTorch module offline (Python)</h3>
+        <pre><code class="language-python">import torch
+import arda  # Installed from Tools/ModelExport
+
+model = torch.nn.Sequential(
+    torch.nn.Conv2d(3, 8, kernel_size=3, padding=1),
+    torch.nn.ReLU(),
+    torch.nn.Conv2d(8, 3, kernel_size=1),
+).half()
+
+example_input = torch.ones(1, 3, 256, 256, dtype=torch.float16)
+result = arda.export(
+    model,
+    (example_input,),
+    "build/models/denoiser",
+    target_archs=["sm_80", "sm_86"],
+    input_names=["noisy_hdr"],
+    output_names=["denoised_hdr"],
+    name="my_denoiser",
+    verify=True,
+)
+# Produces self-contained my_denoiser.ardagpu and replaceable my_denoiser.ardastate</code></pre>
+
+        <h3>Step B — Load and invoke inside your C++ render graph</h3>
+        <pre><code class="language-cpp">#include "ArdaDependencyGraph.h"
+
+arda::FArdaRHIStatus RunModelInGraph(arda::FArdaDependencyGraph&amp; Graph,
+    arda::FArdaGraphEdit&amp; Edit,
+    const arda::FArdaGraphTensor&amp; NoisyHdrInput)
+{
+    using namespace arda;
+
+    // 1. Load descriptor (.ardagpu) and replaceable weights checkpoint (.ardastate).
+    auto Descriptor = FArdaGraphPackage::Load("my_denoiser.ardagpu");
+    if (!Descriptor) return Descriptor.mStatus;
+    auto Package = Descriptor.mValue-&gt;LoadStateDict("my_denoiser.ardastate");
+    if (!Package) return Package.mStatus;
+
+    // 2. Invoke directly inside the renderer's active FArdaGraphEdit.
+    //    Outputs not supplied in Bindings are allocated as ordinary graph buffers automatically.
+    auto Model = Package.mValue-&gt;Invoke(Edit, {{"noisy_hdr", NoisyHdrInput}}, "Denoise");
+    if (!Model) return Model.mStatus;
+
+    const FArdaGraphTensor* Denoised = Model.mValue.Find("denoised_hdr");
+    if (!Denoised)
+        return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "Missing denoised_hdr output.");
+
+    // 3. Denoised-&gt;mBuffer is an ordinary FArdaGraphBuffer — pass it to your present shader or Keep() it.
+    Edit.Keep(Denoised-&gt;mBuffer);
+    return {};
+}</code></pre>
+      </section>
+
+      <section id="sample-math">
+        <h2>9. CPU graphics math &amp; HLSL shader packing (<code>ArdaMath</code>)</h2>
+        <p><code>ArdaMath</code> wraps Eigen 5 with explicit graphics conventions: <strong>row-major storage</strong>, <strong>column-vector multiplication</strong> (<code>Clip = Projection * View * Model * Position</code>), positive-Z camera forward, and <strong>reversed device depth</strong> by default (near = <code>1.0f</code>, far = <code>0.0f</code>, clear = <code>ArdaDepthClearValue</code> with <code>Greater</code> / <code>GreaterOrEqual</code> depth test).</p>
+        <pre><code class="language-cpp">#include "ArdaMath.h"
+
+struct alignas(16) FArdaMeshConstants
+{
+    arda::FArdaShaderMatrix4f mModelToClip;   // 64 bytes -&gt; HLSL row_major float4x4
+    arda::FArdaShaderMatrix3f mNormalToWorld; // 48 bytes -&gt; HLSL row_major float3x3 (3 padded float4 rows)
+};
+
+void BuildTransforms()
+{
+    using namespace arda;
+
+    // 1. Camera matrices (reversed-Z by default; pass false as final arg for forward [0,1] depth).
+    FArdaCameraMatrices Camera;
+    Camera.mWorldToView = MakeArdaViewMatrix(
+        FArdaVector3f(0.f, 1.5f, -5.f),  // Position
+        FArdaVector3f(0.f, 0.f, 1.f),    // Forward direction
+        FArdaVector3f(0.f, 1.f, 0.f));   // World up
+    Camera.mViewToClip = MakeArdaPerspectiveProjection(1.04719755f, 16.f / 9.f, 0.1f, 1000.f);
+
+    // 2. Model &amp; inverse-transpose normal matrix (handles non-uniform scale safely).
+    FArdaModelMatrix Model = FArdaModelMatrix::Identity();
+    Model.block&lt;3, 1&gt;(0, 3) = FArdaVector3f(2.f, 0.f, 0.f);
+    Model(0, 0) = 2.f;
+
+    const FArdaNormalMatrix Normal = MakeArdaNormalMatrix(Model);
+    const FArdaMatrix4f ModelToClip = Camera.GetWorldToClip() * Model;
+
+    // 3. Pack explicitly into trivially copyable shader ABI structs before uploading to a constant buffer.
+    const FArdaMeshConstants MeshCB{
+        PackArdaShaderMatrix(ModelToClip),
+        PackArdaShaderMatrix(Normal)};
+    const FArdaShaderCameraMatrices CameraCB = PackArdaShaderCameraMatrices(Camera);
+
+    // 4. Native ray-tracing instance transform uses compact 3x4 row-major coefficients:
+    // FArdaRHIRayTracingInstanceDesc Instance;
+    // Instance.mTransform = Model.topRows&lt;3&gt;();
+}</code></pre>
+      </section>
+
+      <section id="sample-graph">
+        <h2>10. Generic directed graph container (<code>ArdaGraph</code>)</h2>
+        <p><code>ArdaGraph</code> is a standalone, graphics-free directed graph with generational node/edge handles (<code>FArdaGraphNodeHandle</code> / <code>FArdaGraphEdgeHandle</code>) that reject stale or cross-graph handles, transactional snapshot cloning, reachability queries, and deterministic Kahn topological sorting with cycle witnesses.</p>
+        <pre><code class="language-cpp">#include "ArdaGraph.h"
+#include &lt;EASTL/string.h&gt;
+
+void RunGenericDag()
+{
+    using namespace arda;
+
+    TArdaDirectedGraph&lt;eastl::string&gt; Dag;
+    const auto Load = Dag.AddNode("LoadAssets");
+    const auto Cook = Dag.AddNode("CookMeshes");
+    const auto Pack = Dag.AddNode("WriteBundle");
+
+    Dag.AddEdge(Load, Cook);
+    Dag.AddEdge(Cook, Pack);
+
+    // Edit speculatively on a snapshot; move it back only if validation succeeds.
+    auto Draft = Dag.CloneSnapshot();
+    const auto Verify = Draft.AddNode("VerifyBundle");
+    Draft.AddEdge(Pack, Verify);
+
+    const FArdaGraphTopologicalResult Order = Draft.TopologicalSort();
+    if (Order.IsAcyclic())
+    {
+        Dag = eastl::move(Draft); // Atomic commit; handles remain valid.
+        for (const FArdaGraphNodeHandle Node : Order.mOrder)
+        {
+            const eastl::string&amp; Name = Dag.TryGetNode(Node)-&gt;mPayload;
+            (void)Name;
+        }
+    }
+    else
+    {
+        // Order.mCycle contains a closed directed cycle witness (first == last).
+    }
+}</code></pre>
+      </section>
+
+      <section id="core-apis">
+        <h2>Core functionalities &amp; public APIs</h2>
+        <p>Use this map as a quick lookup table for what Arda Infra provides today. Follow the links to each module's complete searchable reference when you need full parameter contracts.</p>
+
+        <h3>ArdaBackend — device lifecycle, RHI, shaders, pipelines &amp; presentation</h3>
+        <p>Header: <code>ArdaBackend.h</code> &middot; <a href="../ArdaBackend/api-reference.html">Full ArdaBackend API reference</a></p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Functionality</th>
+                <th>Primary APIs</th>
+                <th>What it gives you</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Backend startup &amp; device selection</td>
+                <td><code>ConfigureBackend</code>, <code>EnumerateAdapters</code>, <code>InitializeBackend</code>, <code>InitializeBackendForPresentation</code>, <code>GetDevice</code>, <code>GetDevices</code>, <code>ShutdownBackend</code></td>
+                <td>Select <code>native-vulkan</code>, <code>native-d3d12</code>, or default; create single or multi-GPU devices; query errors via <code>GetBackendError()</code>.</td>
+              </tr>
+              <tr>
+                <td>Capabilities &amp; feature admission</td>
+                <td><code>GetBackendFeatures</code>, <code>Device-&gt;GetFeatures()</code>, <code>Device-&gt;GetLimits()</code>, <code>Device-&gt;QueryFormatSupport</code>, <code>Device-&gt;RequireFeatures</code></td>
+                <td>Unified string-keyed feature checks (<code>queue.graphics</code>, <code>shader.mesh</code>, <code>ray-tracing.pipeline</code>, <code>native-compute.cuda</code>, etc.).</td>
+              </tr>
+              <tr>
+                <td>GPU resources, views &amp; memory</td>
+                <td><code>CreateBuffer</code>, <code>CreateTexture</code>, <code>CreateHeap</code>, <code>CreatePlacedBuffer</code>/<code>Texture</code>, <code>CreateShaderResourceView</code>, <code>CreateUnorderedAccessView</code>, <code>CreateSampler</code>, <code>CreateAccelStruct</code>, <code>CommitReservedResource</code></td>
+                <td>Portable GPU storage, explicit heap aliasing, sparse/reserved memory, ray-tracing BLAS/TLAS, and tensor layouts (<code>MakeArdaContiguousTensorDesc</code>).</td>
+              </tr>
+              <tr>
+                <td>Shaders &amp; pipeline caches</td>
+                <td><code>AddShaderSourceDirectory</code>, <code>FArdaGlobalShader</code>, <code>ARDA_BEGIN_SHADER_PARAMETER_STRUCT</code>, <code>FArdaGlobalShaderMap</code>, <code>FArdaPipelineStateCache</code>, <code>CreateGraphicsPipeline</code>/<code>ComputePipeline</code>/<code>MeshletPipeline</code>/<code>RayTracingPipeline</code>/<code>WorkGraphPipeline</code></td>
+                <td>Virtual shader roots, on-demand/startup/load-only DXC compilation, C++ binding reflection, in-memory LRU + on-disk native PSO cache.</td>
+              </tr>
+              <tr>
+                <td>Command recording &amp; sync</td>
+                <td><code>CreateCommandList</code>, <code>Open</code>/<code>Close</code>, <code>SetBufferState</code>/<code>SetTextureState</code>, <code>CommitBarriers</code>, <code>WriteBuffer</code>, <code>CopyBuffer*</code>, <code>SetGraphicsState</code>/<code>SetComputeState</code>, <code>Draw*</code>/<code>Dispatch*</code>, <code>ExecuteCommandList</code>, <code>WaitForSubmission</code>, <code>QueueWait</code>, <code>CreateGpuFence</code>/<code>TimerQuery</code></td>
+                <td>Explicit multi-queue command lists (Graphics, Compute, Copy), sync/async CPU transfers, cross-queue waits, fences, and timestamps.</td>
+              </tr>
+              <tr>
+                <td>Window presentation &amp; external interop</td>
+                <td><code>IArdaWindowSurface</code>, <code>IArdaSwapChain</code> (<code>AcquireFrame</code>, <code>PrepareSubmit</code>, <code>Present</code>, <code>Resize</code>), <code>RegisterExternalDeviceProvider</code>, <code>RegisterExternalResourceProvider</code>, <code>ImportNativeBuffer</code>/<code>Texture</code></td>
+                <td>Platform-neutral window swap chain without leaking native types, plus adopting host engine D3D12/Vulkan devices and textures.</td>
+              </tr>
+              <tr>
+                <td>Safe file operations &amp; diagnostics</td>
+                <td><code>arda::fileops::ReadBinaryFile</code>, <code>AtomicWrite</code>, <code>PublishFilesTransaction</code>, <code>Device-&gt;CaptureDiagnosticSnapshot()</code></td>
+                <td>Bounded binary/text reads, crash-safe atomic cache writes, and GPU fault/queue snapshots.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>ArdaDependencyGraph — persistent graphs, custom nodes, inductor &amp; ML packages</h3>
+        <p>Header: <code>ArdaDependencyGraph.h</code> &middot; <a href="../ArdaRDG/api-reference.html">Full ArdaDependencyGraph API reference</a></p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Functionality</th>
+                <th>Primary APIs</th>
+                <th>What it gives you</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Graph lifecycle &amp; execution</td>
+                <td><code>FArdaDependencyGraph</code>, <code>FArdaGraphEdit</code> (<code>Commit</code>, <code>Cancel</code>, <code>Keep</code>, <code>Order</code>, <code>SetOptions</code>), <code>Compile</code>, <code>Execute</code>, <code>Submit</code>, <code>Wait</code>, <code>IsComplete</code></td>
+                <td>Transactional edits, persistent revision caching (default 4 revisions), lazy materialization on first submit, and sync/async frame tickets.</td>
+              </tr>
+              <tr>
+                <td>Resource variables &amp; built-in ops</td>
+                <td><code>AllocateBuffer</code>, <code>AllocateInitializedBuffer</code>, <code>AllocateTexture</code>, <code>BindBuffer</code>/<code>Texture</code>/<code>AccelerationStructure</code>, <code>DeclareExternal*</code>, <code>Upload</code>, <code>Clear</code>, <code>CopyTo</code>, <code>Clone</code>, <code>Readback</code>, <code>SyncNode</code></td>
+                <td>Typed resource handles with automatic usage deduction (<code>AutoDeduction</code>), one-time initialized constant/weight buffers, and built-in transfer/clear/readback nodes.</td>
+              </tr>
+              <tr>
+                <td>Custom typed &amp; stage nodes</td>
+                <td><code>TArdaNodeDefinition&lt;Node, Params, EArdaNodeType&gt;</code>, <code>ARDA_BEGIN_NODE_PARAMETER_STRUCT</code>, <code>ARDA_NODE_SHADER_BUFFER</code>/<code>TEXTURE</code>, <code>ARDA_NODE_COLOR_TARGET</code>, <code>ARDA_DECLARE_GRAPH_NODE</code>, <code>ARDA_DEFINE_GRAPH_NODE</code>, <code>FetchBuffer</code></td>
+                <td>Zero-virtual CRTP nodes for Compute, Graphics, Meshlet, RayTracing, WorkGraph, Copy, Native, individual shader stages (<code>Vertex</code>/<code>Raster</code>/<code>Pixel</code>/<code>Ray*</code>), and <code>TArdaNodeArray</code> batching.</td>
+              </tr>
+              <tr>
+                <td>Subgraphs, archives &amp; standalone compile</td>
+                <td><code>EArdaNodeType::Subgraph</code>, <code>FArdaSubgraphContext</code>, <code>Graph.Save</code>/<code>Load</code>, <code>Serialize</code>/<code>Deserialize</code>, <code>BindExternalResource</code>/<code>Value</code>, <code>Graph.Preprocess()</code>, <code>FArdaInductor::Compile</code>, <code>FArdaGraphExecutor</code></td>
+                <td>Recursive macro-like subgraphs, portable <code>.ardg</code> graph serialization without raw pointers, custom preprocess/compile rules, and decoupled offline compilation.</td>
+              </tr>
+              <tr>
+                <td>ML model packages &amp; runtime kernels</td>
+                <td><code>FArdaGraphPackage</code> (<code>Load</code>, <code>LoadStateDict</code>, <code>GetTensors</code>, <code>GetStateSlots</code>, <code>Invoke</code>), <code>FArdaRuntimeNodeDefinition</code>, Python <code>arda.export(...)</code></td>
+                <td>Run compiled PyTorch/ONNX models (<code>.ardagpu</code> + <code>.ardastate</code> + <code>.ardakernels</code>) as native operations inside your render graph.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>ArdaNativeCompute, ArdaMath &amp; ArdaGraph</h3>
+        <p><a href="../ArdaNativeCompute/api-reference.html">Full ArdaNativeCompute API reference</a> &middot; <code>ArdaMath.h</code> &middot; <code>ArdaGraph.h</code></p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Module</th>
+                <th>Primary APIs</th>
+                <th>What it gives you</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>ArdaNativeCompute</strong></td>
+                <td><code>GetArdaNativeComputeRegistry()</code>, <code>LoadPlugin</code>, <code>RegisterPlugin</code>, <code>UnloadPlugin</code>, <code>FindOperandsByFunctionality</code>, <code>FArdaNativeOperand</code>, <code>FArdaNativeResourceSlotsCreator</code>, <code>AttachOperandFallback</code>, <code>Prepare</code>, <code>FArdaNativeComputePlan::Record</code>, <code>LoadArdaNativeKernelLibrary</code></td>
+                <td>External C-ABI native compute plugins, multi-arch CUDA/CiG/NVAPI kernel selection, graphics-to-native resource handoffs, and automatic HLSL shader fallbacks.</td>
+              </tr>
+              <tr>
+                <td><strong>ArdaMath</strong></td>
+                <td><code>FArdaVector2f</code>/<code>3f</code>/<code>4f</code>, <code>FArdaMatrix3f</code>/<code>4f</code>/<code>3x4f</code>, <code>FArdaCameraMatrices</code>, <code>MakeArdaViewMatrix</code>, <code>MakeArdaPerspectiveProjection</code>, <code>MakeArdaInfinitePerspectiveProjection</code>, <code>MakeArdaOrthographicProjection</code>, <code>MakeArdaNormalMatrix</code>, <code>PackArdaShaderMatrix</code>, <code>PackArdaShaderCameraMatrices</code></td>
+                <td>Eigen 5 row-major column-vector graphics math, reversed-Z defaults (<code>ArdaDepthClearValue = 0.f</code>), and padded HLSL / ray-tracing ABI packing.</td>
+              </tr>
+              <tr>
+                <td><strong>ArdaGraph</strong></td>
+                <td><code>TArdaDirectedGraph&lt;NodePayload, EdgePayload&gt;</code>, <code>FArdaGraphNodeHandle</code>, <code>FArdaGraphEdgeHandle</code>, <code>AddNode</code>, <code>AddEdge</code>, <code>RemoveNode</code>, <code>CloneSnapshot</code>, <code>GetReachableNodes</code>, <code>IsReachable</code>, <code>TopologicalSort</code></td>
+                <td>Standalone directed graph with O(1) expected edge removal, stale-handle rejection via generations, copy-on-edit snapshots, and deterministic cycle-reporting topological sort.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="pitfalls">
+        <h2>Rules of thumb &amp; common pitfalls</h2>
+        <ul>
+          <li><strong>Always check <code>FArdaRHIStatus</code> and <code>Edit.Commit()</code>.</strong> Inside an edit, the first error latches and stops later mutations — check <code>Edit.Commit()</code> before calling <code>Graph.Compile()</code>, and check <code>Compile()</code> before <code>Execute()</code> / <code>Submit()</code>.</li>
+          <li><strong><code>AutoDeduction</code> is for graphs only.</strong> <code>FArdaRHIBufferDesc</code> and <code>FArdaRHITextureDesc</code> default to <code>AutoDeduction</code> so <code>ArdaDependencyGraph</code> can infer usage flags. When calling <code>Device-&gt;CreateBuffer</code> or <code>Device-&gt;CreateTexture</code> directly, always assign explicit concrete flags.</li>
+          <li><strong>Keep every live output reachable.</strong> ArdaInductor culls unused passes. Either attach a <code>Readback(...)</code>, write an imported target consumed outside, or call <code>Edit.Keep(Resource)</code>.</li>
+          <li><strong>Release backbuffer graphs before resizing or shutting down.</strong> Clear any <code>FArdaDependencyGraph</code> holding swap-chain textures before calling <code>SwapChain-&gt;Resize(...)</code>, and release every <code>FArdaRHIDeviceRef</code>, resource ref, graph, and <code>SwapChain</code> before <code>ShutdownBackend()</code>.</li>
+          <li><strong>Reversed-Z depth defaults in <code>ArdaMath</code>.</strong> Projection helpers map near to <code>1.0f</code> and far to <code>0.0f</code>. Pair them with clear depth <code>ArdaDepthClearValue</code> (<code>0.0f</code>) and a <code>Greater</code> / <code>GreaterOrEqual</code> depth test, or pass <code>false</code> for forward depth.</li>
+          <li><strong>Pack Eigen matrices before GPU upload.</strong> Never <code>memcpy</code> an Eigen <code>FArdaMatrix3f</code> directly into an HLSL constant buffer; use <code>PackArdaShaderMatrix(...)</code> so the three rows are padded to 16-byte alignment (48 bytes) matching HLSL <code>row_major float3x3</code>.</li>
+        </ul>
+      </section>
+
+      <section id="summary">
+        <h2>Next steps &amp; runnable examples in the repository</h2>
+        <p>Every snippet above is grounded in live, tested source targets under <code>Source/ArdaTests/</code>:</p>
+        <ul>
+          <li><strong>Minimal presented triangle (graphics stages + swap chain):</strong> <code>Source/ArdaTests/RHITest/Private/ArdaTriangleRenderer.cpp</code></li>
+          <li><strong>Multi-pass terrain renderer (compute + graphics + camera math + readback):</strong> <code>Source/ArdaTests/Examples/ARDGExample/Private/ArdaTerrainRenderer.cpp</code></li>
+          <li><strong>External CUDA / CiG native plugin (direct RHI + graph):</strong> <code>Source/ArdaTests/Examples/CiGOperand/main.cpp</code></li>
+          <li><strong>Native CUDA surface + HLSL shader fallback:</strong> <code>Source/ArdaTests/Examples/PixelSort/</code></li>
+          <li><strong>Hardware ray tracing + ML denoising (<code>.ardagpu</code> / <code>.ardastate</code>):</strong> <code>Source/ArdaTests/Examples/CornellBox/</code> and <code>Tools/ModelExport/</code></li>
+        </ul>
+        <p>When you are ready to go deeper into internals, explore the <a href="../ArdaRDG/index.html">ArdaDependencyGraph guides</a>, <a href="../ArdaBackend/quick-guide.html">ArdaBackend quick guide</a>, <a href="../ArdaNativeCompute/index.html">ArdaNativeCompute overview</a>, or <a href="../Essays/arda-graph-and-inductor.html">How Arda turns a graph into GPU work</a>.</p>
+      </section>
+    </article>
+    <nav class="page-nav" aria-label="Document navigation">
+      <a href="../index.html" rel="prev"><span class="page-nav-label"><svg class="icon icon-previous" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Previous</span><span class="page-nav-title">Ardashir documentation</span></a>
+      <a href="../ArdaRDG/getting-started.html" rel="next"><span class="page-nav-label">Next<svg class="icon icon-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span><span class="page-nav-title">Run your first graph</span></a>
+    </nav>
+  </main>
+
+  <aside class="page-outline" aria-label="Page outline"><nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ul>
+    <li><a href="#objectives">What Arda Infra is</a></li>
+    <li><a href="#setup">CMake &amp; headers</a></li>
+    <li><a href="#sample-backend">1. Start the GPU backend</a></li>
+    <li><a href="#sample-first-graph">2. First dependency graph</a></li>
+    <li><a href="#sample-custom-compute">3. Custom compute node</a></li>
+    <li><a href="#sample-graphics">4. Graphics pass &amp; window</a></li>
+    <li><a href="#sample-direct-rhi">5. Direct low-level RHI</a></li>
+    <li><a href="#sample-native-compute">6. Native plugins &amp; CUDA/CiG</a></li>
+    <li><a href="#sample-subgraphs-archives">7. Subgraphs, .ardg &amp; offline</a></li>
+    <li><a href="#sample-ml-models">8. ML model packages</a></li>
+    <li><a href="#sample-math">9. CPU math &amp; HLSL packing</a></li>
+    <li><a href="#sample-graph">10. Generic directed graph</a></li>
+    <li><a href="#core-apis">Core functionalities &amp; APIs</a></li>
+    <li><a href="#pitfalls">Rules of thumb &amp; pitfalls</a></li>
+    <li><a href="#summary">Next steps</a></li>
+  </ul></nav></aside>
+</div>
+
+<footer class="site-footer"><div class="site-footer__inner"><a class="site-brand" href="../index.html">Ardashir</a><div class="footer-group"><p>Documentation</p><a href="../index.html">Overview</a><a href="index.html">Arda Infra guide</a><a href="../ArdaRDG/getting-started.html">Getting started</a><a href="../Essays/arda-graph-and-inductor.html">Engineering essays</a></div><div class="footer-group"><p>Modules</p><a href="index.html">Arda Infra</a><a href="../ArdaBackend/index.html">GPU backend</a><a href="../ArdaRDG/index.html">Dependency graph</a><a href="../ArdaNativeCompute/index.html">Native compute</a><a href="#sample-math">ArdaMath</a><a href="#sample-graph">ArdaGraph</a><a href="../ArdaTrace/index.html">ArdaTrace</a><a href="../ArdaScene/index.html">ArdaScene</a></div><div class="footer-group"><p>Reference</p><a href="../ArdaBackend/api-reference.html">GPU backend</a><a href="../ArdaRDG/api-reference.html">Dependency graph</a><a href="../ArdaNativeCompute/api-reference.html">Native compute</a><a href="../glossary.html">Glossary</a></div></div></footer>
+
+<dialog class="doc-search" aria-label="Search documentation"><form method="dialog">
+  <div class="search-field"><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Search documentation" placeholder="Search documentation" autocomplete="off"><button type="submit" aria-label="Close search"><svg class="icon icon-close" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+  <div class="search-results" aria-live="polite"></div>
+</form></dialog>
+</body>
+</html>

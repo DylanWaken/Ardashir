@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900" role="img" aria-labelledby="title desc">
+  <title id="title">ArdaScene representation-only architecture</title>
+  <desc id="desc">Standalone and future hosted producers publish update batches into an engine-neutral scene database and immutable snapshot.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8a96a8"/>
+    </marker>
+    <style>
+      .background { fill: #0d0f12; }
+      .panel { fill: #12161d; stroke: #323c4c; stroke-width: 2; }
+      .core { fill: #151b24; stroke: #22d3ee; stroke-width: 2; }
+      .producer { fill: #201d0e; stroke: #f5e600; stroke-width: 2; }
+      .future { fill: #1b1628; stroke: #a78bfa; stroke-width: 2; stroke-dasharray: 8 6; }
+      .title { fill: #f2f5f9; font: 700 30px "Segoe UI", sans-serif; }
+      .heading { fill: #f2f5f9; font: 700 19px "Segoe UI", sans-serif; }
+      .text { fill: #c7d0dc; font: 14px "Segoe UI", sans-serif; }
+      .small { fill: #8a96a8; font: 12px "Segoe UI", sans-serif; }
+      .arrow { stroke: #8a96a8; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    </style>
+    <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+
+  <rect class="background" width="1400" height="900"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="1400" height="900" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="1399" height="899" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M1388 898 H1398 V888" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M1388 2 H1398 V12 M2 888 V898 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+  <text class="title" x="55" y="52">ArdaScene representation milestone</text>
+  <text class="small" x="55" y="78">Current scope ends at an immutable semantic snapshot; rendering and GPU realization are deferred.</text>
+
+  <rect class="panel" x="45" y="115" width="1310" height="180" rx="2"/>
+  <text class="heading" x="70" y="150">Scene producers</text>
+
+  <rect class="producer" x="90" y="180" width="440" height="80" rx="2"/>
+  <text class="heading" x="115" y="212">Standalone Ardashir producer</text>
+  <text class="text" x="115" y="238">CPU blobs, canonical layouts, semantic records</text>
+
+  <rect class="future" x="870" y="180" width="440" height="80" rx="2"/>
+  <text class="heading" x="895" y="212">Future hosted producer</text>
+  <text class="text" x="895" y="238">External identities and foreign layouts; no host types in core</text>
+
+  <rect class="core" x="440" y="345" width="520" height="105" rx="2"/>
+  <text class="heading" x="470" y="380">FArdaSceneUpdateBatch</text>
+  <text class="text" x="470" y="406">Typed add, patch, and remove commands</text>
+  <text class="small" x="470" y="428">Source-object IDs map producer identity to stable scene handles</text>
+
+  <path class="arrow" d="M 310 260 C 310 325, 500 305, 540 345"/>
+  <path class="arrow" d="M 1090 260 C 1090 325, 900 305, 860 345"/>
+
+  <rect class="panel" x="45" y="500" width="1310" height="305" rx="2"/>
+  <text class="heading" x="70" y="537">ArdaScene engine-neutral core</text>
+
+  <rect class="core" x="90" y="580" width="285" height="160" rx="2"/>
+  <text class="heading" x="115" y="615">Identity and source data</text>
+  <text class="text" x="115" y="643">Generational typed handles</text>
+  <text class="text" x="115" y="669">Owned and borrowed CPU blobs</text>
+  <text class="text" x="115" y="695">External and procedural IDs</text>
+  <text class="small" x="115" y="720">No native pointers or GPU handles</text>
+
+  <rect class="core" x="415" y="580" width="285" height="160" rx="2"/>
+  <text class="heading" x="440" y="615">Semantic records</text>
+  <text class="text" x="440" y="643">Geometry and instances</text>
+  <text class="text" x="440" y="669">Materials and lights</text>
+  <text class="text" x="440" y="695">Environments and views</text>
+  <text class="small" x="440" y="720">Layouts describe source storage</text>
+
+  <rect class="core" x="740" y="580" width="285" height="160" rx="2"/>
+  <text class="heading" x="765" y="615">FArdaSceneDatabase</text>
+  <text class="text" x="765" y="643">Mutable typed registries</text>
+  <text class="text" x="765" y="669">Atomic validation and publish</text>
+  <text class="text" x="765" y="695">Deterministic change sets</text>
+  <text class="small" x="765" y="720">Single writer, many readers</text>
+
+  <rect class="core" x="1065" y="580" width="245" height="160" rx="2"/>
+  <text class="heading" x="1090" y="615">Immutable snapshot</text>
+  <text class="text" x="1090" y="643">Dense record spans</text>
+  <text class="text" x="1090" y="669">Handle lookup tables</text>
+  <text class="text" x="1090" y="695">Epoch and change set</text>
+  <text class="small" x="1090" y="720">Complete milestone output</text>
+
+  <path class="arrow" d="M 700 450 L 700 558 L 232 558 L 232 580"/>
+  <path class="arrow" d="M 375 660 L 415 660"/>
+  <path class="arrow" d="M 700 660 L 740 660"/>
+  <path class="arrow" d="M 1025 660 L 1065 660"/>
+
+  <rect class="future" x="460" y="830" width="480" height="45" rx="2"/>
+  <text class="small" x="490" y="858">Future consumers: GPU scene, renderer, GI, Unreal integration - not current scope</text>
+</svg>

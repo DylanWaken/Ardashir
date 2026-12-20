@@ -89,21 +89,21 @@ namespace arda
 
 		template <class Node>
 		struct TArdaNodeNativeHook<Node,
-		    eastl::void_t<decltype(Node::SelectNativeExecutionMode(eastl::declval<const FArdaNativeComputeContext&>(),
+		    eastl::void_t<decltype(Node::SelectNativeExecutionMode(eastl::declval<const FArdaComputeContext&>(),
 		                      eastl::declval<eastl::string&>())),
 		        decltype(Node::PrepareNative(eastl::declval<FArdaDependencyExecutionContext&>(),
 		            eastl::declval<const typename Node::FArdaParameters&>(),
 		            eastl::declval<const typename Node::FArdaState&>(),
 		            eastl::declval<typename Node::FArdaInstanceState&>()))>>
 		    : eastl::bool_constant<eastl::is_same_v<decltype(Node::SelectNativeExecutionMode(
-		                                                eastl::declval<const FArdaNativeComputeContext&>(),
+		                                                eastl::declval<const FArdaComputeContext&>(),
 		                                                eastl::declval<eastl::string&>())),
-		                               TArdaRHIResult<EArdaNativeExecutionMode>> &&
+		                               TArdaRHIResult<EArdaComputeExecutionMode>> &&
 		          eastl::is_same_v<decltype(Node::PrepareNative(eastl::declval<FArdaDependencyExecutionContext&>(),
 		                               eastl::declval<const typename Node::FArdaParameters&>(),
 		                               eastl::declval<const typename Node::FArdaState&>(),
 		                               eastl::declval<typename Node::FArdaInstanceState&>())),
-		              TArdaRHIResult<FArdaNativeComputePlan>>>
+		              TArdaRHIResult<FArdaComputePlan>>>
 		{
 		};
 	};
@@ -558,9 +558,9 @@ namespace arda
 				if constexpr (Kind == EArdaDependencyNodeKind::Native)
 				{
 					Definition.mSelectNativeExecutionMode =
-					    [](const FArdaNativeComputeContext& Context, eastl::string& ProviderId)
+					    [](const FArdaComputeContext& Context, eastl::string& RuntimeId)
 					{
-						return Derived::SelectNativeExecutionMode(Context, ProviderId);
+						return Derived::SelectNativeExecutionMode(Context, RuntimeId);
 					};
 					Definition.mPrepareNative = [](FArdaDependencyExecutionContext& Context, const void* Value)
 					{

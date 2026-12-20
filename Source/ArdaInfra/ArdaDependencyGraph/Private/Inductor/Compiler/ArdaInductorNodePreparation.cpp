@@ -427,7 +427,7 @@ namespace arda
 						}
 						auto& Route = State.mNativeRoutes[GetArdaRHIQueueIndex(Queue)];
 						Route.mSelection =
-						    Node.mDefinition->mSelectNativeExecutionMode({Device, Queue}, Route.mProviderId);
+						    Node.mDefinition->mSelectNativeExecutionMode({Device, Queue}, Route.mRuntimeId);
 						if (Route.mSelection)
 						{
 							bAnyRouteSupported = true;

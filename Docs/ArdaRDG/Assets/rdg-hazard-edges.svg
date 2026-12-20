@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
+  <title id="title">Resource ordering with one or several writers</title>
+  <desc id="desc">With one producer a reader follows its writer regardless of attachment order. With repeated writes to one region, Write1, Read1, Write2 and Read2 execute in their attachment order and reuse the same resource. Disjoint ranges have independent producers.</desc>
+  <defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#22d3ee"/></marker>  <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+  <rect width="1200" height="720" rx="0" fill="#0d0f12"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="1200" height="720" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="1199" height="719" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M1188 718 H1198 V708" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M1188 2 H1198 V12 M2 708 V718 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+  <g font-family="system-ui,sans-serif" fill="#f2f5f9">
+    <text x="40" y="55" font-size="29" font-weight="700">The writer count matters per overlapping region</text>
+    <text x="40" y="88" font-size="17" fill="#9aa6b8">Arrows are required execution dependencies. Unrelated work may run between them.</text>
+    <rect x="40" y="115" width="1120" height="155" rx="2" fill="#151b24"/>
+    <text x="62" y="146" font-size="20" font-weight="700">One writer</text>
+    <text x="62" y="182" font-size="17" fill="#c7d0dc">Attach Read1, then Write1.</text>
+    <text x="62" y="213" font-size="17" fill="#c7d0dc">The read still consumes Write1.</text>
+    <rect x="580" y="168" width="200" height="58" rx="2" fill="#101f29" stroke="#22d3ee" stroke-width="2"/>
+    <text x="680" y="204" text-anchor="middle" font-size="20">Write1</text>
+    <path d="M792 197H850" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="864" y="168" width="200" height="58" rx="2" fill="#101f29" stroke="#22d3ee" stroke-width="2"/>
+    <text x="964" y="204" text-anchor="middle" font-size="20">Read1</text>
+    <rect x="40" y="292" width="1120" height="195" rx="2" fill="#151b24"/>
+    <text x="62" y="324" font-size="20" font-weight="700">Repeated writers on the same region: attach in the order shown</text>
+    <g fill="#101f29" stroke="#22d3ee" stroke-width="2">
+      <rect x="82" y="353" width="205" height="58" rx="2"/>
+      <rect x="362" y="353" width="205" height="58" rx="2"/>
+      <rect x="642" y="353" width="205" height="58" rx="2"/>
+      <rect x="922" y="353" width="205" height="58" rx="2"/>
+    </g>
+    <g text-anchor="middle" font-size="20">
+      <text x="184" y="389">Write1</text><text x="464" y="389">Read1</text>
+      <text x="744" y="389">Write2</text><text x="1024" y="389">Read2</text>
+    </g>
+    <g stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)">
+      <path d="M299 382H348"/><path d="M579 382H628"/><path d="M859 382H908"/>
+    </g>
+    <text x="62" y="448" font-size="17" fill="#c7d0dc">Read1 finishes before the overwrite. Read2 sees Write2. One handle, one physical graph resource.</text>
+    <rect x="40" y="509" width="1120" height="160" rx="2" fill="#151b24"/>
+    <text x="62" y="542" font-size="20" font-weight="700">Disjoint regions</text>
+    <text x="62" y="579" font-size="17" fill="#c7d0dc">A writes [0,128), B writes [128,256).</text>
+    <text x="62" y="611" font-size="17" fill="#c7d0dc">No dependency between A and B.</text>
+    <g fill="#101f29" stroke="#22d3ee" stroke-width="2">
+      <rect x="620" y="535" width="150" height="45" rx="2"/>
+      <rect x="620" y="600" width="150" height="45" rx="2"/>
+      <rect x="898" y="567" width="222" height="45" rx="2"/>
+    </g>
+    <g text-anchor="middle" font-size="19">
+      <text x="695" y="564">Write A</text><text x="695" y="629">Write B</text>
+      <text x="1009" y="596">Read [0,256)</text>
+    </g>
+    <g fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)">
+      <path d="M782 558H830L884 584"/><path d="M782 623H830L884 597"/>
+    </g>
+  </g>
+</svg>

@@ -1,5 +1,6 @@
 #include "ArdaD3D12Internal.h"
 #include "ArdaD3D12Features.h"
+#include "CUDA/ArdaCudaHostInteropAbi.h"
 
 extern "C"
 {
@@ -1710,6 +1711,7 @@ namespace arda
 {
 	bool RegisterArdaD3D12Backend()
 	{
+		EnsureArdaCudaHostInteropRegistered();
 		return RegisterBackendModule(d3d12_detail::GetD3D12Module());
 	}
 

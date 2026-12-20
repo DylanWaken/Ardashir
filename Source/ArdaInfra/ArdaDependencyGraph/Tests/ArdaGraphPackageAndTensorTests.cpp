@@ -27,7 +27,7 @@ namespace arda
 		{
 			FArdaGraphArchiveWriter Archive;
 			Archive.WriteBytes("ARDAGPU\0", 8);
-			Archive.Fields(uint32_t{3}, eastl::string("binding-validation"), uint64_t(bSharedStorage ? 1 : 2));
+			Archive.Fields(uint32_t{4}, eastl::string("binding-validation"), uint64_t(bSharedStorage ? 1 : 2));
 			Archive.Fields(eastl::string("input-storage"), uint64_t{64}, eastl::vector<uint8_t>{});
 			if (!bSharedStorage)
 			{
@@ -89,7 +89,7 @@ namespace arda
 		{
 			FArdaGraphArchiveWriter Archive;
 			Archive.WriteBytes("ARDAGPU\0", 8);
-			Archive.Fields(uint32_t{3}, eastl::string("state-test-model"), uint64_t{3});
+			Archive.Fields(uint32_t{4}, eastl::string("state-test-model"), uint64_t{3});
 			Archive.Fields(eastl::string("weights"),
 			    uint64_t{16},
 			    bEmbeddedWeights ? eastl::vector<uint8_t>(16, 11) : eastl::vector<uint8_t>{});

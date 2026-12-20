@@ -47,18 +47,19 @@ foreach(Arch IN LISTS PluginArchList)
     list(APPEND CubinOutputs "${Header}")
     string(APPEND BinaryDeclLines "#include \"ArdaPixelSort-sm${Arch}.inl\"\n")
     string(APPEND BinaryEntryLines
-        "    {\"Rows.sm${Arch}\", \"*\", \"cubin\", ${ArchNum}u, ${ExactFlag}u, \"ArdaPixelSortRows\", gArdaPixelSortSm${Arch}, sizeof(gArdaPixelSortSm${Arch}), nullptr, 0},\n"
-        "    {\"Columns.sm${Arch}\", \"*\", \"cubin\", ${ArchNum}u, ${ExactFlag}u, \"ArdaPixelSortColumns\", gArdaPixelSortSm${Arch}, sizeof(gArdaPixelSortSm${Arch}), nullptr, 0},\n")
+        "    {\"Rows.sm${Arch}\", \"*\", \"cubin\", ${ArchNum}u, ${ExactFlag}u, \"ArdaPixelSortRows\", gArdaPixelSortSm${Arch}, sizeof(gArdaPixelSortSm${Arch}), nullptr, 0u, 0u},\n"
+        "    {\"Columns.sm${Arch}\", \"*\", \"cubin\", ${ArchNum}u, ${ExactFlag}u, \"ArdaPixelSortColumns\", gArdaPixelSortSm${Arch}, sizeof(gArdaPixelSortSm${Arch}), nullptr, 0u, 0u},\n")
 endforeach()
 
 set(GeneratedTable "${CMAKE_CURRENT_BINARY_DIR}/ArdaPixelSortPluginBinaries.inl")
-file(GENERATE OUTPUT "${GeneratedTable}" CONTENT "${BinaryDeclLines}\nstatic const arda::FArdaNativePluginBinaryDescV1 gArdaPixelSortBinaries[] = {\n${BinaryEntryLines}};\n")
+file(GENERATE OUTPUT "${GeneratedTable}" CONTENT "${BinaryDeclLines}\nstatic const arda::FArdaComputeKernelBinaryDescV1 gArdaPixelSortBinaries[] = {\n${BinaryEntryLines}};\n")
 
 add_library(ArdaPixelSortPlugin SHARED
     ArdaPixelSortPlugin.cpp
     ${CubinOutputs})
 target_compile_features(ArdaPixelSortPlugin PRIVATE cxx_std_17)
 target_include_directories(ArdaPixelSortPlugin PRIVATE
+    "${ARDASHIR_ROOT}/Source/ArdaInfra/ArdaNativeCompute/Public"
     "${ARDASHIR_ROOT}/Source/ArdaInfra/ArdaBackend/Public"
     "${CMAKE_CURRENT_SOURCE_DIR}/../Public"
     "${CMAKE_CURRENT_BINARY_DIR}")

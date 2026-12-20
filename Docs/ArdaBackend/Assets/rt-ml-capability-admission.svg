@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+  <title id="title">Feature requirements</title>
+  <desc id="desc">Provider probes populate the selected device's shared feature list and RHI capabilities. Initialization checks application requirements. After startup, each renderer or ML module can check the features needed by its workload.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#425066"/></marker>
+    <style>
+      .bg{fill:#0d0f12}.panel{fill:#12161d;stroke:#364152;stroke-width:2}.gate{fill:#171c25;stroke:#38bdf8;stroke-width:2}.yes{fill:#0f221b;stroke:#34d399;stroke-width:2}.no{fill:#281318;stroke:#ff5c6c;stroke-width:2}.line{fill:none;stroke:#425066;stroke-width:3;marker-end:url(#arrow)}.dash{fill:none;stroke:#38bdf8;stroke-width:2;stroke-dasharray:7 7}.t{font:600 20px system-ui,sans-serif;fill:#f2f5f9}.s{font:15px system-ui,sans-serif;fill:#c7d0dc}.tiny{font:13px system-ui,sans-serif;fill:#9aa6b8}.accent{fill:#38bdf8}
+    </style>
+    <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+  <rect class="bg" width="1200" height="520" rx="0"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="1200" height="520" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="1199" height="519" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M1188 518 H1198 V508" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M1188 2 H1198 V12 M2 508 V518 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+  <rect class="panel" x="40" y="170" width="210" height="150" rx="2"/>
+  <text class="t" x="145" y="207" text-anchor="middle">Desktop adapter</text>
+  <text class="s" x="65" y="242">D3D12 feature queries</text><text class="s" x="65" y="268">Vulkan extension/features</text><text class="s" x="65" y="294">queue + memory topology</text>
+  <path class="line" d="M250 245 H330"/>
+  <rect class="panel" x="330" y="105" width="280" height="280" rx="2"/>
+  <text class="t" x="470" y="143" text-anchor="middle">Per-device snapshot</text>
+  <text class="s" x="355" y="181">Shared feature keys</text><text class="s" x="355" y="208">Boolean, tier, limit, flags</text><text class="s" x="355" y="262">Portable RHI capabilities</text><text class="s" x="355" y="289">AS build and compaction</text><text class="s" x="355" y="316">Local arguments, indirect rays</text><text class="s" x="355" y="343">Compute and transfer queues</text>
+  <path class="line" d="M610 190 H690"/>
+  <rect class="gate" x="690" y="120" width="250" height="140" rx="2"/>
+  <text class="t" x="815" y="158" text-anchor="middle">Startup requirements</text>
+  <text class="s" x="715" y="193">All requirements met?</text><text class="tiny" x="715" y="222">Check the key, minimum, and bits.</text>
+  <path class="line" d="M815 260 V330"/>
+  <rect class="yes" x="670" y="350" width="285" height="120" rx="2"/>
+  <text class="t" x="812" y="387" text-anchor="middle">Initialized device</text>
+  <text class="s" x="695" y="418">Each workload can check</text><text class="s" x="695" y="444">its additional requirements.</text>
+  <path class="line" d="M940 190 H1010"/>
+  <rect class="no" x="1010" y="130" width="155" height="120" rx="2"/>
+  <text class="t" x="1087" y="169" text-anchor="middle">Rejected</text>
+  <text class="s" x="1032" y="200">Unsupported</text><text class="s" x="1032" y="225">+ diagnostics</text>
+  <path class="dash" d="M470 385 V455 H670"/>
+  <text class="tiny accent" x="357" y="482">Read the device snapshot with GetBackendFeatures.</text>
+</svg>

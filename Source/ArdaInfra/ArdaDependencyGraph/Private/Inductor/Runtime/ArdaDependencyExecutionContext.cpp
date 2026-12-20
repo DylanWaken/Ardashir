@@ -111,34 +111,43 @@ namespace arda
 		return Declared;
 	}
 
-	TArdaRHIResult<FArdaNativeComputePlan> FArdaDependencyExecutionContext::PrepareNativeCompute(
-	    const FArdaNativeComputeRegistry& Registry,
+	TArdaRHIResult<FArdaComputePlan> FArdaDependencyExecutionContext::PrepareNativeCompute(
+	    const FArdaNativeCompute& Compute,
 	    const char* OperandId,
-	    const FArdaNativeInvocation& Invocation,
-	    EArdaNativeComputePreference Preference) const
+	    const FArdaComputeInvocation& Invocation,
+	    EArdaComputePreference Preference) const
 	{
-		FArdaNativeComputeContext Selection;
+		FArdaComputeContext Selection;
 		Selection.mPreference = Preference;
-		return PrepareNativeCompute(Registry, OperandId, Invocation, eastl::move(Selection));
+		return PrepareNativeCompute(Compute, OperandId, Invocation, eastl::move(Selection));
 	}
 
-	TArdaRHIResult<FArdaNativeComputePlan> FArdaDependencyExecutionContext::PrepareNativeCompute(
-	    const FArdaNativeComputeRegistry& Registry,
+	TArdaRHIResult<FArdaComputePlan> FArdaDependencyExecutionContext::PrepareNativeCompute(
+	    const FArdaNativeCompute& Compute,
 	    const char* OperandId,
-	    const FArdaNativeInvocation& Invocation,
-	    FArdaNativeComputeContext Selection) const
+	    const FArdaComputeInvocation& Invocation,
+	    FArdaComputeContext Selection) const
+	{
+		const auto Operand = Compute.FindOperand(OperandId);
+		if (!Operand)
+		{
+			return {{}, FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "Native operand is not registered.")};
+		}
+		return PrepareNativeCompute(Compute, *Operand, Invocation, eastl::move(Selection));
+	}
+
+	TArdaRHIResult<FArdaComputePlan> FArdaDependencyExecutionContext::PrepareNativeCompute(
+	    const FArdaNativeCompute& Compute,
+	    const FArdaComputeOperand& Operand,
+	    const FArdaComputeInvocation& Invocation,
+	    FArdaComputeContext Selection) const
 	{
 		if (!mGraph || !mFrame || !mPass || !mGraph->mTopology.TryGetNode(mNode))
 		{
 			return {{}, MakeArdaInductorRuntimeError("Native compute requires an active node callback.")};
 		}
-		const auto Operand = Registry.FindOperand(OperandId);
-		if (!Operand)
-		{
-			return {{}, FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, "Native operand is not registered.")};
-		}
 		const auto Declared = GetNativeResourceAccesses();
-		if (auto Status = ValidateArdaInductorNativeBindings(*Operand,
+		if (auto Status = ValidateArdaInductorNativeBindings(Operand,
 		        Invocation,
 		        Declared,
 		        EArdaInductorNativeBindingDomain::Any);
@@ -148,14 +157,12 @@ namespace arda
 		}
 		Selection.mDevice = GetDevice();
 		Selection.mQueue = GetCommands().GetQueueType();
-		return Registry.Prepare(OperandId,
+		return Compute.Prepare(Operand,
 		    Selection,
 		    Invocation,
-		    [&](EArdaNativeComputeRoute Route,
-		        const IArdaNativeKernelSource*,
-		        const eastl::vector<EArdaRHIResourceState>& RequiredStates)
+		    [&](EArdaComputeRoute Route, const char*, const eastl::vector<EArdaRHIResourceState>& RequiredStates)
 		    {
-			    auto Status = ValidateArdaInductorNativeBindings(*Operand,
+			    auto Status = ValidateArdaInductorNativeBindings(Operand,
 			        Invocation,
 			        Declared,
 			        GetArdaInductorNativeBindingDomain(Route),
@@ -168,13 +175,27 @@ namespace arda
 		    });
 	}
 
-	FArdaRHIStatus FArdaDependencyExecutionContext::RecordNativeCompute(const FArdaNativeComputeRegistry& Registry,
-	    const char* OperandId,
-	    const FArdaNativeInvocation& Invocation,
-	    EArdaNativeComputePreference Preference) const
+	TArdaRHIResult<FArdaComputePlan> FArdaDependencyExecutionContext::PrepareNativeCompute(const char* OperandId,
+	    const FArdaComputeInvocation& Invocation,
+	    EArdaComputePreference Preference) const
 	{
-		const auto Plan = PrepareNativeCompute(Registry, OperandId, Invocation, Preference);
+		return PrepareNativeCompute(GetArdaNativeCompute(), OperandId, Invocation, Preference);
+	}
+
+	FArdaRHIStatus FArdaDependencyExecutionContext::RecordNativeCompute(const FArdaNativeCompute& Compute,
+	    const char* OperandId,
+	    const FArdaComputeInvocation& Invocation,
+	    EArdaComputePreference Preference) const
+	{
+		const auto Plan = PrepareNativeCompute(Compute, OperandId, Invocation, Preference);
 		return Plan ? Plan.mValue.Record(GetCommands()) : Plan.mStatus;
+	}
+
+	FArdaRHIStatus FArdaDependencyExecutionContext::RecordNativeCompute(const char* OperandId,
+	    const FArdaComputeInvocation& Invocation,
+	    EArdaComputePreference Preference) const
+	{
+		return RecordNativeCompute(GetArdaNativeCompute(), OperandId, Invocation, Preference);
 	}
 
 	FArdaRHIStatus FArdaDependencyExecutionContext::ReadbackBuffer(FArdaDependencyResourceHandle Resource,
@@ -567,7 +588,7 @@ namespace arda
 		}
 
 		template <class GetRange>
-		bool CoversNativeRange(const FArdaNativeResourceView& Binding,
+		bool CoversNativeRange(const FArdaComputeResourceView& Binding,
 		    const eastl::vector<FArdaInductorNativeResourceAccess>& Declared,
 		    EArdaInductorNativeBindingDomain Domain,
 		    EArdaRHIResourceState Required,
@@ -602,7 +623,7 @@ namespace arda
 			return true;
 		}
 
-		FArdaRHIStatus NativeContractError(const FArdaNativeResourceView& Binding,
+		FArdaRHIStatus NativeContractError(const FArdaComputeResourceView& Binding,
 		    EArdaInductorNativeBindingDomain Domain,
 		    const char* Reason)
 		{
@@ -617,7 +638,7 @@ namespace arda
 			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidState, Message.c_str());
 		}
 
-		FArdaRHIStatus ValidateNativeBinding(const FArdaNativeResourceView& Binding,
+		FArdaRHIStatus ValidateNativeBinding(const FArdaComputeResourceView& Binding,
 		    EArdaComputeAccess Mode,
 		    const eastl::vector<FArdaInductorNativeResourceAccess>& Declared,
 		    EArdaInductorNativeBindingDomain Domain,
@@ -702,21 +723,21 @@ namespace arda
 		}
 	}
 
-	EArdaInductorNativeBindingDomain GetArdaInductorNativeBindingDomain(EArdaNativeComputeRoute Route)
+	EArdaInductorNativeBindingDomain GetArdaInductorNativeBindingDomain(EArdaComputeRoute Route)
 	{
 		switch (Route)
 		{
-		case EArdaNativeComputeRoute::ComputeShader:
+		case EArdaComputeRoute::ComputeShader:
 			return EArdaInductorNativeBindingDomain::ComputeShader;
-		case EArdaNativeComputeRoute::GraphicsShader:
+		case EArdaComputeRoute::GraphicsShader:
 			return EArdaInductorNativeBindingDomain::GraphicsShader;
-		case EArdaNativeComputeRoute::Native:
+		case EArdaComputeRoute::Native:
 		default:
 			return EArdaInductorNativeBindingDomain::Any;
 		}
 	}
 
-	bool AllowsArdaInductorNativeResourceState(EArdaNativeComputeRoute Route,
+	bool AllowsArdaInductorNativeResourceState(EArdaComputeRoute Route,
 	    EArdaComputeAccess Access,
 	    EArdaRHIResourceState Declared,
 	    EArdaRHIResourceState Required)
@@ -726,8 +747,8 @@ namespace arda
 		    (Access == EArdaComputeAccess::Read || AllowsNativeState(Declared, Required, Domain, true));
 	}
 
-	FArdaRHIStatus ValidateArdaInductorNativeBindings(const FArdaNativeOperand& Operand,
-	    const FArdaNativeInvocation& Invocation,
+	FArdaRHIStatus ValidateArdaInductorNativeBindings(const FArdaComputeOperand& Operand,
+	    const FArdaComputeInvocation& Invocation,
 	    const eastl::vector<FArdaInductorNativeResourceAccess>& Declared,
 	    EArdaInductorNativeBindingDomain Domain,
 	    const eastl::vector<EArdaRHIResourceState>& RequiredStates)

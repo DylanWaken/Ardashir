@@ -29,8 +29,8 @@ namespace arda
 	{
 		/** Structured portable backend and native-compute features and limits (for example "native-compute.cuda"). */
 		FArdaRHIFeatureRequirements mFeatures;
-		/** Native compute provider IDs (for example "cuda", "cuda-in-graphics", "nvapi") that must be supported. */
-		eastl::vector<eastl::string> mRequiredNativeProviders;
+		/** Compute Runtime Extension IDs (for example "cuda", "cuda-in-graphics", "nvapi") that must be supported. */
+		eastl::vector<eastl::string> mRequiredComputeRuntimes;
 		/** Additional named constraints, all of which must succeed; evaluated on every attachment. */
 		eastl::vector<FArdaDependencyEnvironmentRequirement> mEnvironment;
 

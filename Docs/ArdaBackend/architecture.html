@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Trace device ownership, resource lifetimes, and platform responsibilities from a renderer to its native provider.">
+  <title>Architecture | Ardashir</title>
+  <script>
+    (() => {
+      let preference = "dark";
+      try {
+        preference = localStorage.getItem("arda-theme") || preference;
+      } catch {
+        // Local files and privacy settings can disable storage.
+      }
+      const systemLight = preference === "system" && !matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = preference === "light" || systemLight ? "light" : "dark";
+    })();
+  </script>
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/glossary-data.js" defer></script>
+  <script src="../assets/backend-api.js" defer></script>
+  <script src="../assets/doc-search-index.js" defer></script>
+  <script src="../assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="site-header" id="top">
+  <a class="announcement" href="../ArdaRDG/native-compute.html"><span aria-hidden="true">//</span> Write a native compute node <svg class="icon icon-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+  <div class="site-header__bar"><div class="site-header__inner">
+    <a class="site-brand" href="../index.html" aria-label="Ardashir home">Ardashir</a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html">Docs</a><a href="../Essays/arda-graph-and-inductor.html">Essays</a><details class="nav-popover"><summary>Guides<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="index.html">GPU backend</a><a href="../ArdaRDG/index.html">Dependency graph</a><a href="../ArdaNativeCompute/index.html">Native compute</a><a href="../ArdaTrace/index.html">ArdaTrace</a><a href="../ArdaScene/index.html">ArdaScene</a></div></details><details class="nav-popover"><summary>Reference<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="api-reference.html">GPU backend</a><a href="../ArdaRDG/api-reference.html">Dependency graph</a><a href="../ArdaNativeCompute/api-reference.html">Native compute</a></div></details><a href="../glossary.html">Glossary</a></nav>
+    <div class="header-tools"><details class="section-switcher"><summary aria-label="Choose a module">Modules<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><nav aria-label="Modules"><a href="index.html">GPU backend</a>
+<a href="../ArdaRDG/index.html">Dependency graph</a>
+<a href="../ArdaNativeCompute/index.html">Native compute</a>
+<a href="../index.html#module-ardagraph">ArdaGraph</a>
+<a href="../index.html#module-ardatests">ArdaTests</a>
+<a href="../ArdaTrace/index.html">ArdaTrace</a>
+<a href="../ArdaScene/index.html">ArdaScene</a></nav></details><button type="button" class="search-toggle" data-doc-search aria-label="Search documentation" hidden><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>Ctrl K</kbd></button><div class="theme-control" hidden><button type="button" class="theme-toggle" data-theme-toggle aria-label="Change theme" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu"><svg class="icon icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg><svg class="icon icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><svg class="icon icon-system" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/></svg></button><div class="theme-menu" id="theme-menu" role="menu" aria-label="Theme" hidden><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="dark"><svg class="icon icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg>Dark</button><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="light"><svg class="icon icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>Light</button><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="system"><svg class="icon icon-system" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>System</button></div></div>
+      <details class="mobile-nav"><summary aria-label="Navigation menu"><svg class="icon icon-menu" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></summary>
+        <div class="mobile-nav-panel"><nav aria-label="Primary navigation"><a href="../index.html">Docs</a><a href="../Essays/arda-graph-and-inductor.html">Essays</a><details class="nav-popover"><summary>Guides<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="index.html">GPU backend</a><a href="../ArdaRDG/index.html">Dependency graph</a><a href="../ArdaNativeCompute/index.html">Native compute</a><a href="../ArdaTrace/index.html">ArdaTrace</a><a href="../ArdaScene/index.html">ArdaScene</a></div></details><details class="nav-popover"><summary>Reference<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="api-reference.html">GPU backend</a><a href="../ArdaRDG/api-reference.html">Dependency graph</a><a href="../ArdaNativeCompute/api-reference.html">Native compute</a></div></details><a href="../glossary.html">Glossary</a></nav><button type="button" class="search-toggle" data-doc-search aria-label="Search documentation" hidden><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>Ctrl K</kbd></button></div>
+      </details>
+    </div>
+  </div></div>
+</header>
+<nav class="mobile-docs" aria-label="Docs menu"><details class="docs-menu"><summary><svg class="icon icon-list" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zm5 0v16"/></svg><span>Docs menu</span><span aria-hidden="true">/</span><span class="current-title">Architecture</span><svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+  <div class="mobile-docs-panel"><nav class="sidebar-sections" aria-label="Documentation sections"><a href="../index.html"><svg class="icon icon-book" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H3zm18 0h-6a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h5z"/></svg>Overview</a>
+<a href="../ArdaRDG/getting-started.html" aria-current="page"><svg class="icon icon-guide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7zm-6 8v6c4 4 8 4 12 0v-6m4-3v8"/></svg>Guides</a>
+<a href="../ArdaNativeCompute/api-reference.html"><svg class="icon icon-layers" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg>Reference</a></nav><hr><nav class="sidebar-chapters" aria-label="Documentation navigation"><details class="sidebar-group" open><summary>Start here<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="index.html">Overview</a>
+<a href="getting-started.html">Getting started</a>
+<a href="quick-guide.html">Quick guide</a>
+<a href="architecture.html" aria-current="page">Architecture</a></div></details>
+<details class="sidebar-group" open><summary>Rendering hardware interface<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="backend-modules.html">Backend modules</a>
+<a href="rhi.html">Resources and memory</a>
+<a href="resource-recipes.html">Resource recipes</a>
+<a href="gpu-allocator.html">GPU allocator</a>
+<a href="commands.html">Commands and submission</a>
+<a href="external-interop.html">External devices and resources</a>
+<a href="shaders.html">Shaders</a>
+<a href="pipelines.html">Pipeline states</a>
+<a href="presentation.html">Presentation</a>
+<a href="diagnostics.html">Diagnostics</a></div></details>
+<details class="sidebar-group"><summary>CUDA interoperability<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="cuda-graphics.html">How CUDA works with graphics</a>
+<a href="cuda-interop.html">Precompiled CUDA operands</a>
+<a href="cuda-sequences.html">CUDA sequences</a>
+<a href="cuda-external-calls.html">External CUDA calls</a>
+<a href="cuda-texture-buffers.html">CUDA texture buffers</a>
+<a href="cuda-backend-plan.html">CUDA implementation record</a></div></details>
+<details class="sidebar-group"><summary>Reference and testing<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="api-reference.html">API reference</a>
+<a href="rhi-feature-guide.html">RHI feature guide</a>
+<a href="capability-recipes.html">Capability recipes</a>
+<a href="gpu-examples.html">Complete GPU examples</a>
+<a href="validation.html">GPU validation setup</a>
+<a href="validation-tests.html">Validation test suites</a>
+<a href="unreal-rhi-audit.html">Unreal RHI comparison</a>
+<a href="unreal-rhi-parity-plan.html">Unreal RHI parity review</a>
+<a href="simplification-review.html">Backend and graph review</a>
+<a href="documentation.html">Maintain this documentation</a></div></details></nav><details class="sidebar-group mobile-outline"><summary>On this page<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="#objectives">Learning objectives</a><a href="#prerequisites">Prerequisites</a><a href="#abstraction">Abstraction fundamentals</a><a href="#layers">Layer boundaries</a><a href="#ownership">Ownership graph</a><a href="#refs">Intrusive references</a><a href="#process-state">Process singleton</a><a href="#affinity">Device affinity</a><a href="#worked-example">Worked lifecycle example</a><a href="#errors">Status and errors</a><a href="#threading">Thread-safety</a><a href="#interop">Native interop</a><a href="#alternatives">Alternatives</a><a href="#failures">Failure analysis</a><a href="#summary">Summary</a></div></details></div>
+</details><details class="section-switcher"><summary aria-label="Choose a module">Modules<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><nav aria-label="Modules"><a href="index.html">GPU backend</a>
+<a href="../ArdaRDG/index.html">Dependency graph</a>
+<a href="../ArdaNativeCompute/index.html">Native compute</a>
+<a href="../index.html#module-ardagraph">ArdaGraph</a>
+<a href="../index.html#module-ardatests">ArdaTests</a>
+<a href="../ArdaTrace/index.html">ArdaTrace</a>
+<a href="../ArdaScene/index.html">ArdaScene</a></nav></details></nav>
+<div class="site-layout">
+  <aside class="sidebar" aria-label="Docs sidebar"><div class="sidebar-inner"><nav class="sidebar-sections" aria-label="Documentation sections"><a href="../index.html"><svg class="icon icon-book" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H3zm18 0h-6a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h5z"/></svg>Overview</a>
+<a href="../ArdaRDG/getting-started.html" aria-current="page"><svg class="icon icon-guide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7zm-6 8v6c4 4 8 4 12 0v-6m4-3v8"/></svg>Guides</a>
+<a href="../ArdaNativeCompute/api-reference.html"><svg class="icon icon-layers" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg>Reference</a></nav><hr><nav class="sidebar-chapters" aria-label="Documentation navigation"><details class="sidebar-group" open><summary>Start here<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="index.html">Overview</a>
+<a href="getting-started.html">Getting started</a>
+<a href="quick-guide.html">Quick guide</a>
+<a href="architecture.html" aria-current="page">Architecture</a></div></details>
+<details class="sidebar-group" open><summary>Rendering hardware interface<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="backend-modules.html">Backend modules</a>
+<a href="rhi.html">Resources and memory</a>
+<a href="resource-recipes.html">Resource recipes</a>
+<a href="gpu-allocator.html">GPU allocator</a>
+<a href="commands.html">Commands and submission</a>
+<a href="external-interop.html">External devices and resources</a>
+<a href="shaders.html">Shaders</a>
+<a href="pipelines.html">Pipeline states</a>
+<a href="presentation.html">Presentation</a>
+<a href="diagnostics.html">Diagnostics</a></div></details>
+<details class="sidebar-group"><summary>CUDA interoperability<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="cuda-graphics.html">How CUDA works with graphics</a>
+<a href="cuda-interop.html">Precompiled CUDA operands</a>
+<a href="cuda-sequences.html">CUDA sequences</a>
+<a href="cuda-external-calls.html">External CUDA calls</a>
+<a href="cuda-texture-buffers.html">CUDA texture buffers</a>
+<a href="cuda-backend-plan.html">CUDA implementation record</a></div></details>
+<details class="sidebar-group"><summary>Reference and testing<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="api-reference.html">API reference</a>
+<a href="rhi-feature-guide.html">RHI feature guide</a>
+<a href="capability-recipes.html">Capability recipes</a>
+<a href="gpu-examples.html">Complete GPU examples</a>
+<a href="validation.html">GPU validation setup</a>
+<a href="validation-tests.html">Validation test suites</a>
+<a href="unreal-rhi-audit.html">Unreal RHI comparison</a>
+<a href="unreal-rhi-parity-plan.html">Unreal RHI parity review</a>
+<a href="simplification-review.html">Backend and graph review</a>
+<a href="documentation.html">Maintain this documentation</a></div></details></nav></div></aside>
+  <main id="main-content" tabindex="-1">
+    <article class="prose" data-doc-article>
+<header class="page-header">
+          <h1>Architecture</h1>
+          <p>ArdaBackend separates process policy, authored rendering systems, a backend-neutral <a class="term" data-term="rhi" href="../glossary.html#term-rhi">RHI</a>, private wrappers, and native APIs. The architecture is designed around explicit <a class="term" data-term="ownership" href="../glossary.html#term-ownership">ownership</a>, stable object identity, inspectable failure, and contained platform dependencies.</p>
+        </header>
+
+
+
+        <section id="objectives">
+          <h2>Learning objectives</h2>
+                    <ul>
+            <li>derive the need for a narrow RHI boundary from dependency and portability constraints;</li>
+            <li>distinguish public backend policy, public RHI contracts, private wrappers, and native API code;</li>
+            <li>trace ownership from process state through devices, caches, command lists, and resources;</li>
+            <li>explain intrusive references and why a device reference pins its concrete backend lifetime;</li>
+            <li>enforce same-device operations and interpret <code>WrongDevice</code> as an architectural diagnostic;</li>
+            <li>choose the correct failure channel and thread-safety domain for an operation; and</li>
+            <li>use native interop as an audited boundary rather than an abstraction escape hatch.</li>
+          </ul>
+        </section>
+
+        <section id="prerequisites">
+          <h2>Prerequisites</h2>
+          <p>Complete <a href="getting-started.html">Getting started</a> first. Review the glossary entries for <a class="term" data-term="intrusive-reference-counting" href="../glossary.html#term-intrusive-reference-counting">intrusive reference counting</a>, <a class="term" data-term="device-affinity" href="../glossary.html#term-device-affinity">device affinity</a>, <a class="term" data-term="synchronization" href="../glossary.html#term-synchronization">synchronization</a>, <a class="term" data-term="descriptor" href="../glossary.html#term-descriptor">descriptor</a>, and <a class="term" data-term="resource" href="../glossary.html#term-resource">resource</a>.</p>
+          <p>This chapter discusses architecture before method-level use. Follow it with <a href="rhi.html">RHI resources</a> and <a href="commands.html">Commands</a> for concrete object creation and execution.</p>
+        </section>
+
+        <section id="abstraction">
+          <h2>Fundamentals: what an abstraction must preserve</h2>
+          <p>A graphics abstraction must preserve the semantics that make GPU work correct:</p>
+          <ul>
+            <li>which device created an object;</li>
+            <li>who retains and eventually destroys it;</li>
+            <li>which states and usages were declared;</li>
+            <li>which queue executes a command and which synchronization makes data visible;</li>
+            <li>which capabilities are optional; and</li>
+            <li>how invalid input, unsupported behavior, and native failure are distinguished.</li>
+          </ul>
+
+          <h3>Why an opaque RHI</h3>
+          <p>ArdaBackend returns interfaces such as <a href="api-reference.html#api-arda-rhi-iardarhidevice-3a07bb85"><code>IArdaRHIDevice</code></a> and <a href="api-reference.html#api-arda-rhi-iardarhiresource-88cc5c73"><code>IArdaRHIResource</code></a>, not private wrapper classes or native API handles. “Opaque” means callers can use the declared behavior without knowing the representation.</p>
+          <p>This gives the project a source boundary: renderer translation units need neither D3D12/Vulkan headers nor the private implementation library's types. Backend changes stay local as long as the public semantics remain stable.</p>
+
+          <h3>Cost of opacity</h3>
+          <p>Opacity introduces interface calls, conversion code, wrapper objects, and the need to model features explicitly. It can also delay access to new native extensions. Those costs are accepted to reduce dependency spread and make lifetime, errors, tests, and cross-backend behavior project-owned contracts.</p>
+        </section>
+
+        <section id="layers">
+          <h2>Public, private, and native layers</h2>
+          <figure>
+            <img src="Assets/backend-layer-boundaries.svg" alt="Detailed layer boundary diagram from application policy through public ArdaBackend systems and opaque RHI to private wrappers and D3D12 or Vulkan.">
+            <figcaption>Only portable values, opaque interfaces, status, and diagnostics cross the public boundary. Native object types remain below it.</figcaption>
+          </figure>
+
+          <dl>
+            <dt>Application policy</dt>
+            <dd>Selects startup mode, backend preference, validation profile, logging, lifecycle owner, and shutdown policy.</dd>
+            <dt>Public backend layer — <code>arda</code></dt>
+            <dd><code>ArdaBackend.h</code> exposes process configuration, backend registration and selection, device initialization, and presentation startup. The facade implementation lives in <code>Private/ArdaBackend.cpp</code>. Shader maps, pipeline caches, and presentation interfaces have their own headers.</dd>
+            <dt>Public RHI layer — <code>arda</code></dt>
+            <dd>Defines descriptors, capabilities, result types, resource interfaces, command lists, and the device creation/submission surface.</dd>
+            <dt>Backend provider contract</dt>
+            <dd><code>IArdaBackendModule</code> advertises a linked implementation and creates an <code>IArdaBackendRuntime</code> plus an RHI provider. The runtime owns module-private lifetime and presentation state; <code>FArdaRHIDeviceRef</code> is the public device.</dd>
+            <dt>Linked implementation layer</dt>
+            <dd>Converts Arda descriptors and calls to a native API or a host <a class="term" data-term="engine-rhi" href="../glossary.html#term-engine-rhi">engine RHI</a>, wraps returned objects, and carries device identity.</dd>
+            <dt>Native backend layer</dt>
+            <dd>Owns or adopts the underlying API/engine device, queues, presentation state, and integration objects according to the selected module's contract.</dd>
+          </dl>
+
+          <figure>
+            <img src="Assets/arda-backend-architecture.svg" alt="Comprehensive ArdaBackend architecture showing initialization, shader registration, pipeline and command programming, and platform presentation.">
+            <figcaption>The complete system map. Use the focused boundary diagram for dependency reasoning and this map to trace shader, pipeline, command, and presentation flows.</figcaption>
+          </figure>
+
+          <h3>Boundary rule</h3>
+          <p>The core is backend-neutral; the checked-in native implementations are linked modules rather than the definition of ArdaBackend. See <a href="backend-modules.html">Backend modules</a> for module registration, selection, and lifetime.</p>
+          <p>A public header may describe a native handle only through a neutral carrier such as <a href="api-reference.html#api-arda-backend-fardanativeobject-04279ab9"><code>FArdaNativeObject</code></a> or an integer import field. It must not require callers to include private DXGI, D3D12, or Vulkan types.</p>
+        </section>
+
+        <section id="ownership">
+          <h2>Object ownership graph</h2>
+          <figure>
+            <img src="Assets/backend-lifetime-ownership.svg" alt="Ownership and lifetime graph showing caller-owned services and renderer systems, process backend state, opaque device, swap chain, caches, command lists, resources, and GPU use.">
+            <figcaption>Solid arrows denote ownership or strong retention; dashed arrows denote use or affinity. Teardown proceeds from work producers and dependents back toward process state.</figcaption>
+          </figure>
+
+          <dl>
+            <dt>Diagnostic callback</dt>
+            <dd>Caller-owned raw pointer stored by configuration. It must outlive backend use and is not deleted by ArdaBackend.</dd>
+            <dt>Process backend state</dt>
+            <dd>Owns the configuration, error and default callback, plus the module runtime and RHI device for each configured adapter.</dd>
+            <dt>Device snapshot</dt>
+            <dd><code>GetDevices()</code> returns copies of adapter identities and retained device references. <code>GetDevice()</code> copies the selected default device reference.</dd>
+            <dt>Swap chain</dt>
+            <dd>Returned as <code>eastl::unique_ptr&lt;IArdaSwapChain&gt;</code> and exclusively owned by the caller. It must be destroyed before backend shutdown.</dd>
+            <dt>Shader map and pipeline cache</dt>
+            <dd>Caller-owned systems bound to a device. Their entries retain shaders, layouts, pipelines, and related objects.</dd>
+            <dt>RHI objects</dt>
+            <dd>Intrusively retained resources and command objects. Descriptors containing RHI refs may extend resource lifetime.</dd>
+            <dt>GPU timeline</dt>
+            <dd>Not a C++ owner, but submitted work imposes an effective lifetime requirement until execution completes.</dd>
+          </dl>
+
+          <aside class="callout warning">
+            <h3>Ownership is necessary but not sufficient</h3>
+            <p>A nonzero CPU reference count prevents destruction. It does not prove correct resource state, queue visibility, or safe mutation. Pair ownership reasoning with the command and synchronization model.</p>
+          </aside>
+        </section>
+
+        <section id="refs">
+          <h2>Intrusive references and backend pinning</h2>
+          <p><a href="api-reference.html#api-arda-rhi-tardarhiref-b3e2cfff"><code>TArdaRHIRef&lt;T&gt;</code></a> stores one pointer. Construction and copying call the object's <code>AddRef()</code>; destruction and reset call <code>Release()</code>; moves transfer the pointer without adding a reference. The count lives in the concrete object rather than a separate shared-pointer control block.</p>
+
+          <h3>Why intrusive ownership fits the RHI</h3>
+          <ul>
+            <li>Interfaces can return one lightweight owner type independent of concrete allocation.</li>
+            <li>Resources can be shared by descriptors, caches, command state, renderer systems, and callers.</li>
+            <li>There is no separate control-block allocation per object.</li>
+            <li>A wrapper can coordinate destruction with private native representation.</li>
+          </ul>
+
+          <h3>Backend pinning</h3>
+          <p>A resource cannot safely outlive everything required to destroy or call it. Concrete RHI device/resource wrappers therefore retain or otherwise anchor the implementation lifetime they need. A copied <a href="api-reference.html#api-arda-rhi-fardarhideviceref-bbf7458c"><code>FArdaRHIDeviceRef</code></a> can remain valid after <code>ShutdownBackend()</code> clears process ownership because the concrete device object still has an owner.</p>
+          <p>This behavior supports safe references, but relying on it as normal shutdown design leaves native destruction timing implicit. Production code should destroy dependent renderer systems first, call process shutdown to flush and disable pipeline persistence, then release any remaining copied device references.</p>
+
+          <h3>Reference concurrency</h3>
+          <p>The reference wrapper contains no lock. Concurrent access to the same <code>TArdaRHIRef</code> variable requires external synchronization. Whether separate reference objects may concurrently call an implementation's <code>AddRef</code>/<code>Release</code> depends on the concrete reference-count implementation; do not infer whole-object thread safety from reference counting.</p>
+        </section>
+
+        <section id="process-state">
+          <h2>Process singleton state</h2>
+          <p>The private <code>FArdaBackendState</code> is a function-local process singleton. Its lifecycle mutex serializes configuration, initialization, default-device changes, and shutdown. The registry mutex protects backend module records and short reads or updates of the published devices and active module. The external-resource provider registry has its own lock.</p>
+
+          <h3>Why process-wide state exists</h3>
+          <p>The facade coordinates shader directory freezing, global shader registration, compilation policy, persistent cache paths, and the device set. Startup mode ensures shader artifacts before native device creation. Each provider loads supported native pipeline-cache data while constructing its device.</p>
+
+          <h3>Publication model</h3>
+          <p>Initialization holds the lifecycle mutex while creating devices in local storage and preparing an optional swap chain. When every requested device succeeds, it publishes the complete device set and active module together under the registry mutex. <code>IsBackendInitialized()</code> checks whether the published set is nonempty under the same lock. <a href="api-reference.html#api-arda-backend-isbackendinitialized-d99926a4">Initialization status</a></p>
+          <p><code>GetDevice()</code>, <code>GetDevice(index)</code>, and <code>GetDevices()</code> copy their results under the registry mutex. Each retained device exposes its own queue capabilities. <code>GetBackendConfiguration()</code> borrows process configuration, so read or copy it within an application-controlled lifecycle interval.</p>
+
+          <h3>Multiple adapters and the default device</h3>
+          <p>One selected backend module can initialize devices for several adapter IDs in <code>mAdapters</code>. An empty list requests one automatically selected device. <code>mDefaultDeviceIndex</code> selects the initial default and the device used to create a presentation swap chain. <code>SetDefaultDevice(index)</code> redirects future default lookups. Existing graphs, resources and the swap chain retain their original device affinity.</p>
+        </section>
+
+        <section id="affinity">
+          <h2>Device affinity as an invariant</h2>
+          <p>Every created RHI object belongs to the device that created or imported it. This <a class="term" data-term="device-affinity" href="../glossary.html#term-device-affinity">device affinity</a> is part of object identity even when two devices use the same backend type.</p>
+
+          <h3>Why backend equality is insufficient</h3>
+          <p>Two D3D12 devices may have different descriptor heaps, queues, residency state, and native object ownership. Two Vulkan devices may use different physical devices, queue families, memory allocators, and dispatch tables. Therefore “both are Vulkan” does not make resources interchangeable.</p>
+
+          <h3>Where affinity propagates</h3>
+          <ul>
+            <li>A view belongs with its underlying resource and creating device.</li>
+            <li>A binding set's resources and layout must be compatible with one device.</li>
+            <li>A framebuffer's attachments must belong to its device.</li>
+            <li>A pipeline cache is permanently associated with its constructor device.</li>
+            <li>A global shader map is initialized against one device context.</li>
+            <li>A command list may record only objects accepted by its device.</li>
+          </ul>
+
+          <p>When this invariant is violated, APIs return <a href="api-reference.html#api-arda-rhi-eardarhiresult-wrongdevice-58a25b4b"><code>EArdaRHIResult::WrongDevice</code></a> before crossing into native calls where possible. Treat that result as evidence of an ownership-routing defect, not a transient GPU error.</p>
+
+          <pre><code>arda::TArdaRHIResult&lt;arda::FArdaRHIBindingSetRef&gt; result =
+    device-&gt;CreateBindingSet(desc, layout);
+
+if (!result &amp;&amp;
+    result.mStatus.mCode == arda::EArdaRHIResult::WrongDevice)
+{
+    // Trace the resource, layout, and cache owners that supplied `desc`.
+}</code></pre>
+        </section>
+
+        <section id="worked-example">
+          <h2>Worked example: one backend, one ownership chain</h2>
+          <p>This example follows the default device from configuration to shutdown. It exercises copied device ownership, resources and caches bound to that device, and the independent lifetime of a retained device after shutdown.</p>
+
+          <aside class="callout">
+            <h3>One live process backend—not two</h3>
+            <p>ArdaBackend does not expose two simultaneously initialized process-wide backends. <a href="api-reference.html#api-arda-backend-initializebackendforpresentation-57fda7b3"><code>InitializeBackendForPresentation</code></a> rejects an already initialized backend. The “foreign device” below is therefore a test fixture or validation double used to exercise the same-device invariant; it is not a recipe for starting a second global backend.</p>
+          </aside>
+
+          <h3>Step 1: configure and publish one backend</h3>
+          <p>The application chooses one backend and validation policy, then calls either headless initialization or presentation initialization. The presentation path shown here publishes the singleton context only after shader-registration gates, native device creation, and swap-chain creation all succeed.</p>
+          <aside class="callout warning">
+            <h3>Production path and conformance experiment diverge at shutdown</h3>
+            <p>The code deliberately shows two mutually exclusive endings. For persistent pipeline-cache correctness, call <a href="api-reference.html#api-arda-backend-shutdownbackend-f4d11995"><code>ShutdownBackend()</code></a> while the process context still owns the device; it flushes and disables persistence before clearing that ownership. The conformance branch intentionally retains and uses a copied device after shutdown to prove the intrusive-ownership guarantee. Do not use retained references as a substitute for ordinary dependency teardown.</p>
+          </aside>
+          <pre><code>using namespace arda;
+
+arda::FArdaBackendConfiguration config;
+config.mbEnableValidation = true;
+
+if (!arda::ConfigureBackend(config))
+    return ReportStartupFailure(arda::GetBackendError());
+
+eastl::unique_ptr&lt;arda::IArdaSwapChain&gt; swapChain;
+const arda::EArdaInitializeResult init =
+    arda::InitializeBackendForPresentation(
+        windowSurface, width, height, swapChain);
+if (init != arda::EArdaInitializeResult::Success)
+    return ReportStartupFailure(arda::GetBackendError());
+
+arda::FArdaRHIDeviceRef device = arda::GetDevice(); // retained copy
+
+{
+    arda::FArdaRHIBufferDesc desc;
+    desc.mByteSize = 4096;
+    desc.mUsage = arda::EArdaRHIBufferUsage::Structured;
+    desc.mStructureStride = sizeof(uint32_t);
+    desc.mDebugName = "WorkedExampleBuffer";
+    auto buffer = device-&gt;CreateBuffer(desc);
+    if (!buffer)
+        return ReportRhiFailure(buffer.mStatus);
+
+    arda::FArdaPipelineStateCache cache(device);
+
+    // Validation-path pseudocode: supplied only by a test fixture/double.
+    const arda::IArdaRHIDevice* foreignDevice = testFixture.ForeignDevice();
+    const arda::FArdaRHIStatus mismatch =
+        cache.PrecacheCompute(initializer, foreignDevice);
+    assert(mismatch.mCode == arda::EArdaRHIResult::WrongDevice);
+
+    StopRenderingAndWaitForGpu();
+    swapChain.reset();
+    cache.Clear();
+    buffer.mValue = nullptr;
+} // The swap chain, device-bound cache, and renderer resource are gone.
+
+if (!runLifetimeConformanceExperiment)
+{
+    // Normative production teardown: flush persistence through process context.
+    arda::ShutdownBackend();
+    device = nullptr;
+}
+else
+{
+    // Test-only alternative: prove retained ownership after singleton shutdown.
+    arda::ShutdownBackend();
+    assert(!arda::IsBackendInitialized());
+    assert(!arda::GetDevice());
+    assert(device);
+
+    arda::FArdaRHISamplerDesc probeDesc;
+    auto probe = device-&gt;CreateSampler(probeDesc);
+    assert(probe);
+    probe.mValue = nullptr;
+    device = nullptr;
+}</code></pre>
+
+          <p>The setup is faithful to the public contracts. <a href="api-reference.html#api-arda-backend-configurebackend-ee733417"><code>ConfigureBackend</code></a> precedes initialization; the presentation call returns a caller-owned swap chain; <a href="api-reference.html#api-arda-backend-getdevice-740751f4"><code>GetDevice()</code></a> copies an intrusive device reference; and <a href="api-reference.html#api-arda-rhi-iardarhidevice-createbuffer-b17fba39"><code>CreateBuffer</code></a> returns a value plus <a href="api-reference.html#api-arda-rhi-fardarhistatus-a19f9625"><code>FArdaRHIStatus</code></a>. The helper names, <code>runLifetimeConformanceExperiment</code>, and <code>testFixture.ForeignDevice()</code> are intentionally pseudocode around those real calls.</p>
+
+          <h3>Step 2: assign owners and affinity</h3>
+          <p>Track four kinds of ownership.</p>
+          <ol>
+            <li>The process device set retains one reference to each initialized device.</li>
+            <li>The local <code>device</code> variable retains another reference through <a href="api-reference.html#api-arda-rhi-fardarhideviceref-bbf7458c"><code>FArdaRHIDeviceRef</code></a>.</li>
+            <li>The caller exclusively owns <code>swapChain</code>; the process API does not destroy that <code>unique_ptr</code> for the caller.</li>
+            <li><code>buffer.mValue</code> retains the created <a class="term" data-term="resource" href="../glossary.html#term-resource">resource</a>, whose private implementation identity is associated with the creating device.</li>
+          </ol>
+          <p>The pipeline cache also retains its constructor device and is permanently bound to it. This is <a class="term" data-term="device-affinity" href="../glossary.html#term-device-affinity">device affinity</a>: cache, resource, command list, layout, and framebuffer identity must agree when an operation combines them. Backend type equality is not enough.</p>
+
+          <h3>Step 3: interpret <code>WrongDevice</code></h3>
+          <p>The cache's public <code>PrecacheCompute</code> overload accepts an optional requesting-device pointer specifically for ownership validation. Current tests pass a deliberately mismatched sentinel and assert <a href="api-reference.html#api-arda-rhi-eardarhiresult-wrongdevice-58a25b4b"><code>EArdaRHIResult::WrongDevice</code></a>. Pipeline-binding tests likewise combine a cache/command path with a framebuffer test object that does not report the expected owner and verify the same result.</p>
+          <p>The buffer follows the same architectural rule even though the short pseudocode exercises the cache's direct validation hook. Passing that buffer into a view, binding, command state, or other operation owned by a genuinely different RHI device/implementation must be rejected before an unsafe native call where the wrapper can validate provenance.</p>
+
+          <aside class="callout warning">
+            <h3>Failure interpretation</h3>
+            <p><code>WrongDevice</code> is not adapter loss, exhausted memory, or a retryable driver error. It means object provenance was routed incorrectly. Log the cache's device, requesting command-list device, and the owners of every resource/layout/framebuffer in the operation; then repair the owning subsystem or stale cache. Do not retry unchanged inputs.</p>
+          </aside>
+
+          <h3>Step 4: reverse the ownership timeline</h3>
+          <p>Release renderer dependents first, then let the process singleton flush native pipeline data while it still owns the devices.</p>
+          <ol>
+            <li><strong>Stop producers.</strong> Prevent frame, upload, and compilation tasks from creating more work.</li>
+            <li><strong>Complete GPU use.</strong> Wait until submitted work no longer needs the buffer or swap-chain images. CPU <a class="term" data-term="lifetime" href="../glossary.html#term-lifetime">lifetime</a> alone does not establish GPU completion.</li>
+            <li><strong>Release presentation and renderer state.</strong> Destroy the swap chain, clear device-bound caches/maps, and release renderer-owned resources.</li>
+            <li><strong>Flush and clear process availability.</strong> <code>ShutdownBackend()</code> flushes and disables persistence on each device, then removes the published device set and active module together. <a href="api-reference.html#api-arda-backend-shutdownbackend-f4d11995">ShutdownBackend</a></li>
+            <li><strong>Release ordinary copied owners.</strong> Reset caller-held device and resource references once shutdown has disabled persistence.</li>
+          </ol>
+          <p>The conformance branch keeps one copied <code>FArdaRHIDeviceRef</code>, shuts down the singleton, probes the retained device, and then releases the copy. The retained object also retains its concrete backend or external lifetime token. Pipeline persistence is already disabled, so later pipeline creation or device destruction cannot write through stale cache configuration or call a released diagnostic callback.</p>
+
+          <h3>Process availability versus retained lifetime</h3>
+          <p>After shutdown, <code>IsBackendInitialized()</code> is false, <code>GetDevices()</code> returns an empty list, and <code>GetDevice()</code> returns an empty reference. Each copied intrusive reference still owns its device and can query that device's capabilities.</p>
+          <p>The backend tests retain a shared device reference across <code>ShutdownBackend()</code>, verify that it still reports capabilities, and successfully create a sampler while the process singleton reports uninitialized. This proves process availability and object <a class="term" data-term="ownership" href="../glossary.html#term-ownership">ownership</a> are different state dimensions. Production code should still stop work and release dependent renderer objects first, call shutdown to flush/disable persistence, then release any remaining device references.</p>
+
+          <h3>Checkpoint</h3>
+          <p>At the end of this sequence, can you identify (1) who owns the swap chain, device copy, cache, and buffer; (2) which objects carry the creating device's affinity; (3) why the validation double yields <code>WrongDevice</code> without requiring a second process backend; and (4) why an empty <code>GetDevice()</code> after shutdown does not prove that every copied RHI reference was destroyed?</p>
+        </section>
+
+        <section id="errors">
+          <h2>Status and error model</h2>
+          <p>ArdaBackend uses multiple failure channels because startup, ordinary RHI operations, authored caches, validation, and programmer invariants have different recovery needs.</p>
+
+          <dl>
+            <dt><code>bool</code> plus process error</dt>
+            <dd>Lifecycle operations such as headless initialization report simple success while <a href="api-reference.html#api-arda-backend-getbackenderror-bd2c5f82"><code>GetBackendError()</code></a> retains diagnostic text.</dd>
+            <dt>Initialization enum</dt>
+            <dd>Presentation startup uses <a href="api-reference.html#api-arda-backend-eardainitializeresult-2bf6fe00"><code>EArdaInitializeResult</code></a> to separate unavailable from another failure.</dd>
+            <dt>RHI status</dt>
+            <dd><a href="api-reference.html#api-arda-rhi-fardarhistatus-a19f9625"><code>FArdaRHIStatus</code></a> pairs a portable code with a message: success, invalid argument, unsupported, backend failure, invalid state, or wrong device.</dd>
+            <dt>Value result</dt>
+            <dd><a href="api-reference.html#api-arda-rhi-tardarhiresult-3000786e"><code>TArdaRHIResult&lt;T&gt;</code></a> couples a created value with status so failed creation cannot lose context.</dd>
+            <dt>Subsystem diagnostics</dt>
+            <dd>Shader maps and pipeline caches retain richer contextual diagnostics for batch or cached operations.</dd>
+            <dt>Asynchronous callback</dt>
+            <dd>Native validation and backend messages flow through <code>IArdaDiagnosticCallback</code>.</dd>
+            <dt>Assertions</dt>
+            <dd>Checks express programmer invariants that should not become routine runtime branches.</dd>
+          </dl>
+
+          <h3>Design derivation</h3>
+          <p>Exceptions would cross module and potentially toolchain boundaries and do not naturally represent asynchronous validation. A single global error string would lose per-operation context. Explicit statuses make ordinary failure local and testable; callbacks capture messages that originate outside the immediate call.</p>
+        </section>
+
+        <section id="threading">
+          <h2>Thread-safety domains</h2>
+          <p>“The backend is thread-safe” is too broad to be useful. Reason in domains:</p>
+
+          <dl>
+            <dt>Lifecycle domain</dt>
+            <dd>Configuration, initialization, default selection, and shutdown are mutex-serialized. The application coordinates lifecycle changes with device use.</dd>
+            <dt>Registry and snapshot domain</dt>
+            <dd>Provider callbacks can query the backend module registry and published device snapshots under the separate registry lock. External resource registration has its own lock.</dd>
+            <dt>Reference domain</dt>
+            <dd>Do not concurrently mutate one smart-reference object. Separate references do not imply that methods on the referred object are safe concurrently.</dd>
+            <dt>Device creation domain</dt>
+            <dd>Consult each device operation's contract. Native APIs may permit concurrent creation while internal descriptor caches require their own synchronization.</dd>
+            <dt>Pipeline-cache domain</dt>
+            <dd><a href="api-reference.html#api-arda-backend-fardapipelinestatecache-182d380c"><code>FArdaPipelineStateCache</code></a> is explicitly thread-safe and coordinates concurrent requests for the same key.</dd>
+            <dt>Command-list domain</dt>
+            <dd>Use thread-confined recording unless an operation explicitly promises otherwise. A common model is one command list per recording task.</dd>
+            <dt>Queue/submission domain</dt>
+            <dd>CPU serialization and GPU queue order are separate concerns. Use queue synchronization for device execution dependencies.</dd>
+            <dt>Callback domain</dt>
+            <dd>Assume diagnostic callbacks may originate from native or worker contexts; callback implementations should be reentrant or safely marshal messages.</dd>
+          </dl>
+
+          <aside class="callout warning">
+            <h3>Access borrowed configuration during a stable interval</h3>
+            <p><code>GetBackendConfiguration()</code> refers to process storage. Coordinate with lifecycle changes when reading or copying it. Use the owning references returned by <code>GetDevice()</code> or <code>GetDevices()</code> when retaining devices.</p>
+          </aside>
+        </section>
+
+        <section id="interop">
+          <h2>The native interop boundary</h2>
+          <p>Interop is necessary for window systems, external producers, middleware, and resources created outside the RHI. It is also where portability and lifetime assumptions are easiest to violate.</p>
+
+          <h3>Opaque window handles</h3>
+          <p><a href="api-reference.html#api-arda-backend-fardanativeobject-04279ab9"><code>FArdaNativeObject</code></a> encodes a pointer or integer handle as <code>uintptr_t</code>. <a href="api-reference.html#api-arda-backend-iardawindowsurface-b0c31083"><code>IArdaWindowSurface</code></a> exposes the minimum backend-specific operations needed to obtain an HWND or create a Vulkan surface without putting those native types in public signatures.</p>
+
+          <h3>Native resource import</h3>
+          <p>Texture and buffer import descriptions identify native representation, ownership, initial state, and an optional retained lifetime token. The dedicated <a href="external-interop.html">External devices and resources</a> chapter covers host-owned device adoption, provider registries, queue coordination, and named imports. Before importing, establish:</p>
+          <ol>
+            <li>the native resource type matches the active backend;</li>
+            <li>the resource was created on the compatible native device;</li>
+            <li>the portable description exactly matches the native allocation;</li>
+            <li>the initial state and external synchronization are known;</li>
+            <li>the selected ownership mode matches who will destroy the native object and the token actually retains its host lifetime; and</li>
+            <li>the external producer cannot invalidate the object while the RHI or GPU still uses it.</li>
+          </ol>
+
+          <p>Interop should be isolated in platform or integration adapters. Passing native handles through general renderer code converts a deliberate boundary into an undocumented dependency network.</p>
+        </section>
+
+        <section id="alternatives">
+          <h2>Alternative designs and tradeoffs</h2>
+
+          <h3>Templates or compile-time backend selection</h3>
+          <p>Static polymorphism can remove virtual dispatch and expose backend-specific optimization. It multiplies renderer instantiations, increases compile dependencies, and makes runtime backend selection difficult. Opaque interfaces favor stable runtime composition.</p>
+
+          <h3>Direct native API exposure</h3>
+          <p>This removes one wrapper layer and reduces conversion work. It also makes private implementation types part of every consumer's contract. The project-owned RHI preserves the ability to change implementation and add project-specific status, identity, and validation.</p>
+
+          <h3>External shared ownership</h3>
+          <p><code>shared_ptr</code> can manage arbitrary objects without intrusive methods, but normally adds a control block and can complicate identity when native libraries already use handle ownership. Intrusive references align ownership with RHI objects, at the cost of requiring implementations to provide correct reference operations.</p>
+
+          <h3>Explicit backend instance instead of singleton</h3>
+          <p>An instance supports multiple devices, isolated tests, and dependency injection. It forces shader registries, caches, and all consumers to carry an instance identity. The current singleton optimizes for one coherent process device.</p>
+
+          <h3>Exceptions instead of status values</h3>
+          <p>Exceptions can simplify happy-path syntax, but GPU failures are frequent boundary outcomes and often need codes plus native-neutral messages. Status values keep recovery explicit and avoid exception ABI concerns.</p>
+
+          <h3>Permissive cross-device behavior</h3>
+          <p>Attempting implicit copies or native sharing could make some multi-GPU cases convenient, but changes performance and synchronization semantics. Explicit <code>WrongDevice</code> keeps transfer policy above the backend where the renderer can reason about it.</p>
+        </section>
+
+        <section id="failures">
+          <h2>Failure analysis through the architecture</h2>
+          <dl>
+            <dt>Native type leaks into renderer code</dt>
+            <dd>The boundary is misplaced. Move conversion into a platform adapter or private backend wrapper.</dd>
+            <dt>Object survives longer than expected</dt>
+            <dd>Trace intrusive owners in descriptors, caches, command state, and copied device refs. A cleared process context is only one released owner.</dd>
+            <dt><code>WrongDevice</code></dt>
+            <dd>Trace object provenance. Look for a cache or long-lived subsystem bound to an earlier device or an imported native object from another device.</dd>
+            <dt>Intermittent shutdown crash</dt>
+            <dd>Look for concurrent producers, callback lifetime violations, in-flight GPU work, or retained objects destroyed after their platform prerequisites.</dd>
+            <dt>Validation reports after successful status</dt>
+            <dd>The immediate wrapper operation may have succeeded while native validation detected a broader state, synchronization, or lifetime defect. Preserve both channels.</dd>
+            <dt>Configuration observation races restart</dt>
+            <dd>Coordinate configuration reads with lifecycle changes. Use device snapshots to inspect the published device set and retain the devices it returns.</dd>
+          </dl>
+
+          <h3>Production invariants</h3>
+          <ol>
+            <li>Public consumers depend only on public backend/RHI types.</li>
+            <li>Every object has a known owner and creating device.</li>
+            <li>Process lifecycle never races device use.</li>
+            <li>GPU use completes before the final required resource ownership ends.</li>
+            <li>Optional features and queues are capability-gated.</li>
+            <li>Native imports document representation, device, state, synchronization, and ownership.</li>
+            <li>Failure reports preserve both structured status and asynchronous validation context.</li>
+            <li>Shutdown invokes the optional backend-native pipeline persistence flush-and-disable entry point before process ownership and callback configuration disappear.</li>
+          </ol>
+        </section>
+
+        <section id="summary">
+          <h2>Chapter summary</h2>
+          <ul>
+            <li>The opaque RHI is a semantic and dependency boundary, not merely a vocabulary translation.</li>
+            <li>Public backend systems own process policy and authored rendering integration; private layers own conversion and native objects.</li>
+            <li>Intrusive references share RHI ownership and can pin concrete implementation lifetime beyond the global context.</li>
+            <li>Retained devices remain functional after shutdown, while pipeline persistence is deliberately disabled to detach retired paths and callbacks.</li>
+            <li>The process singleton publishes one selected module and all its configured devices together. Each resource or graph retains its creating device's affinity.</li>
+            <li>Device affinity, explicit status, scoped thread-safety contracts, and audited native interop keep failures diagnosable.</li>
+          </ul>
+
+          <h3>Review and checkpoint questions</h3>
+          <ol>
+            <li>What semantics must an RHI preserve beyond hiding native type names?</li>
+            <li>Why can two resources from the same backend type still be incompatible?</li>
+            <li>How does a copied device reference affect backend lifetime after shutdown?</li>
+            <li>Which process-state observations are unsafe to retain across lifecycle changes?</li>
+            <li>Why does thread-safe reference counting not make resource methods thread-safe?</li>
+            <li>What six facts should be documented for a native resource import?</li>
+            <li>When would an explicit backend-instance architecture be preferable to a singleton?</li>
+          </ol>
+
+          <h3>Further reading</h3>
+          <ul>
+            <li><a href="rhi.html">RHI resources: descriptors, validation, capabilities, and imports</a></li>
+            <li><a href="external-interop.html">External interop: host-owned devices, queues, resources, and presentation</a></li>
+            <li><a href="commands.html">Commands: recording state, submission, and synchronization</a></li>
+            <li><a href="diagnostics.html">Diagnostics: statuses, callbacks, assertions, and failure reports</a></li>
+            <li><a href="../index.html">Documentation home: continue into adjacent Ardashir systems</a></li>
+          </ul>
+        </section>
+
+        <aside class="callout">
+          <h3>Related API</h3>
+          <p>Use the centralized API reference for exact contracts. <a href="api-reference.html#api-arda-rhi-iardarhiresource-88cc5c73">IArdaRHIResource</a> · <a href="api-reference.html#api-arda-rhi-tardarhiref-b3e2cfff">TArdaRHIRef</a> · <a href="api-reference.html#api-arda-fardabackenddevice-22043bca">FArdaBackendDeviceReg</a> · <a href="api-reference.html#api-arda-rhi-fardarhistatus-a19f9625">FArdaRHIStatus</a></p>
+        </aside>
+    </article>
+    <nav class="page-nav" aria-label="Document navigation"><a href="quick-guide.html" rel="prev"><span class="page-nav-label"><svg class="icon icon-previous" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Previous</span><span class="page-nav-title">Quick guide</span></a><a href="backend-modules.html" rel="next"><span class="page-nav-label">Next<svg class="icon icon-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span><span class="page-nav-title">Backend modules</span></a></nav>
+  </main>
+  <aside class="page-outline" aria-label="Page outline"><nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#objectives">Learning objectives</a></li><li><a href="#prerequisites">Prerequisites</a></li><li><a href="#abstraction">Abstraction fundamentals</a></li><li><a href="#layers">Layer boundaries</a></li><li><a href="#ownership">Ownership graph</a></li><li><a href="#refs">Intrusive references</a></li><li><a href="#process-state">Process singleton</a></li><li><a href="#affinity">Device affinity</a></li><li><a href="#worked-example">Worked lifecycle example</a></li><li><a href="#errors">Status and errors</a></li><li><a href="#threading">Thread-safety</a></li><li><a href="#interop">Native interop</a></li><li><a href="#alternatives">Alternatives</a></li><li><a href="#failures">Failure analysis</a></li><li><a href="#summary">Summary</a></li></ul></nav></aside>
+</div>
+<footer class="site-footer"><div class="site-footer__inner"><a class="site-brand" href="../index.html">Ardashir</a><div class="footer-group"><p>Documentation</p><a href="../index.html">Overview</a><a href="../ArdaRDG/getting-started.html">Getting started</a><a href="../Essays/arda-graph-and-inductor.html">Engineering essays</a></div><div class="footer-group"><p>Modules</p><a href="index.html">GPU backend</a><a href="../ArdaRDG/index.html">Dependency graph</a><a href="../ArdaNativeCompute/index.html">Native compute</a><a href="../index.html#module-ardagraph">ArdaGraph</a><a href="../index.html#module-ardatests">ArdaTests</a><a href="../ArdaTrace/index.html">ArdaTrace</a><a href="../ArdaScene/index.html">ArdaScene</a></div><div class="footer-group"><p>Reference</p><a href="api-reference.html">GPU backend</a><a href="../ArdaRDG/api-reference.html">Dependency graph</a><a href="../ArdaNativeCompute/api-reference.html">Native compute</a><a href="../glossary.html">Glossary</a></div></div></footer>
+<dialog class="doc-search" aria-label="Search documentation"><form method="dialog">
+  <div class="search-field"><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Search documentation" placeholder="Search documentation" autocomplete="off"><button type="submit" aria-label="Close search"><svg class="icon icon-close" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+  <div class="search-results" aria-live="polite"></div>
+</form></dialog>
+</body>
+</html>

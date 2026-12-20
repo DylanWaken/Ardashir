@@ -35,14 +35,14 @@ namespace arda
 		    "SortCS",
 		    EArdaRHIShaderStage::Compute)
 
-		FArdaPixelSortShaderConstants ReadPixelSortParameters(const FArdaNativeInvocation& Invocation)
+		FArdaPixelSortShaderConstants ReadPixelSortParameters(const FArdaComputeInvocation& Invocation)
 		{
 			FArdaPixelSortKernelParameters Parameters{};
 			std::memcpy(&Parameters, Invocation.mParameters.data(), sizeof(Parameters));
 			return Parameters.mConstants;
 		}
 
-		FArdaRHIStatus ValidatePixelSortInvocation(const FArdaNativeInvocation& Invocation)
+		FArdaRHIStatus ValidatePixelSortInvocation(const FArdaComputeInvocation& Invocation)
 		{
 			const auto P = ReadPixelSortParameters(Invocation);
 			if (!P.mWidth || !P.mHeight || P.mChannel > 2 || P.mThreshold > 255 ||
@@ -53,7 +53,7 @@ namespace arda
 			}
 			for (const auto& View : Invocation.mResources)
 			{
-				const auto& Desc = dynamic_cast<const IArdaRHITexture*>(View.mResource.Get())->GetDesc();
+				const auto& Desc = View.mResource->AsTexture()->GetDesc();
 				if (Desc.mWidth != P.mWidth || Desc.mHeight != P.mHeight || Desc.mMipLevels != 1 ||
 				    Desc.mDimension != EArdaRHITextureDimension::Texture2D || Desc.mArraySize != 1 ||
 				    Desc.mSampleCount != 1)
@@ -65,21 +65,21 @@ namespace arda
 			return {};
 		}
 
-		FArdaNativeLaunch PixelSortLaunch(const FArdaPixelSortShaderConstants& P)
+		FArdaComputeLaunch PixelSortLaunch(const FArdaPixelSortShaderConstants& P)
 		{
 			const bool bVertical = P.mHeight > P.mWidth;
 			const uint32_t Threads = bVertical ? ArdaPixelSortColumnThreads : ArdaPixelSortRowThreads;
 			const uint32_t Tile = Threads * ArdaPixelSortItemsPerThread;
 			const uint32_t Length = bVertical ? P.mHeight : P.mWidth;
-			FArdaNativeLaunch Launch;
+			FArdaComputeLaunch Launch;
 			Launch.mGridSize[0] = 1 + (Length - 1) / Tile;
 			Launch.mGridSize[1] = bVertical ? P.mWidth : P.mHeight;
 			Launch.mBlockSize[0] = Threads;
 			return Launch;
 		}
 
-		TArdaRHIResult<FArdaNativeWorkRef> PreparePixelSortShader(const FArdaNativeComputeContext& Context,
-		    const FArdaNativeInvocation& Invocation)
+		TArdaRHIResult<FArdaComputeWorkRef> PreparePixelSortShader(const FArdaComputeContext& Context,
+		    const FArdaComputeInvocation& Invocation)
 		{
 			const auto& Device = Context.mDevice;
 			FArdaGlobalShaderMap Shaders;
@@ -113,7 +113,7 @@ namespace arda
 			const auto Constants = ReadPixelSortParameters(Invocation);
 			const auto Launch = PixelSortLaunch(Constants);
 			FArdaRHIComputeState State{eastl::move(Pipeline.mValue), {eastl::move(Set.mValue)}};
-			return {MakeArdaNativeWork(
+			return {MakeArdaComputeWork(
 			            [State = eastl::move(State), Constants, Launch](IArdaRHICommandList& Commands)
 			            {
 				            if (auto Status = Commands.SetComputeState(State); !Status)
@@ -129,20 +129,35 @@ namespace arda
 
 		FArdaRHIStatus RegisterPixelSortOperand()
 		{
-			FArdaNativeOperand Operand;
-			Operand.mId = ArdaPixelSortOperandId;
-			Operand.mDisplayName = "Pixel Sort";
-			Operand.mDescription = "Stable per-tile radix sort of bright pixel runs along rows or columns.";
-			Operand.mFunctionalities = {"pixel-sort", "image-filter"};
-			Operand.mSignature = PixelSortSignature;
-			Operand.mParameterSize = sizeof(FArdaPixelSortKernelParameters);
-			FArdaNativeResourceSlotsCreator ResourceSlots;
-			ResourceSlots.AddTexture("Input", EArdaComputeAccess::Read, EArdaRHIFormat::RGBA8UInt);
-			ResourceSlots.AddTexture("Output", EArdaComputeAccess::Write, EArdaRHIFormat::RGBA8UInt);
-			Operand.mResources = ResourceSlots.Finalize();
-			Operand.mValidate = ValidatePixelSortInvocation;
-			Operand.mShaderFallbacks.push_back({EArdaNativeComputeRoute::ComputeShader, PreparePixelSortShader});
-			return GetArdaNativeComputeRegistry().RegisterOperand(eastl::move(Operand));
+			constexpr size_t ScalarStart = offsetof(FArdaPixelSortKernelParameters, mConstants);
+			auto Operand =
+			    FArdaComputeOperand(ArdaPixelSortOperandId)
+			        .RequireRuntimes({ArdaComputeRuntimeCudaInGraphicsId, ArdaComputeRuntimeCudaId})
+			        .RequireKernel(ArdaPixelSortOperandId, PixelSortSignature)
+			        .WithMetadata("Pixel Sort",
+			            "Stable per-tile radix sort of bright pixel runs along rows or columns.")
+			        .WithFunctionalities({"pixel-sort", "image-filter"})
+			        .AddSurfaceArg("Input",
+			            EArdaComputeAccess::Read,
+			            offsetof(FArdaPixelSortKernelParameters, mInput),
+			            EArdaRHIFormat::RGBA8UInt,
+			            EArdaRHIResourceState::UnorderedAccess,
+			            ArdaComputeCategoryCudaSurface)
+			        .AddSurfaceArg("Output",
+			            EArdaComputeAccess::Write,
+			            offsetof(FArdaPixelSortKernelParameters, mOutput),
+			            EArdaRHIFormat::RGBA8UInt,
+			            EArdaRHIResourceState::UnorderedAccess,
+			            ArdaComputeCategoryCudaSurface)
+			        .AddScalarArg("Width", ScalarStart + offsetof(FArdaPixelSortShaderConstants, mWidth), 4, 4)
+			        .AddScalarArg("Height", ScalarStart + offsetof(FArdaPixelSortShaderConstants, mHeight), 4, 4)
+			        .AddScalarArg("Channel", ScalarStart + offsetof(FArdaPixelSortShaderConstants, mChannel), 4, 4)
+			        .AddScalarArg("Threshold", ScalarStart + offsetof(FArdaPixelSortShaderConstants, mThreshold), 4, 4)
+			        .SetParameterLayout(sizeof(FArdaPixelSortKernelParameters),
+			            alignof(FArdaPixelSortKernelParameters))
+			        .WithValidator(ValidatePixelSortInvocation)
+			        .WithShaderFallback(EArdaComputeRoute::ComputeShader, PreparePixelSortShader, {}, "pixelsort.hlsl");
+			return GetArdaNativeCompute().RegisterOperand(eastl::move(Operand));
 		}
 	}
 
@@ -152,13 +167,13 @@ namespace arda
 		return Status;
 	}
 
-	FArdaRHIStatus LoadPixelSortPlugin(const std::filesystem::path& PluginPath)
+	FArdaRHIStatus LoadPixelSortPlugin(const std::filesystem::path& KernelExtensionPath)
 	{
 		if (auto Status = EnsurePixelSortOperandRegistered(); !Status)
 		{
 			return Status;
 		}
-		return GetArdaNativeComputeRegistry().LoadPlugin(PluginPath).mStatus;
+		return GetArdaNativeCompute().LoadKernel(KernelExtensionPath).mStatus;
 	}
 
 	FArdaRHIStatus CheckPixelSortNativeSupport(const IArdaRHIDevice* Device)
@@ -167,21 +182,18 @@ namespace arda
 		{
 			return Status;
 		}
-		return GetArdaNativeComputeRegistry().CheckSupport(ArdaPixelSortOperandId,
-		    {FArdaRHIDeviceRef(const_cast<IArdaRHIDevice*>(Device)),
-		        EArdaRHIQueueType::Graphics,
-		        EArdaNativeComputePreference::NativeOnly});
+		return GetArdaNativeCompute().CheckSupport(ArdaPixelSortOperandId,
+		    FArdaComputeContext::ForDevice(FArdaRHIDeviceRef(const_cast<IArdaRHIDevice*>(Device)))
+		        .WithPreference(EArdaComputePreference::NativeOnly));
 	}
 
-	FArdaNativeInvocation MakePixelSortInvocation(FArdaRHITextureRef Input,
+	FArdaComputeInvocation MakePixelSortInvocation(FArdaRHITextureRef Input,
 	    FArdaRHITextureRef Output,
 	    FArdaPixelSortShaderConstants Constants)
 	{
-		FArdaNativeInvocation Invocation;
-		Invocation.mResources = {{eastl::move(Input), {}, 0}, {eastl::move(Output), {}, 0}};
-		const FArdaPixelSortKernelParameters Parameters{0, 0, Constants};
-		Invocation.mParameters.resize(sizeof(Parameters));
-		std::memcpy(Invocation.mParameters.data(), &Parameters, sizeof(Parameters));
-		return Invocation;
+		return FArdaComputeInvocation::Create()
+		    .BindTexture(eastl::move(Input), 0)
+		    .BindTexture(eastl::move(Output), 0)
+		    .SetParameters(FArdaPixelSortKernelParameters{0, 0, Constants});
 	}
 }

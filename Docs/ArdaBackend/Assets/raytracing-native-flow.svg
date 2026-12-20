@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
+  <title id="title">Native ray-tracing scene, pipeline, and dispatch flow</title>
+  <desc id="desc">Geometry and optional opacity micromaps build into bottom-level acceleration structures, instances build into a top-level structure, shader libraries form hit groups and shader-table records with local arguments, and direct or indirect dispatch produces output.</desc>
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><path d="M0 0v6l9-3z" fill="#425066"/></marker>
+    <style>.bg{fill:#0d0f12}.b{fill:#12161d;stroke:#364152;stroke-width:2}.rt{fill:#1b1628;stroke:#a78bfa;stroke-width:2}.opt{fill:#0f221b;stroke:#34d399;stroke-width:2}.line{fill:none;stroke:#425066;stroke-width:3;marker-end:url(#a)}.dash{fill:none;stroke:#a78bfa;stroke-width:2;stroke-dasharray:8 7;marker-end:url(#a)}.t{font:600 19px system-ui,sans-serif;fill:#f2f5f9}.s{font:14px system-ui,sans-serif;fill:#c7d0dc}.tiny{font:13px system-ui,sans-serif;fill:#9aa6b8}</style>
+    <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+  <rect class="bg" width="1200" height="620" rx="0"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="1200" height="620" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="1199" height="619" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M1188 618 H1198 V608" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M1188 2 H1198 V12 M2 608 V618 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+  <text class="t" x="45" y="45">Scene structure</text>
+  <rect class="b" x="45" y="75" width="242" height="105" rx="2"/><text class="t" x="166" y="111" text-anchor="middle">Triangle / AABB data</text><text class="s" x="166" y="143" text-anchor="middle">vertex, index, transform buffers</text>
+  <rect class="opt" x="45" y="225" width="242" height="105" rx="2"/><text class="t" x="166" y="261" text-anchor="middle">Opacity micromap</text><text class="s" x="166" y="293" text-anchor="middle">Vulkan EXT build + geometry link</text>
+  <path class="line" d="M287 128 H348"/><path class="line" d="M287 278 H318 V160 H348"/>
+  <rect class="rt" x="348" y="95" width="266" height="130" rx="2"/><text class="t" x="481" y="132" text-anchor="middle">BLAS</text><text class="s" x="481" y="162" text-anchor="middle">build or update with scratch</text><text class="s" x="481" y="188" text-anchor="middle">query compacted size, copy compact</text>
+  <path class="line" d="M614 160 H674"/>
+  <rect class="b" x="674" y="95" width="250" height="130" rx="2"/><text class="t" x="799" y="132" text-anchor="middle">TLAS instances</text><text class="s" x="799" y="162" text-anchor="middle">BLAS references, masks, IDs</text><text class="s" x="799" y="188" text-anchor="middle">instance transforms + SBT offsets</text>
+  <path class="line" d="M924 160 H984"/>
+  <rect class="rt" x="984" y="95" width="176" height="130" rx="2"/><text class="t" x="1072" y="132" text-anchor="middle">TLAS</text><text class="s" x="1072" y="165" text-anchor="middle">build / update</text><text class="s" x="1072" y="191" text-anchor="middle">trace binding</text>
+  <text class="t" x="45" y="395">Pipeline and shader table</text>
+  <rect class="b" x="45" y="425" width="245" height="130" rx="2"/><text class="t" x="167" y="462" text-anchor="middle">Shader libraries</text><text class="s" x="70" y="493">raygen, miss, closest/any hit</text><text class="s" x="70" y="519">intersection + callable exports</text>
+  <path class="line" d="M290 490 H370"/>
+  <rect class="rt" x="370" y="410" width="265" height="160" rx="2"/><text class="t" x="502" y="447" text-anchor="middle">RT pipeline</text><text class="s" x="395" y="478">hit-group export associations</text><text class="s" x="395" y="504">payload / attributes / recursion</text><text class="s" x="395" y="530">global + local binding layouts</text>
+  <path class="line" d="M635 490 H715"/>
+  <rect class="b" x="715" y="410" width="240" height="160" rx="2"/><text class="t" x="835" y="447" text-anchor="middle">Shader table</text><text class="s" x="740" y="478">raygen / miss / hit records</text><text class="s" x="740" y="504">shader identifiers / handles</text><text class="s" x="740" y="530">inline local arguments</text>
+  <path class="line" d="M955 490 H1020"/>
+  <rect class="opt" x="1020" y="410" width="145" height="160" rx="2"/><text class="t" x="1092" y="447" text-anchor="middle">Dispatch</text><text class="s" x="1041" y="480">direct</text><text class="s" x="1041" y="506">or indirect</text><text class="s" x="1041" y="532">GPU arguments</text>
+  <path class="dash" d="M1072 225 V365 H1092 V410"/>
+  <text class="tiny" x="595" y="362">The TLAS, heaps, and descriptors are bound before the shader table is traced.</text>
+</svg>

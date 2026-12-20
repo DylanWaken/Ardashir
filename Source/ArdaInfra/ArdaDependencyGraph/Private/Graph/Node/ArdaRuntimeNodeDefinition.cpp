@@ -1,9 +1,10 @@
 #include "Graph/Node/ArdaRuntimeNodeDefinition.h"
 
-#include "NativeCompute/ArdaNativeCompute.h"
 #include "Graph/Node/ArdaDependencyKey.h"
 #include "Inductor/Runtime/ArdaDependencyExecutionContext.h"
 #include "Inductor/Runtime/ArdaInductorRuntime.h"
+#include "NativeCompute/ArdaNativeCompute.h"
+#include <EASTL/algorithm.h>
 #include <EASTL/unordered_set.h>
 #include <cstring>
 
@@ -11,6 +12,8 @@ namespace arda
 {
 	namespace
 	{
+		constexpr uint32_t ArdaRuntimeNodeArchiveVersion = 6u;
+
 		FArdaRHIStatus RuntimeInvalid(const char* Message)
 		{
 			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, Message);
@@ -26,34 +29,28 @@ namespace arda
 			return Value && (Value & (Value - 1)) == 0;
 		}
 
-		EArdaNativeArgumentKind GetGraphicsBindingKind(const FArdaRuntimeNodeDesc& Desc, size_t Index)
+		EArdaComputeArgumentKind GetGraphicsBindingKind(const FArdaRuntimeNodeDesc& Desc, size_t Index)
 		{
 			switch (Desc.mArguments[Index].mResourceType)
 			{
 			case EArdaRHIResourceType::Buffer:
-				return EArdaNativeArgumentKind::Buffer;
+				return EArdaComputeArgumentKind::Buffer;
 			case EArdaRHIResourceType::Texture:
-				return EArdaNativeArgumentKind::Surface;
+				return EArdaComputeArgumentKind::Surface;
 			default:
 				return Desc.mLayout.mArguments[Index].mKind;
 			}
 		}
 
-		bool UsesOperandDiscovery(const FArdaRuntimeNodeDesc& Desc) noexcept
+		bool UsesDirectKernelBinding(const FArdaRuntimeNodeDesc& Desc) noexcept
 		{
-			return !Desc.mOperandId.empty() || !Desc.mRequiredFunctionality.empty();
+			return Desc.mOperandId.empty() && Desc.mRequiredFunctionality.empty() && !Desc.mRequiredKernelId.empty();
 		}
 
-		bool UsesV5Metadata(const FArdaRuntimeNodeDesc& Desc) noexcept
+		bool MatchesRuntimeOperandContract(const FArdaRuntimeNodeDesc& Desc, const FArdaComputeOperand& Operand)
 		{
-			return UsesOperandDiscovery(Desc) || !Desc.mExpectedSignature.empty() ||
-			    Desc.mPreference != EArdaNativeComputePreference::PreferNative || !Desc.mRequiredProviderId.empty() ||
-			    !Desc.mAllowedProviderIds.empty();
-		}
-
-		bool MatchesRuntimeOperandContract(const FArdaRuntimeNodeDesc& Desc, const FArdaNativeOperand& Operand)
-		{
-			if (!Desc.mExpectedSignature.empty() && Operand.mSignature != Desc.mExpectedSignature)
+			if (!Desc.mExpectedSignature.empty() && !Operand.mExpectedKernelSignature.empty() &&
+			    Operand.mExpectedKernelSignature != Desc.mExpectedSignature)
 			{
 				return false;
 			}
@@ -65,7 +62,7 @@ namespace arda
 			for (size_t Index = 0; Index < Desc.mArguments.size(); ++Index)
 			{
 				const auto Kind = GetGraphicsBindingKind(Desc, Index);
-				if (Kind == EArdaNativeArgumentKind::Value)
+				if (Kind == EArdaComputeArgumentKind::Value)
 				{
 					continue;
 				}
@@ -75,8 +72,8 @@ namespace arda
 				}
 				const auto& Arg = Desc.mArguments[Index];
 				const auto& Slot = Operand.mResources[SlotIndex++];
-				const auto ExpectedType = Kind == EArdaNativeArgumentKind::Buffer ? EArdaRHIResourceType::Buffer
-				                                                                  : EArdaRHIResourceType::Texture;
+				const auto ExpectedType =
+				    Kind == EArdaComputeArgumentKind::Buffer ? EArdaRHIResourceType::Buffer : EArdaRHIResourceType::Texture;
 				if (Slot.mType != ExpectedType || Slot.mAccess != Arg.mAccess ||
 				    (Arg.mFormat != EArdaRHIFormat::Unknown && Slot.mFormat != EArdaRHIFormat::Unknown &&
 				        Slot.mFormat != Arg.mFormat))
@@ -87,26 +84,25 @@ namespace arda
 			return SlotIndex == Operand.mResources.size();
 		}
 
-		FArdaNativeComputeContext ApplyRuntimeSelection(const FArdaRuntimeNodeDesc& Desc,
-		    const FArdaNativeComputeContext& Base)
+		FArdaComputeContext ApplyRuntimeSelection(const FArdaRuntimeNodeDesc& Desc, const FArdaComputeContext& Base)
 		{
-			FArdaNativeComputeContext Selection = Base;
+			FArdaComputeContext Selection = Base;
 			Selection.mPreference = Desc.mPreference;
-			Selection.mRequiredProviderId = Desc.mRequiredProviderId;
-			Selection.mAllowedProviderIds = Desc.mAllowedProviderIds;
+			Selection.mRequiredRuntimeId = Desc.mRequiredRuntimeId;
+			Selection.mAllowedRuntimeIds = Desc.mAllowedRuntimeIds;
 			return Selection;
 		}
 
-		FArdaNativeRouteCheck MakeRuntimeRouteCheck(const FArdaRuntimeNodeDesc& Desc)
+		FArdaComputeRouteCheck MakeRuntimeRouteCheck(const FArdaRuntimeNodeDesc& Desc)
 		{
-			return [&Desc](EArdaNativeComputeRoute Route,
-			           const IArdaNativeKernelSource*,
+			return [&Desc](EArdaComputeRoute Route,
+			           const char*,
 			           const eastl::vector<EArdaRHIResourceState>& RequiredStates)
 			{
 				size_t ResourceIndex = 0;
 				for (size_t Index = 0; Index < Desc.mArguments.size(); ++Index)
 				{
-					if (Desc.mLayout.mArguments[Index].mKind == EArdaNativeArgumentKind::Value)
+					if (Desc.mLayout.mArguments[Index].mKind == EArdaComputeArgumentKind::Value)
 					{
 						continue;
 					}
@@ -126,18 +122,82 @@ namespace arda
 			};
 		}
 
+		FArdaComputeOperand BuildDirectKernelOperand(const FArdaRuntimeNodeDesc& Desc)
+		{
+			FArdaComputeOperand Operand(Desc.mName);
+			Operand.mRequiredRuntimeIds = Desc.mRequiredRuntimeIds;
+			Operand.mRequiredKernelId = Desc.mRequiredKernelId;
+			Operand.mExpectedKernelSignature = Desc.mExpectedSignature;
+			Operand.mPreference = Desc.mPreference;
+			Operand.mParameterSize = Desc.mLayout.mParameterSize;
+			Operand.mLayout = Desc.mLayout;
+			Operand.mbRequiresRegisteredConversions = Desc.mbRequiresRegisteredConversions;
+
+			bool bNeedsNativeSlots = false;
+			for (size_t Index = 0; Index < Desc.mArguments.size(); ++Index)
+			{
+				const auto GraphicsKind = GetGraphicsBindingKind(Desc, Index);
+				const auto NativeKind = Desc.mLayout.mArguments[Index].mKind;
+				if (GraphicsKind == EArdaComputeArgumentKind::Value)
+				{
+					continue;
+				}
+				const auto& Argument = Desc.mArguments[Index];
+				const auto GraphicsType = GraphicsKind == EArdaComputeArgumentKind::Buffer
+				    ? EArdaRHIResourceType::Buffer
+				    : EArdaRHIResourceType::Texture;
+				const auto NativeType = NativeKind == EArdaComputeArgumentKind::Buffer ? EArdaRHIResourceType::Buffer
+				                                                                       : EArdaRHIResourceType::Texture;
+				Operand.mResources.push_back(
+				    {Argument.mName, GraphicsType, Argument.mAccess, Argument.mFormat, {}});
+				Operand.mGraphicsStates.push_back(Argument.mState);
+				if (GraphicsType != NativeType)
+				{
+					bNeedsNativeSlots = true;
+				}
+			}
+
+			if (bNeedsNativeSlots)
+			{
+				for (size_t Index = 0; Index < Desc.mArguments.size(); ++Index)
+				{
+					const auto NativeKind = Desc.mLayout.mArguments[Index].mKind;
+					if (NativeKind == EArdaComputeArgumentKind::Value)
+					{
+						continue;
+					}
+					const auto& Argument = Desc.mArguments[Index];
+					const auto NativeType = NativeKind == EArdaComputeArgumentKind::Buffer
+					    ? EArdaRHIResourceType::Buffer
+					    : EArdaRHIResourceType::Texture;
+					Operand.mNativeResources.push_back(
+					    {Argument.mName,
+					        NativeType,
+					        Argument.mAccess,
+					        NativeType == EArdaRHIResourceType::Texture ? Argument.mFormat : EArdaRHIFormat::Unknown,
+					        {}});
+				}
+				Operand.mbUseRuntimeDefaultConversions = true;
+			}
+			else if (!Desc.mbRequiresRegisteredConversions)
+			{
+				UseArdaComputeDirectResources(Operand);
+			}
+			return Operand;
+		}
+
 		struct FArdaResolvedRuntimeOperand
 		{
 			eastl::string mOperandId;
-			eastl::string mProviderId;
-			EArdaNativeExecutionMode mMode = EArdaNativeExecutionMode::Direct;
+			eastl::string mRuntimeId;
+			EArdaComputeExecutionMode mMode = EArdaComputeExecutionMode::Direct;
 		};
 
 		TArdaRHIResult<FArdaResolvedRuntimeOperand> DiscoverRuntimeOperand(const FArdaRuntimeNodeDesc& Desc,
-		    const FArdaNativeComputeContext& BaseContext,
-		    const FArdaNativeRouteCheck& CheckRoute)
+		    const FArdaComputeContext& BaseContext,
+		    const FArdaComputeRouteCheck& CheckRoute)
 		{
-			const auto& Global = GetArdaNativeComputeRegistry();
+			const auto& Global = GetArdaNativeCompute();
 			const auto Selection = ApplyRuntimeSelection(Desc, BaseContext);
 			if (!Desc.mOperandId.empty())
 			{
@@ -146,9 +206,7 @@ namespace arda
 				{
 					return {{},
 					    FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
-					        ("Required native compute operand '" + Desc.mOperandId +
-					            "' is not registered (plugin missing or unloaded).")
-					            .c_str())};
+					        ("Required compute operand '" + Desc.mOperandId + "' is not registered.").c_str())};
 				}
 				if (!MatchesRuntimeOperandContract(Desc, *Operand))
 				{
@@ -157,18 +215,18 @@ namespace arda
 					        "' does not match the node's declared resource/parameter contract.")
 					            .c_str())};
 				}
-				eastl::string ProviderId;
-				auto Mode = Global.QueryExecutionMode(Operand->mId.c_str(), Selection, &ProviderId, CheckRoute);
+				eastl::string RuntimeId;
+				auto Mode = Global.QueryExecutionMode(Operand->mId.c_str(), Selection, &RuntimeId, CheckRoute);
 				if (!Mode)
 				{
 					return {{}, eastl::move(Mode.mStatus)};
 				}
-				return {{Operand->mId, eastl::move(ProviderId), Mode.mValue}, {}};
+				return {{Operand->mId, eastl::move(RuntimeId), Mode.mValue}, {}};
 			}
 
 			const auto Candidates = Global.FindOperandsByFunctionality(Desc.mRequiredFunctionality.c_str());
 			FArdaRHIStatus LastError = FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
-			    ("No registered native compute operand provides functionality '" + Desc.mRequiredFunctionality +
+			    ("No registered compute operand provides functionality '" + Desc.mRequiredFunctionality +
 			        "' matching this node's contract.")
 			        .c_str());
 			bool bFoundContractMatch = false;
@@ -179,11 +237,11 @@ namespace arda
 					continue;
 				}
 				bFoundContractMatch = true;
-				eastl::string ProviderId;
-				auto Mode = Global.QueryExecutionMode(Candidate->mId.c_str(), Selection, &ProviderId, CheckRoute);
+				eastl::string RuntimeId;
+				auto Mode = Global.QueryExecutionMode(Candidate->mId.c_str(), Selection, &RuntimeId, CheckRoute);
 				if (Mode)
 				{
-					return {{Candidate->mId, eastl::move(ProviderId), Mode.mValue}, {}};
+					return {{Candidate->mId, eastl::move(RuntimeId), Mode.mValue}, {}};
 				}
 				LastError = eastl::move(Mode.mStatus);
 			}
@@ -195,53 +253,46 @@ namespace arda
 			return {{}, eastl::move(LastError)};
 		}
 
-		bool RequiresRegisteredConversions(const FArdaRuntimeNodeDesc& Desc)
-		{
-			if (UsesOperandDiscovery(Desc))
-			{
-				return Desc.mbRequiresRegisteredConversions;
-			}
-			for (size_t Index = 0; Index < Desc.mArguments.size(); ++Index)
-			{
-				if (GetGraphicsBindingKind(Desc, Index) != Desc.mLayout.mArguments[Index].mKind)
-				{
-					return true;
-				}
-			}
-			const auto Operand = GetArdaNativeComputeRegistry().FindOperand(Desc.mName.c_str());
-			return Desc.mbRequiresRegisteredConversions ||
-			    (Operand && Operand->mSignature == Desc.mKernel.mSignature &&
-			        HasArdaNativeResourceConversions(*Operand));
-		}
-
 		FArdaRHIStatus ValidateRuntimeDefinition(const FArdaRuntimeNodeDesc& Desc)
 		{
-			const bool bDiscovery = UsesOperandDiscovery(Desc);
-			if (!IsIdentifier(Desc.mName) || !Desc.mVersion ||
-			    (!bDiscovery && !IsValidArdaNativeKernelKey(Desc.mKernel)))
+			const bool bDirectKernel = UsesDirectKernelBinding(Desc);
+			const bool bHasOperandTarget = !Desc.mOperandId.empty() || !Desc.mRequiredFunctionality.empty();
+			if (!IsIdentifier(Desc.mName) || !Desc.mVersion || (!bHasOperandTarget && !bDirectKernel))
 			{
 				return RuntimeInvalid(
-				    "A runtime node requires a name, a positive version, and an operand ID, functionality tag, or kernel key.");
+				    "A runtime node requires a name, positive version, and either an operand ID, functionality tag, or required kernel+runtime IDs.");
 			}
-			if (bDiscovery)
+			if (bDirectKernel)
 			{
-				if ((!Desc.mOperandId.empty() && !IsIdentifier(Desc.mOperandId)) ||
-				    (!Desc.mRequiredFunctionality.empty() && !IsIdentifier(Desc.mRequiredFunctionality)) ||
-				    (!Desc.mExpectedSignature.empty() && !IsIdentifier(Desc.mExpectedSignature)))
+				if (!IsIdentifier(Desc.mRequiredKernelId) || Desc.mRequiredRuntimeIds.empty())
 				{
-					return RuntimeInvalid("Runtime operand discovery metadata contains invalid identifiers.");
+					return RuntimeInvalid(
+					    "Direct-kernel runtime nodes must declare both mRequiredKernelId and at least one mRequiredRuntimeIds entry.");
+				}
+				for (const auto& RuntimeId : Desc.mRequiredRuntimeIds)
+				{
+					if (!IsIdentifier(RuntimeId))
+					{
+						return RuntimeInvalid("Runtime node mRequiredRuntimeIds must contain nonempty identifiers.");
+					}
 				}
 			}
-			if (Desc.mPreference > EArdaNativeComputePreference::ShaderOnly ||
-			    (!Desc.mRequiredProviderId.empty() && !IsIdentifier(Desc.mRequiredProviderId)))
+			if ((!Desc.mOperandId.empty() && !IsIdentifier(Desc.mOperandId)) ||
+			    (!Desc.mRequiredFunctionality.empty() && !IsIdentifier(Desc.mRequiredFunctionality)) ||
+			    (!Desc.mExpectedSignature.empty() && !IsIdentifier(Desc.mExpectedSignature)))
 			{
-				return RuntimeInvalid("Runtime operand route preference or required provider ID is invalid.");
+				return RuntimeInvalid("Runtime operand discovery metadata contains invalid identifiers.");
 			}
-			for (const auto& Provider : Desc.mAllowedProviderIds)
+			if (Desc.mPreference > EArdaComputePreference::ShaderOnly ||
+			    (!Desc.mRequiredRuntimeId.empty() && !IsIdentifier(Desc.mRequiredRuntimeId)))
 			{
-				if (!IsIdentifier(Provider))
+				return RuntimeInvalid("Runtime operand route preference or required runtime ID is invalid.");
+			}
+			for (const auto& RuntimeId : Desc.mAllowedRuntimeIds)
+			{
+				if (!IsIdentifier(RuntimeId))
 				{
-					return RuntimeInvalid("Runtime allowed provider IDs must be nonempty identifiers.");
+					return RuntimeInvalid("Runtime allowed runtime IDs must be nonempty identifiers.");
 				}
 			}
 			const auto& Layout = Desc.mLayout;
@@ -256,13 +307,13 @@ namespace arda
 				const auto& Argument = Desc.mArguments[Index];
 				const auto& Abi = Layout.mArguments[Index];
 				if (!IsIdentifier(Argument.mName) || !Names.insert(Argument.mName).second ||
-				    Argument.mAccess > EArdaComputeAccess::ReadWrite || Abi.mKind > EArdaNativeArgumentKind::Surface ||
+				    Argument.mAccess > EArdaComputeAccess::ReadWrite || Abi.mKind > EArdaComputeArgumentKind::Surface ||
 				    (Argument.mResourceType != EArdaRHIResourceType::Count &&
-				        (Abi.mKind == EArdaNativeArgumentKind::Value ||
+				        (Abi.mKind == EArdaComputeArgumentKind::Value ||
 				            (Argument.mResourceType != EArdaRHIResourceType::Buffer &&
 				                Argument.mResourceType != EArdaRHIResourceType::Texture))) ||
 				    (Argument.mFormat != EArdaRHIFormat::Unknown &&
-				        (GetGraphicsBindingKind(Desc, Index) != EArdaNativeArgumentKind::Surface ||
+				        (GetGraphicsBindingKind(Desc, Index) != EArdaComputeArgumentKind::Surface ||
 				            !IsArdaRHIFormatKnown(Argument.mFormat))) ||
 				    !Abi.mSize || !IsAlignment(Abi.mAlignment) || Abi.mAlignment > Layout.mParameterAlignment ||
 				    Abi.mOffset % Abi.mAlignment || Abi.mOffset < End || Abi.mOffset > Layout.mParameterSize ||
@@ -297,20 +348,20 @@ namespace arda
 				    Argument.mRange.mByteOffset || Argument.mRange.mByteSize != ArdaRHIWholeBuffer;
 				switch (GetGraphicsBindingKind(Desc, Index))
 				{
-				case EArdaNativeArgumentKind::Buffer:
+				case EArdaComputeArgumentKind::Buffer:
 					if (!Argument.mBuffer || Argument.mSurface || Argument.mMipLevel || !Argument.mValue.empty() ||
 					    !Argument.mRange.mByteSize)
 					{
 						return RuntimeInvalid("A runtime buffer parameter needs a nonempty declared buffer range.");
 					}
 					break;
-				case EArdaNativeArgumentKind::Surface:
+				case EArdaComputeArgumentKind::Surface:
 					if (!Argument.mSurface || Argument.mBuffer || bHasBufferRange || !Argument.mValue.empty())
 					{
 						return RuntimeInvalid("A runtime surface parameter needs a declared texture mip.");
 					}
 					break;
-				case EArdaNativeArgumentKind::Value:
+				case EArdaComputeArgumentKind::Value:
 					if (Argument.mBuffer || Argument.mSurface || Argument.mMipLevel ||
 					    Argument.mValue.size() != Abi.mSize || bHasBufferRange)
 					{
@@ -323,9 +374,9 @@ namespace arda
 		}
 
 		template <class ArchiveType, class ArgumentType>
-		void RuntimeArgumentFields(ArchiveType& Archive, EArdaNativeArgumentKind Kind, ArgumentType& Argument)
+		void RuntimeArgumentFields(ArchiveType& Archive, EArdaComputeArgumentKind Kind, ArgumentType& Argument)
 		{
-			if (Kind == EArdaNativeArgumentKind::Surface)
+			if (Kind == EArdaComputeArgumentKind::Surface)
 			{
 				Archive.Fields(Argument.mSurface, Argument.mMipLevel);
 			}
@@ -373,69 +424,37 @@ namespace arda
 			return {{}, Status};
 		}
 		FArdaGraphArchiveWriter Archive;
-		const auto& Key = Desc.mKernel;
-		const bool bHasStates = eastl::any_of(Desc.mArguments.begin(),
-		    Desc.mArguments.end(),
-		    [](const auto& Argument)
-		    {
-			    return Argument.mState != EArdaRHIResourceState::UnorderedAccess;
-		    });
-		const bool bRequiresConversions = RequiresRegisteredConversions(Desc);
-		const bool bHasBindingOverrides = eastl::any_of(Desc.mArguments.begin(),
-		    Desc.mArguments.end(),
-		    [](const auto& Argument)
-		    {
-			    return Argument.mResourceType != EArdaRHIResourceType::Count ||
-			        Argument.mFormat != EArdaRHIFormat::Unknown;
-		    });
-		const uint32_t Version = UsesV5Metadata(Desc)        ? 5
-		    : (bRequiresConversions || bHasBindingOverrides) ? 4
-		    : bHasStates                                     ? 3
-		                                                     : 2;
-		Archive.Fields(Version,
+		Archive.Fields(ArdaRuntimeNodeArchiveVersion,
 		    Desc.mName,
 		    Desc.mVersion,
-		    Key.mLibrary,
-		    Key.mProvider,
-		    Key.mName,
-		    Key.mSignature,
-		    Desc.mLayout.mParameterSize,
-		    Desc.mLayout.mParameterAlignment);
-		if (Version >= 4)
-		{
-			Archive.Write(bRequiresConversions);
-		}
-		if (Version >= 5)
-		{
-			Archive.Fields(Desc.mOperandId,
-			    Desc.mRequiredFunctionality,
-			    Desc.mExpectedSignature,
-			    Desc.mPreference,
-			    Desc.mRequiredProviderId,
-			    Desc.mAllowedProviderIds);
-		}
+		    Desc.mOperandId,
+		    Desc.mRequiredFunctionality,
+		    Desc.mRequiredRuntimeIds,
+		    Desc.mRequiredKernelId,
+		    Desc.mExpectedSignature,
+		    Desc.mPreference,
+		    Desc.mRequiredRuntimeId,
+		    Desc.mAllowedRuntimeIds,
+		    Desc.mbRequiresRegisteredConversions,
+		    uint32_t(Desc.mLayout.mParameterSize),
+		    uint32_t(Desc.mLayout.mParameterAlignment));
 		Archive.WriteInteger(Desc.mArguments.size(), 8);
 		for (size_t Index = 0; Index < Desc.mArguments.size(); ++Index)
 		{
 			const auto& Argument = Desc.mArguments[Index];
 			const auto& Abi = Desc.mLayout.mArguments[Index];
+			const uint8_t Binding = Argument.mResourceType == EArdaRHIResourceType::Buffer ? 1u
+			    : Argument.mResourceType == EArdaRHIResourceType::Texture                  ? 2u
+			                                                                               : 0u;
 			Archive.Fields(Argument.mName,
 			    Argument.mAccess,
+			    Argument.mState,
+			    Binding,
+			    Argument.mFormat,
 			    Abi.mKind,
 			    uint32_t(Abi.mOffset),
 			    uint32_t(Abi.mSize),
 			    uint32_t(Abi.mAlignment));
-			if (Version >= 3)
-			{
-				Archive.Write(Argument.mState);
-			}
-			if (Version >= 4)
-			{
-				const uint8_t Binding = Argument.mResourceType == EArdaRHIResourceType::Buffer ? 1
-				    : Argument.mResourceType == EArdaRHIResourceType::Texture                  ? 2
-				                                                                               : 0;
-				Archive.Fields(Binding, Argument.mFormat);
-			}
 		}
 		return {Archive.GetData(), Archive.GetStatus()};
 	}
@@ -445,63 +464,59 @@ namespace arda
 		FArdaGraphArchiveReader Archive(Bytes);
 		FArdaRuntimeNodeDesc Desc;
 		uint32_t Version = 0;
+		uint32_t ParamSize = 0;
+		uint32_t ParamAlign = 1;
 		Archive.Fields(Version, Desc.mName, Desc.mVersion);
-		if (Version >= 2 && Version <= 5)
-		{
-			auto& Key = Desc.mKernel;
-			Archive.Fields(Key.mLibrary,
-			    Key.mProvider,
-			    Key.mName,
-			    Key.mSignature,
-			    Desc.mLayout.mParameterSize,
-			    Desc.mLayout.mParameterAlignment);
-			if (Version >= 4)
-			{
-				Archive.Read(Desc.mbRequiresRegisteredConversions);
-			}
-			if (Version >= 5)
-			{
-				Archive.Fields(Desc.mOperandId,
-				    Desc.mRequiredFunctionality,
-				    Desc.mExpectedSignature,
-				    Desc.mPreference,
-				    Desc.mRequiredProviderId,
-				    Desc.mAllowedProviderIds);
-			}
-			const auto Count = Archive.ReadCount();
-			for (size_t Index = 0; Index < Count && Archive.GetStatus(); ++Index)
-			{
-				FArdaRuntimeNodeArgumentDesc Argument;
-				EArdaNativeArgumentKind Kind{};
-				uint32_t Offset = 0, Size = 0, Alignment = 0;
-				Archive.Fields(Argument.mName, Argument.mAccess, Kind, Offset, Size, Alignment);
-				if (Version >= 3)
-				{
-					Archive.Read(Argument.mState);
-				}
-				if (Version >= 4)
-				{
-					uint8_t Binding = 0;
-					Archive.Fields(Binding, Argument.mFormat);
-					if (Binding > 2)
-					{
-						return {{}, RuntimeInvalid("Runtime argument has an unknown graphics binding kind.")};
-					}
-					Argument.mResourceType = Binding == 1 ? EArdaRHIResourceType::Buffer
-					    : Binding == 2                    ? EArdaRHIResourceType::Texture
-					                                      : EArdaRHIResourceType::Count;
-				}
-				Desc.mArguments.push_back(eastl::move(Argument));
-				Desc.mLayout.mArguments.push_back({Offset, Size, Alignment, Kind});
-			}
-			if (auto Status = Archive.Finish(); !Status)
-			{
-				return {{}, eastl::move(Status)};
-			}
-		}
-		else
+		if (Version != ArdaRuntimeNodeArchiveVersion)
 		{
 			return {{}, RuntimeInvalid("Unsupported portable runtime definition version.")};
+		}
+		Archive.Fields(Desc.mOperandId,
+		    Desc.mRequiredFunctionality,
+		    Desc.mRequiredRuntimeIds,
+		    Desc.mRequiredKernelId,
+		    Desc.mExpectedSignature,
+		    Desc.mPreference,
+		    Desc.mRequiredRuntimeId,
+		    Desc.mAllowedRuntimeIds,
+		    Desc.mbRequiresRegisteredConversions,
+		    ParamSize,
+		    ParamAlign);
+		Desc.mLayout.mParameterSize = ParamSize;
+		Desc.mLayout.mParameterAlignment = ParamAlign;
+
+		const auto Count = Archive.ReadCount();
+		for (size_t Index = 0; Index < Count && Archive.GetStatus(); ++Index)
+		{
+			FArdaRuntimeNodeArgumentDesc Argument;
+			uint8_t Binding = 0;
+			EArdaComputeArgumentKind Kind{};
+			uint32_t Offset = 0;
+			uint32_t Size = 0;
+			uint32_t Alignment = 0;
+			Archive.Fields(Argument.mName,
+			    Argument.mAccess,
+			    Argument.mState,
+			    Binding,
+			    Argument.mFormat,
+			    Kind,
+			    Offset,
+			    Size,
+			    Alignment);
+			if (Binding > 2)
+			{
+				return {{}, RuntimeInvalid("Runtime argument has an unknown graphics binding kind.")};
+			}
+			Argument.mResourceType = Binding == 1 ? EArdaRHIResourceType::Buffer
+			    : Binding == 2                    ? EArdaRHIResourceType::Texture
+			                                      : EArdaRHIResourceType::Count;
+			const eastl::string ArgName = Argument.mName;
+			Desc.mArguments.push_back(eastl::move(Argument));
+			Desc.mLayout.mArguments.push_back({ArgName, Offset, Size, Alignment, Kind});
+		}
+		if (auto Status = Archive.Finish(); !Status)
+		{
+			return {{}, eastl::move(Status)};
 		}
 		const auto Status = ValidateRuntimeDefinition(Desc);
 		return {eastl::move(Desc), Status};
@@ -516,71 +531,39 @@ namespace arda
 			return {{}, Portable.mStatus};
 		}
 		const auto Desc = eastl::make_shared<const FArdaRuntimeNodeDesc>(Description);
-		const bool bDiscovery = UsesOperandDiscovery(*Desc);
-		eastl::shared_ptr<FArdaNativeComputeRegistry> Registry;
-		if (!bDiscovery)
-		{
-			Registry = eastl::make_shared<FArdaNativeComputeRegistry>(true);
-			FArdaNativeOperand Operand;
-			Operand.mId = Desc->mName;
-			Operand.mParameterSize = Desc->mLayout.mParameterSize;
-			Operand.mSignature = Desc->mKernel.mSignature;
-			Operand.mbRequiresRegisteredConversions = RequiresRegisteredConversions(*Desc);
-			if (!Operand.mbRequiresRegisteredConversions)
-			{
-				UseArdaNativeDirectResources(Operand);
-			}
-			FArdaNativeResourceSlotsCreator Slots;
-			for (size_t Index = 0; Index < Desc->mArguments.size(); ++Index)
-			{
-				const auto Kind = GetGraphicsBindingKind(*Desc, Index);
-				const auto& Argument = Desc->mArguments[Index];
-				if (Kind == EArdaNativeArgumentKind::Buffer)
-				{
-					Slots.AddBuffer(Argument.mName, Argument.mAccess);
-				}
-				else if (Kind == EArdaNativeArgumentKind::Surface)
-				{
-					Slots.AddTexture(Argument.mName, Argument.mAccess, Argument.mFormat);
-				}
-			}
-			Operand.mResources = Slots.Finalize();
-			auto Packaged = MakeArdaPackagedNativeOperand(Desc->mKernel, Desc->mLayout, eastl::move(Operand));
-			if (!Packaged)
-			{
-				return {{}, eastl::move(Packaged.mStatus)};
-			}
-			if (auto Status = Registry->RegisterOperand(eastl::move(Packaged.mValue)); !Status)
-			{
-				return {{}, eastl::move(Status)};
-			}
-		}
+		const bool bDirectKernel = UsesDirectKernelBinding(*Desc);
+		const auto DirectOperand =
+		    bDirectKernel ? eastl::make_shared<const FArdaComputeOperand>(BuildDirectKernelOperand(*Desc))
+		                  : eastl::shared_ptr<const FArdaComputeOperand>{};
+
 		auto Definition = eastl::shared_ptr<FArdaDependencyNodeExecutable>(new FArdaDependencyNodeExecutable());
 		Definition->mName = Desc->mName;
 		Definition->mVersion = Desc->mVersion;
 		Definition->mPortableDefinition = Portable.mValue;
 		Definition->mKind = EArdaDependencyNodeKind::Native;
-		Definition->mNativeRegistry = Registry;
+		Definition->mbConfigureDirectRuntimeResources = !Desc->mbRequiresRegisteredConversions;
+
 		Definition->mSelectNativeExecutionMode =
-		    [Desc, Registry, bDiscovery](const FArdaNativeComputeContext& Context,
-		        eastl::string& ProviderId) -> TArdaRHIResult<EArdaNativeExecutionMode>
+		    [Desc, DirectOperand, bDirectKernel](const FArdaComputeContext& Context,
+		        eastl::string& RuntimeId) -> TArdaRHIResult<EArdaComputeExecutionMode>
 		{
 			const auto CheckRoute = MakeRuntimeRouteCheck(*Desc);
-			if (bDiscovery)
+			if (bDirectKernel)
 			{
-				auto Resolved = DiscoverRuntimeOperand(*Desc, Context, CheckRoute);
-				if (!Resolved)
-				{
-					return {EArdaNativeExecutionMode::Direct, eastl::move(Resolved.mStatus)};
-				}
-				ProviderId = eastl::move(Resolved.mValue.mProviderId);
-				return {Resolved.mValue.mMode, {}};
+				return GetArdaNativeCompute().QueryExecutionMode(*DirectOperand,
+				    ApplyRuntimeSelection(*Desc, Context),
+				    &RuntimeId,
+				    CheckRoute);
 			}
-			return Registry->QueryExecutionMode(Desc->mName.c_str(),
-			    ApplyRuntimeSelection(*Desc, Context),
-			    &ProviderId,
-			    CheckRoute);
+			auto Resolved = DiscoverRuntimeOperand(*Desc, Context, CheckRoute);
+			if (!Resolved)
+			{
+				return {EArdaComputeExecutionMode::Direct, eastl::move(Resolved.mStatus)};
+			}
+			RuntimeId = eastl::move(Resolved.mValue.mRuntimeId);
+			return {Resolved.mValue.mMode, {}};
 		};
+
 		Definition->mParameterType = &ArdaDependencyParameterType<FArdaRuntimeNodeParameters>;
 		Definition->mPreparedParameterType = Definition->mParameterType;
 		Definition->mSerializeParameters = [Desc](const void* Value, FArdaGraphArchiveWriter& Archive)
@@ -729,11 +712,11 @@ namespace arda
 			}
 			return {eastl::move(Result), {}};
 		};
-		Definition->mPrepareNative = [Desc, Registry, bDiscovery](FArdaDependencyExecutionContext& Context,
-		                                 const void* Value) -> TArdaRHIResult<FArdaNativeComputePlan>
+		Definition->mPrepareNative = [Desc, DirectOperand, bDirectKernel](FArdaDependencyExecutionContext& Context,
+		                                 const void* Value) -> TArdaRHIResult<FArdaComputePlan>
 		{
 			const auto& Parameters = *static_cast<const FArdaRuntimeNodeParameters*>(Value);
-			FArdaNativeInvocation Invocation;
+			FArdaComputeInvocation Invocation;
 			Invocation.mParameters.resize(Desc->mLayout.mParameterSize, 0);
 			Invocation.mLaunch.mSharedMemoryBytes = Parameters.mSharedMemoryBytes;
 			for (size_t Axis = 0; Axis < 3; ++Axis)
@@ -747,7 +730,7 @@ namespace arda
 				const auto& Abi = Desc->mLayout.mArguments[Index];
 				switch (GetGraphicsBindingKind(*Desc, Index))
 				{
-				case EArdaNativeArgumentKind::Buffer:
+				case EArdaComputeArgumentKind::Buffer:
 				{
 					const auto Buffer = Context.GetBuffer(Argument.mBuffer.GetHandle());
 					if (!Buffer)
@@ -757,7 +740,7 @@ namespace arda
 					Invocation.mResources.push_back({Buffer, Argument.mRange});
 					break;
 				}
-				case EArdaNativeArgumentKind::Surface:
+				case EArdaComputeArgumentKind::Surface:
 				{
 					const auto Surface = Context.GetTexture(Argument.mSurface.GetHandle());
 					if (!Surface)
@@ -767,30 +750,31 @@ namespace arda
 					Invocation.mResources.push_back({Surface, {}, Argument.mMipLevel});
 					break;
 				}
-				case EArdaNativeArgumentKind::Value:
+				case EArdaComputeArgumentKind::Value:
 					std::memcpy(Invocation.mParameters.data() + Abi.mOffset,
 					    Argument.mValue.data(),
 					    Argument.mValue.size());
 					break;
 				}
 			}
-			FArdaNativeComputeContext Selection;
+			FArdaComputeContext Selection;
 			Selection.mDevice = Context.GetDevice();
 			Selection.mQueue = Context.GetCommands().GetQueueType();
 			Selection = ApplyRuntimeSelection(*Desc, Selection);
-			if (bDiscovery)
+			if (bDirectKernel)
 			{
-				auto Resolved = DiscoverRuntimeOperand(*Desc, Selection, MakeRuntimeRouteCheck(*Desc));
-				if (!Resolved)
-				{
-					return {{}, eastl::move(Resolved.mStatus)};
-				}
-				return Context.PrepareNativeCompute(GetArdaNativeComputeRegistry(),
-				    Resolved.mValue.mOperandId.c_str(),
-				    Invocation,
-				    eastl::move(Selection));
+				return Context.PrepareNativeCompute(
+				    GetArdaNativeCompute(), *DirectOperand, Invocation, eastl::move(Selection));
 			}
-			return Context.PrepareNativeCompute(*Registry, Desc->mName.c_str(), Invocation, eastl::move(Selection));
+			auto Resolved = DiscoverRuntimeOperand(*Desc, Selection, MakeRuntimeRouteCheck(*Desc));
+			if (!Resolved)
+			{
+				return {{}, eastl::move(Resolved.mStatus)};
+			}
+			return Context.PrepareNativeCompute(GetArdaNativeCompute(),
+			    Resolved.mValue.mOperandId.c_str(),
+			    Invocation,
+			    eastl::move(Selection));
 		};
 		return {eastl::move(Definition), {}};
 	}

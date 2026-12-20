@@ -13,11 +13,10 @@ target_link_libraries(MyRenderer PRIVATE Ardashir::ArdaMath)
 ```
 
 The dependency on `Eigen3::Eigen` is public, so consumers can use Eigen operations
-on these types directly. Every ArdaMath matrix alias (`TArdaMatrix`, `FArdaMatrix*`)
-explicitly specifies `Eigen::RowMajor` in its template arguments without setting the
-global `EIGEN_DEFAULT_TO_ROW_MAJOR` preprocessor macro, so third-party or host Eigen
-matrices keep their own default storage order. Additional Eigen algorithms can be
-included from the appropriate public Eigen header.
+on these types directly. Linking ArdaMath also propagates
+`EIGEN_DEFAULT_TO_ROW_MAJOR`, so directly declared Eigen matrix types follow the
+same storage default. Additional Eigen algorithms can be included from the
+appropriate public Eigen header.
 
 ## Types and conventions
 

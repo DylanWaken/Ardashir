@@ -19,12 +19,12 @@ namespace
 	constexpr uint32_t WordCount = 8;
 	constexpr uint32_t ByteCount = WordCount * sizeof(uint32_t);
 
-	// The provider patches the device address. The caller supplies only Base.
+	// The Runtime Extension patches the device pointer; the caller supplies only mBase.
 	struct alignas(8) FArdaFillParameters
 	{
-		uint64_t mOutput;
-		uint32_t mBase;
-		uint32_t mPadding;
+		uint64_t mOutput = 0;
+		uint32_t mBase = 0;
+		uint32_t mPadding = 0;
 	};
 
 	void Check(const FArdaRHIStatus& Status)
@@ -50,58 +50,52 @@ namespace
 		return Desc;
 	}
 
-	void LoadAndRegisterFill(const std::filesystem::path& PluginPath)
+	void LoadAndRegisterFill(const std::filesystem::path& KernelExtensionPath)
 	{
-		auto Loaded = Require(GetArdaNativeComputeRegistry().LoadPlugin(PluginPath));
-		std::printf("Loaded external native compute plugin: %s\n", Loaded.c_str());
+		auto& Compute = GetArdaNativeCompute();
 
-		// Discover the admitted operand by functionality tag to verify plugin metadata.
-		const auto Discovered = GetArdaNativeComputeRegistry().FindOperandsByFunctionality("example-cig-fill");
+		// Dynamically load the external Kernel Extension DLL.
+		// Built-in Runtime Extensions (ArdaCudaRuntimeExtension) are auto-discovered from
+		// <exe_dir>/ComputeExtensions/Runtimes/.
+		const auto Loaded = Require(Compute.LoadKernel(KernelExtensionPath));
+		std::printf("Loaded dynamic Kernel Extension: %s\n", Loaded.c_str());
+
+		// Register the Single-Source-of-Truth Operand directly from the loaded kernel,
+		// binding required Runtime Extension IDs ("cuda-in-graphics", "cuda") and kernel ID.
+		Check(Compute.RegisterOperandFromKernel(OperandId,
+		    {ArdaComputeRuntimeCudaInGraphicsId, ArdaComputeRuntimeCudaId}));
+
+		// Discover the operand by functionality tag.
+		const auto Discovered = Compute.FindOperandsByFunctionality("example-cig-fill");
 		if (Discovered.empty() || Discovered.front()->mId != OperandId)
 		{
 			throw std::runtime_error(
-			    "Expected external plugin to register Example.CiG.Fill with tag example-cig-fill.");
+			    "Expected Example.CiG.Fill operand to advertise functionality tag example-cig-fill.");
 		}
 
-		// Publish a graph node definition that saves and discovers the operand by ID.
-		FArdaRuntimeNodeDesc Node;
-		Node.mName = OperandId;
+		// Publish a graph node definition referencing the registered operand.
+		const auto Kernel = Compute.Kernels().FindKernel(OperandId);
+		auto Node = FArdaRuntimeNodeDesc::FromKernel(OperandId, *Kernel);
 		Node.mOperandId = OperandId;
-		Node.mExpectedSignature = "fill-u32-v1";
-		Node.mLayout = {sizeof(FArdaFillParameters),
-		    alignof(FArdaFillParameters),
-		    {{offsetof(FArdaFillParameters, mOutput),
-		         sizeof(uint64_t),
-		         alignof(uint64_t),
-		         EArdaNativeArgumentKind::Buffer},
-		        {offsetof(FArdaFillParameters, mBase),
-		            sizeof(uint32_t),
-		            alignof(uint32_t),
-		            EArdaNativeArgumentKind::Value}}};
-		Node.mArguments = {{"Output", EArdaComputeAccess::Write}, {"Base", EArdaComputeAccess::Read}};
+		Node.mRequiredKernelId.clear();
+		Node.mRequiredRuntimeIds.clear();
 		Check(FArdaRuntimeNodeDefinition::Register(Node));
 	}
 
 	eastl::vector<uint8_t> FillDirect(const FArdaRHIDeviceRef& Device, uint32_t Base)
 	{
 		auto Output = Require(Device->CreateBuffer(OutputDescription()));
-		FArdaNativeInvocation Call;
-		Call.mResources = {{Output, {0, ByteCount}}};
-		Call.mLaunch.mBlockSize[0] = WordCount;
-		const FArdaFillParameters Parameters{0, Base, 0};
-		Call.mParameters.resize(sizeof(Parameters));
-		std::memcpy(Call.mParameters.data(), &Parameters, sizeof(Parameters));
+		const auto Invocation = FArdaComputeInvocation::Create()
+		                            .BindBuffer(Output, {0, ByteCount})
+		                            .SetParameters(FArdaFillParameters{0, Base, 0})
+		                            .SetBlock(WordCount);
 
-		const FArdaNativeComputeContext Context{Device,
-		    EArdaRHIQueueType::Graphics,
-		    EArdaNativeComputePreference::NativeOnly};
-		auto Plan = Require(GetArdaNativeComputeRegistry().Prepare(OperandId, Context, Call));
-		auto Commands = Require(Device->CreateCommandList(Context.mQueue));
+		auto Commands = Require(Device->CreateCommandList(EArdaRHIQueueType::Graphics));
 		eastl::vector<uint8_t> Bytes;
 		Check(Commands->Open());
 		Check(Commands->SetBufferState(*Output, EArdaRHIResourceState::UnorderedAccess));
 		Commands->CommitBarriers();
-		Check(Plan.Record(*Commands));
+		Check(GetArdaNativeCompute().Record(OperandId, *Commands, Invocation, EArdaComputePreference::NativeOnly));
 		Check(Commands->CopyBufferDeviceToHost(*Output, Bytes));
 		Check(Commands->Close());
 		Check(Device->ExecuteCommandList(Commands).mStatus);
@@ -116,15 +110,12 @@ namespace
 		{
 			FArdaGraphEdit Edit(Graph);
 			const auto Output = AllocateBuffer(Edit, OutputDescription(), "Output");
-			FArdaRuntimeNodeParameters Args;
-			Args.mBlock[0] = WordCount;
-			Args.mArguments.resize(2);
-			Args.mArguments[0].mBuffer = Output;
-			Args.mArguments[0].mRange = {0, ByteCount};
-			Args.mArguments[1].mValue.resize(sizeof(Base));
-			std::memcpy(Args.mArguments[1].mValue.data(), &Base, sizeof(Base));
+			auto Args = FArdaRuntimeNodeParameters::Create()
+			                .AddBuffer(Output, {0, ByteCount})
+			                .AddScalar(Base)
+			                .SetBlock(WordCount);
 			(void)FArdaRuntimeNodeDefinition::Invoke(Edit, OperandId, eastl::move(Args), "Fill");
-			Bytes = Readback(Edit, Output); // Its dependency keeps Fill live.
+			Bytes = Readback(Edit, Output);
 			Check(Edit.Commit());
 		}
 		Check(Graph.Compile());
@@ -161,8 +152,8 @@ int main(int argc, char** argv)
 	{
 		Config.mBackendName = argv[1];
 	}
-	const std::filesystem::path PluginPath =
-	    argc > 2 ? std::filesystem::path(argv[2]) : std::filesystem::path(ARDA_CIG_PLUGIN_PATH);
+	const std::filesystem::path KernelExtensionPath =
+	    argc > 2 ? std::filesystem::path(argv[2]) : std::filesystem::path(ARDA_CIG_KERNEL_EXTENSION_PATH);
 	Config.mNativeInteropMode = EArdaNativeInteropMode::InlineGraphics;
 	Config.mbEnableValidation = false;
 	if (!ConfigureBackend(Config) || !InitializeBackend())
@@ -172,7 +163,7 @@ int main(int argc, char** argv)
 	}
 	try
 	{
-		LoadAndRegisterFill(PluginPath);
+		LoadAndRegisterFill(KernelExtensionPath);
 		const auto Device = GetDevice();
 		Verify("Direct", FillDirect(Device, 40), 40);
 		Verify("Graph ", FillGraph(Device, 100), 100);

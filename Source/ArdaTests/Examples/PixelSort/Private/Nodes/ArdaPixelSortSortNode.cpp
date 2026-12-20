@@ -16,15 +16,15 @@ namespace arda
 		return C.Texture(P.mSorted, "Output", D);
 	}
 
-	TArdaRHIResult<EArdaNativeExecutionMode> FArdaPixelSortSortNode::SelectNativeExecutionMode(
-	    const FArdaNativeComputeContext& Context,
-	    eastl::string& ProviderId)
+	TArdaRHIResult<EArdaComputeExecutionMode> FArdaPixelSortSortNode::SelectNativeExecutionMode(
+	    const FArdaComputeContext& Context,
+	    eastl::string& RuntimeId)
 	{
 		if (auto Status = EnsurePixelSortOperandRegistered(); !Status)
 		{
 			return {{}, eastl::move(Status)};
 		}
-		return GetArdaNativeComputeRegistry().QueryExecutionMode(ArdaPixelSortOperandId, Context, &ProviderId);
+		return GetArdaNativeCompute().QueryExecutionMode(ArdaPixelSortOperandId, Context, &RuntimeId);
 	}
 
 	FArdaDependencyNodeMetadata FArdaPixelSortSortNode::GetMetadata()
@@ -53,7 +53,7 @@ namespace arda
 		return ValidatePixelSortExtent(P.mWidth, P.mHeight);
 	}
 
-	TArdaRHIResult<FArdaNativeComputePlan> FArdaPixelSortSortNode::PrepareNative(FArdaDependencyExecutionContext& C,
+	TArdaRHIResult<FArdaComputePlan> FArdaPixelSortSortNode::PrepareNative(FArdaDependencyExecutionContext& C,
 	    const FArdaParameters& P,
 	    const FArdaState&,
 	    FArdaInstanceState&)
@@ -61,9 +61,6 @@ namespace arda
 		const auto Invocation = MakePixelSortInvocation(C.GetTexture(P.mNoise),
 		    C.GetTexture(P.mSorted),
 		    {P.mWidth, P.mHeight, P.mInput->mChannel, P.mInput->mThreshold});
-		return C.PrepareNativeCompute(GetArdaNativeComputeRegistry(),
-		    ArdaPixelSortOperandId,
-		    Invocation,
-		    EArdaNativeComputePreference::PreferNative);
+		return C.PrepareNativeCompute(ArdaPixelSortOperandId, Invocation, EArdaComputePreference::PreferNative);
 	}
 }

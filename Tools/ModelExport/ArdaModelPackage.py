@@ -11,8 +11,6 @@ import re
 import struct
 from pathlib import Path
 
-from ArdaNativeKernelPackage import read_library, write_library
-
 
 class ExportError(ValueError):
     """The input cannot be represented by the closed export contract."""
@@ -54,7 +52,7 @@ def contiguous_strides(shape):
 def validate_package(package):
     """Check complete bindings and reject unresolved device-library references."""
     from ArdaDTypes import dtype_info
-    check(package.get("version") in (1, 2, 3), "Unsupported package version")
+    check(package.get("version") in (1, 2, 4), "Unsupported package version")
     check(package["commands"], "Package has no executable work")
     check(isinstance(package["name"], str) and package["name"], "Model name must be nonempty")
     for items in (package["buffers"], package["tensors"]):
@@ -175,40 +173,19 @@ def _archive_string(value):
     return struct.pack("<Q", len(value)) + value
 
 
-def _pack_model_kernels(package, output):
-    """Give each kernel an ABI signature and put its implementation in an immutable sidecar."""
-    records, schemas = [], []
-    digest = hashlib.sha256()
-    for kernel in package["kernels"]:
-        schema = bytearray(struct.pack("<IIQ", kernel["parameter_size"], kernel["parameter_alignment"],
-                                       len(kernel["arguments"])))
-        for arg in kernel["arguments"]:
-            schema.extend(_archive_string(arg["name"]))
-            schema.extend(struct.pack("<BBIII", arg["access"], arg["kind"], arg["offset"],
-                                      arg["size"], arg["alignment"]))
-        signature = hashlib.sha256(schema).hexdigest()
-        module = package["modules"][kernel["module"]]
-        record = ("cuda", kernel["name"], signature, "ptx", kernel["entry"],
-                  (module["target_sm"] << 1,), module["image"])
-        for value in record[:5]:
-            digest.update(_archive_string(value))
-        digest.update(struct.pack("<I", record[5][0]))
-        digest.update(hashlib.sha256(record[6]).digest())
-        records.append(record)
-        schemas.append(schema)
-    library = "model-" + digest.hexdigest()
-    if records:
-        write_library(output.parent / (library + ".ardakernels"), library, records)
-    definitions = []
-    for record, schema in zip(records, schemas):
-        provider, name, signature = record[:3]
-        definitions.append(struct.pack("<I", 2) + _archive_string(name) + struct.pack("<I", 1)
-                           + b"".join(map(_archive_string, (library, provider, name, signature))) + schema)
-    return definitions, [library + ".ardakernels"] if records else []
+def _kernel_signature(kernel):
+    """Compute the deterministic ABI signature for one embedded kernel descriptor."""
+    schema = bytearray(struct.pack("<IIQ", kernel["parameter_size"], kernel["parameter_alignment"],
+                                   len(kernel["arguments"])))
+    for arg in kernel["arguments"]:
+        schema.extend(_archive_string(arg["name"]))
+        schema.extend(struct.pack("<BBIII", arg["access"], arg["kind"], arg["offset"],
+                                  arg["size"], arg["alignment"]))
+    return hashlib.sha256(schema).hexdigest()
 
 
 def write_package(package, output):
-    """Write fixed-width little-endian .ardagpu and an inspectable JSON companion."""
+    """Write self-contained version 4 .ardagpu (with embedded kernel descriptors) and JSON metadata."""
     validate_package(package)
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -224,8 +201,7 @@ def write_package(package, output):
     def string(value):
         blob(value.encode("utf-8"))
 
-    definitions, libraries = _pack_model_kernels(package, output)
-    number("I", 3)
+    number("I", 4)
     string(package["name"])
     number("Q", len(package["buffers"]))
     for buffer in package["buffers"]:
@@ -245,9 +221,31 @@ def write_package(package, output):
         for stride in tensor["strides"]:
             number("q", stride)
         number("Q", tensor["offset"])
-    number("Q", len(definitions))
-    for definition in definitions:
-        blob(definition)
+    number("Q", len(package["kernels"]))
+    for kernel in package["kernels"]:
+        module = package["modules"][kernel["module"]]
+        signature = _kernel_signature(kernel)
+        required_runtimes = ("cuda-in-graphics", "cuda")
+        string(kernel["name"])
+        string(signature)
+        number("Q", len(required_runtimes))
+        for runtime_id in required_runtimes:
+            string(runtime_id)
+        number("I", kernel["parameter_size"])
+        number("I", kernel["parameter_alignment"])
+        number("Q", len(kernel["arguments"]))
+        for arg in kernel["arguments"]:
+            string(arg["name"])
+            number("B", arg["access"])
+            number("B", arg["kind"])
+            number("I", arg["offset"])
+            number("I", arg["size"])
+            number("I", arg["alignment"])
+        string("ptx")
+        string(kernel["entry"])
+        number("I", module["target_sm"])
+        number("B", 0)
+        blob(module["image"])
     number("Q", len(package["commands"]))
     for command in package["commands"]:
         kind = command["kind"]
@@ -301,7 +299,7 @@ def write_package(package, output):
             return [inspect(item) for item in value]
         return value
 
-    output.with_suffix(".json").write_text(json.dumps(dict(inspect(package), version=3, kernel_libraries=libraries), indent=2) + "\n", encoding="utf-8")
+    output.with_suffix(".json").write_text(json.dumps(dict(inspect(package), version=4), indent=2) + "\n", encoding="utf-8")
 
 
 class _ArchiveReader:
@@ -331,50 +329,42 @@ class _ArchiveReader:
         return decode_text(self.blob(), "package string")
 
 
-def _read_model_kernel(definition, directory, libraries, modules, module_indices):
-    archive = _ArchiveReader(definition)
-    version = archive.number("I")
-    check(version in (2, 3, 4), "Invalid portable kernel definition")
-    name = archive.string()
-    check(archive.number("I") == 1, "Unsupported model kernel schema")
-    library, provider, key, signature = (archive.string() for _ in range(4))
-    check(re.fullmatch(r"[A-Za-z0-9_.-]+", library) and library not in (".", ".."), "Invalid kernel library name")
-    kernel = {"name": name, "parameter_size": archive.number("I"), "parameter_alignment": archive.number("I")}
-    if version >= 4:
-        check(archive.number("B") == 0, "This descriptor needs its application-defined resource converters for replay")
+def _read_embedded_kernel(archive, modules, module_indices):
+    number, count, blob, string = archive.number, archive.count, archive.blob, archive.string
+    kernel_id = string()
+    signature = string()
+    required_runtimes = [string() for _ in range(count())]
+    check(any(rt in ("cuda", "cuda-in-graphics") for rt in required_runtimes),
+          "Offline CUDA replay requires a CUDA-compatible runtime requirement")
+    kernel = {"name": kernel_id, "parameter_size": number("I"), "parameter_alignment": number("I")}
     kernel["arguments"] = []
-    for _ in range(archive.count()):
-        kernel["arguments"].append({"name": archive.string(), "access": archive.number("B"), "kind": archive.number("B"),
-                                    "offset": archive.number("I"), "size": archive.number("I"),
-                                    "alignment": archive.number("I")})
-        if version >= 3:
-            archive.number("I")  # RHI handoff state, only used when recording on a graphics queue.
-        if version >= 4:
-            graphics_binding, texture_format = archive.number("B"), archive.number("B")
-            check(graphics_binding in (0, 1) and texture_format == 0, "Offline CUDA replay requires plain buffer bindings")
-    check(archive.cursor == len(definition), "Trailing kernel definition bytes")
-    if library not in libraries:
-        try:
-            declared, records = read_library(directory / (library + ".ardakernels"))
-        except (OSError, ValueError) as error:
-            raise ExportError(f"Cannot load kernel library {library}: {error}") from error
-        check(declared == library, "Native kernel library identity mismatch")
-        libraries[library] = {row[:3]: row[3:] for row in records}
-    record = libraries[library].get((provider, key, signature))
-    check(record is not None, "Missing matching provider/kernel/signature")
-    fmt, kernel["entry"], attributes, image = record
-    check(provider == "cuda" and fmt == "ptx" and len(attributes) == 1 and attributes[0] % 2 == 0,
-          "Offline CUDA replay requires a PTX kernel with one minimum architecture")
-    identity = (attributes[0], image)
+    for _ in range(count()):
+        kernel["arguments"].append({
+            "name": string(),
+            "access": number("B"),
+            "kind": number("B"),
+            "offset": number("I"),
+            "size": number("I"),
+            "alignment": number("I"),
+        })
+    check(signature == _kernel_signature(kernel), "Embedded kernel ABI signature mismatch")
+    binary_format = string()
+    kernel["entry"] = string()
+    target_sm = number("I")
+    exact_arch = number("B")
+    image = blob()
+    check(binary_format == "ptx" and exact_arch == 0,
+          "Offline CUDA replay requires a PTX kernel with a minimum architecture")
+    identity = (target_sm, image)
     if identity not in module_indices:
         module_indices[identity] = len(modules)
-        modules.append({"format": 0, "target_sm": attributes[0] >> 1, "image": image, "build_identity": library})
+        modules.append({"format": 0, "target_sm": target_sm, "image": image, "build_identity": signature})
     kernel["module"] = module_indices[identity]
     return kernel
 
 
 def read_package(path):
-    """Read the independent binary artifact with bounded lengths and no compiler import."""
+    """Read a self-contained version 4 .ardagpu artifact with bounded lengths and no compiler import."""
     from ArdaDTypes import dtype_info
     archive = _ArchiveReader(read_archive(path))
     data = archive.data
@@ -383,9 +373,8 @@ def read_package(path):
     check(data[:8] == b"ARDAGPU\0", "Invalid package magic")
     archive.cursor = 8
     package = {"version": number("I"), "name": string()}
-    check(package["version"] in (1, 2, 3), "Unsupported package version")
-    package["modules"] = [] if package["version"] == 3 else [{"format": number("B"), "target_sm": number("I"),
-                            "build_identity": string(), "image": blob()} for _ in range(count())]
+    check(package["version"] == 4, "Unsupported package version (expected version 4)")
+    package["modules"] = []
     package["buffers"] = [{"name": string(), "byte_size": number("Q"), "initializer": blob()}
                            for _ in range(count())]
     package["tensors"] = []
@@ -397,17 +386,9 @@ def read_package(path):
         tensor["byte_size"] = math.prod(tensor["shape"]) * dtype_info(tensor["dtype"]).byte_size
         package["tensors"].append(tensor)
     package["kernels"] = []
-    libraries, module_indices = {}, {}
+    module_indices = {}
     for _ in range(count()):
-        if package["version"] == 3:
-            package["kernels"].append(_read_model_kernel(blob(), Path(path).parent, libraries,
-                                                        package["modules"], module_indices))
-            continue
-        kernel = {"name": string(), "module": number("I"), "entry": string(),
-                  "parameter_size": number("I"), "parameter_alignment": number("I")}
-        kernel["arguments"] = [{"name": string(), "kind": number("B"), "access": number("B"),
-            "offset": number("I"), "size": number("I"), "alignment": number("I")} for _ in range(count())]
-        package["kernels"].append(kernel)
+        package["kernels"].append(_read_embedded_kernel(archive, package["modules"], module_indices))
     package["commands"] = []
     for _ in range(count()):
         opcode = number("B")
@@ -425,15 +406,14 @@ def read_package(path):
         else:
             raise ExportError("Unknown package command opcode")
         package["commands"].append(command)
-    if package["version"] >= 2:
-        package["state_slots"] = []
-        for _ in range(count()):
-            slot = {"name": string(), "buffer": number("I"), "dtype": number("H")}
-            slot["shape"] = [number("Q") for _ in range(count())]
-            slot["strides"] = [number("q") for _ in range(count())]
-            slot["offset"] = number("Q")
-            slot["byte_size"] = math.prod(slot["shape"]) * dtype_info(slot["dtype"]).byte_size
-            package["state_slots"].append(slot)
+    package["state_slots"] = []
+    for _ in range(count()):
+        slot = {"name": string(), "buffer": number("I"), "dtype": number("H")}
+        slot["shape"] = [number("Q") for _ in range(count())]
+        slot["strides"] = [number("q") for _ in range(count())]
+        slot["offset"] = number("Q")
+        slot["byte_size"] = math.prod(slot["shape"]) * dtype_info(slot["dtype"]).byte_size
+        package["state_slots"].append(slot)
     check(archive.cursor == len(data), "Trailing package bytes")
     validate_package(package)
     return package

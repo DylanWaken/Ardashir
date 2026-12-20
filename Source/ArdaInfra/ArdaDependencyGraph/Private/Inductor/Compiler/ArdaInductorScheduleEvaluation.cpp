@@ -115,31 +115,28 @@ namespace arda::inductor_detail
 				for (size_t I = 0; I < mNodes.size(); ++I)
 				{
 					const auto& N = mGraph.mTopology.TryGetNode(mNodes[I])->mPayload;
-					eastl::vector<eastl::shared_ptr<const IArdaNativeComputeProvider>> Providers;
-					const auto Operand = N.mDefinition->mNativeRegistry
-					    ? N.mDefinition->mNativeRegistry->FindOperand(N.mDefinition->mName.c_str())
-					    : nullptr;
-					if (mGraph.mCompile.mExecution->mDevice && Operand && !Operand->mbRequiresRegisteredConversions &&
-					    !HasArdaNativeResourceConversions(*Operand))
+					eastl::vector<eastl::shared_ptr<const IArdaComputeRuntimeExtension>> Runtimes;
+					if (mGraph.mCompile.mExecution->mDevice && N.mDefinition->mbConfigureDirectRuntimeResources &&
+					    N.mDefinition->mKind == EArdaDependencyNodeKind::Native)
 					{
 						const auto& Routes = mGraph.mCompile.mNodes.at(mNodes[I]).mNativeRoutes;
-						const auto AddProvider = [&](EArdaRHIQueueType Queue)
+						const auto AddRuntime = [&](EArdaRHIQueueType Queue)
 						{
 							const auto& Route = Routes[GetArdaRHIQueueIndex(Queue)];
-							if (Route.mSelection && !Route.mProviderId.empty())
+							if (Route.mSelection && !Route.mRuntimeId.empty())
 							{
-								auto Provider = N.mDefinition->mNativeRegistry->FindProvider(Route.mProviderId.c_str());
-								if (Provider &&
-								    eastl::find(Providers.begin(), Providers.end(), Provider) == Providers.end())
+								auto Runtime = GetArdaComputeRuntimeRegistry().FindRuntime(Route.mRuntimeId.c_str());
+								if (Runtime &&
+								    eastl::find(Runtimes.begin(), Runtimes.end(), Runtime) == Runtimes.end())
 								{
-									Providers.push_back(eastl::move(Provider));
+									Runtimes.push_back(eastl::move(Runtime));
 								}
 							}
 						};
-						AddProvider(EArdaRHIQueueType::Graphics);
+						AddRuntime(EArdaRHIQueueType::Graphics);
 						if (mGraph.mOptions.mbEnableAsyncCompute)
 						{
-							AddProvider(EArdaRHIQueueType::Compute);
+							AddRuntime(EArdaRHIQueueType::Compute);
 						}
 					}
 					for (auto E : mGraph.mTopology.GetIncomingEdges(mNodes[I]))
@@ -156,15 +153,15 @@ namespace arda::inductor_detail
 						const auto R = A.mResource.mIndex;
 						auto& Request = mRequests[R];
 						Request.mbUsed = true;
-						for (const auto& Provider : Providers)
+						for (const auto& Runtime : Runtimes)
 						{
 							if (Request.mKind == EArdaMemoryKind::Texture && !Request.mExternalTexture)
 							{
-								Provider->ConfigureTexture(Request.mTextureDesc);
+								Runtime->ConfigureTexture(Request.mTextureDesc);
 							}
 							else if (Request.mKind == EArdaMemoryKind::Buffer && !Request.mExternalBuffer)
 							{
-								Provider->ConfigureBuffer(Request.mBufferDesc);
+								Runtime->ConfigureBuffer(Request.mBufferDesc);
 							}
 						}
 						if (eastl::find(mUses[I].begin(), mUses[I].end(), R) == mUses[I].end())

@@ -94,7 +94,7 @@ namespace arda
 		}
 		eastl::unordered_map<uint32_t, FArdaBatchAccess> Accesses;
 		eastl::vector<uint8_t> PreviousKey;
-		eastl::string PreviousProvider;
+		eastl::string PreviousRuntime;
 		EArdaRHIQueueType PreviousQueue{};
 		for (size_t Position = 0; Position < Result.mExecutionOrder.size(); ++Position)
 		{
@@ -110,20 +110,20 @@ namespace arda
 				return Key.mStatus;
 			}
 			const auto Queue = Result.mQueues[Position];
-			eastl::string Provider;
+			eastl::string Runtime;
 			const bool bNative = Node.mDefinition->mKind == EArdaDependencyNodeKind::Native;
 			if (bNative)
 			{
 				Key.mValue.clear();
 				const auto& Route = State.mCompile.mNodes.at(Handle).mNativeRoutes[GetArdaRHIQueueIndex(Queue)];
-				if (Route.mSelection && Route.mSelection.mValue == EArdaNativeExecutionMode::ContextSwitching)
+				if (Route.mSelection && Route.mSelection.mValue == EArdaComputeExecutionMode::ContextSwitching)
 				{
-					Provider = Route.mProviderId;
+					Runtime = Route.mRuntimeId;
 				}
 			}
 			const bool Compatible = bNative
-			    ? !Provider.empty() && Provider == PreviousProvider
-			    : PreviousProvider.empty() && !Key.mValue.empty() && Key.mValue == PreviousKey;
+			    ? !Runtime.empty() && Runtime == PreviousRuntime
+			    : PreviousRuntime.empty() && !Key.mValue.empty() && Key.mValue == PreviousKey;
 			bool bJoin = Compatible && Queue == PreviousQueue && !Boundaries.count(Handle.GetIndex());
 			for (const auto& Access : State.GetNodeDescription(Node).mAccesses)
 			{
@@ -133,7 +133,7 @@ namespace arda
 				{
 					bJoin = false;
 					Key.mValue.clear();
-					Provider.clear();
+					Runtime.clear();
 				}
 				const auto Existing = Accesses.find(Access.mResource.mIndex);
 				if (!bJoin || Existing == Accesses.end())
@@ -194,7 +194,7 @@ namespace arda
 				}
 			}
 			PreviousKey = eastl::move(Key.mValue);
-			PreviousProvider = eastl::move(Provider);
+			PreviousRuntime = eastl::move(Runtime);
 			PreviousQueue = Queue;
 		}
 		return {};

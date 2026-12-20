@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="700" viewBox="0 0 960 700" role="img" aria-labelledby="state-title state-desc">
+  <title id="state-title">Resource transition and four-layer state conformance</title>
+  <desc id="state-desc">A render graph transition is validated before, during, and after lowering. Expected render graph state is compared with facade state, backend abstract state, and exact D3D12 or Vulkan encoding. Submission publishes terminal state only after start-state validation succeeds.</desc>
+  <defs>
+    <marker id="state-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0 0 L10 4 L0 8 Z" fill="#22d3ee"/></marker>
+    <style>
+      .bg{fill:#0d0f12}.panel{fill:#12161d;stroke:#364152;stroke-width:1.5}.expected{fill:#101f29;stroke:#38bdf8;stroke-width:2}.facade{fill:#0f232c;stroke:#22d3ee;stroke-width:2}.backend{fill:#0f221b;stroke:#34d399;stroke-width:2}.native{fill:#201d0e;stroke:#f5e600;stroke-width:2}.ok{fill:#0f221b;stroke:#34d399;stroke-width:2}.bad{fill:#281318;stroke:#ff5c6c;stroke-width:2}.title{font:700 26px system-ui,sans-serif;fill:#f2f5f9}.sub{font:14px system-ui,sans-serif;fill:#9aa6b8}.label{font:700 15px system-ui,sans-serif;fill:#f2f5f9;text-anchor:middle}.small{font:12px system-ui,sans-serif;fill:#c7d0dc;text-anchor:middle}.tiny{font:11px system-ui,sans-serif;fill:#9aa6b8;text-anchor:middle}.flow{fill:none;stroke:#22d3ee;stroke-width:2.3;marker-end:url(#state-arrow)}.check{fill:none;stroke:#34d399;stroke-width:2;stroke-dasharray:6 4}.reject{fill:none;stroke:#ff5c6c;stroke-width:2;stroke-dasharray:6 4;marker-end:url(#state-arrow)}
+    </style>
+    <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+  <rect class="bg" width="960" height="700"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="960" height="700" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="959" height="699" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M948 698 H958 V688" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M948 2 H958 V12 M2 688 V698 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+  <text class="title" x="32" y="44">A resource state is proven at four independent layers</text>
+  <text class="sub" x="32" y="70">The test contract does not accept one tracker as evidence for another.</text>
+
+  <rect class="panel" x="32" y="98" width="896" height="106" rx="2"/>
+  <text class="label" x="480" y="126">Example texture transition</text>
+  <rect class="expected" x="72" y="146" width="196" height="38" rx="2"/><text class="small" x="170" y="170">CopyDest</text>
+  <path class="flow" d="M268 165 H374"/>
+  <rect class="facade" x="376" y="136" width="208" height="58" rx="2"/>
+  <text class="small" x="480" y="158">mip 2 · slice 1 · plane 0</text><text class="small" x="480" y="178">Graphics → AsyncCompute</text>
+  <path class="flow" d="M584 165 H690"/>
+  <rect class="backend" x="692" y="146" width="196" height="38" rx="2"/><text class="small" x="790" y="170">ShaderResource</text>
+
+  <text class="label" x="480" y="246">Graph state evidence</text>
+  <rect class="expected" x="32" y="270" width="206" height="104" rx="2"/>
+  <text class="label" x="135" y="299">1 · RDG expected</text><text class="small" x="135" y="324">compiled transition stream</text><text class="small" x="135" y="345">range + checkpoint + state</text>
+  <rect class="facade" x="262" y="270" width="206" height="104" rx="2"/>
+  <text class="label" x="365" y="299">2 · Facade</text><text class="small" x="365" y="324">common command-list tracker</text><text class="small" x="365" y="345">known + abstract state</text>
+  <rect class="backend" x="492" y="270" width="206" height="104" rx="2"/>
+  <text class="label" x="595" y="299">3 · Backend</text><text class="small" x="595" y="324">independent native tracker</text><text class="small" x="595" y="345">known + abstract state</text>
+  <rect class="native" x="722" y="270" width="206" height="104" rx="2"/>
+  <text class="label" x="825" y="299">4 · Native encoding</text><text class="small" x="825" y="324">D3D12 state bits, or</text><text class="small" x="825" y="345">Vk layout + stage + access</text>
+  <path class="check" d="M135 374 V402 H825 V374"/>
+  <path class="check" d="M480 402 V418"/>
+  <rect class="ok" x="310" y="418" width="340" height="46" rx="2"/>
+  <text class="label" x="480" y="446">all known · equal · native-compatible</text>
+
+  <rect class="panel" x="32" y="490" width="896" height="170" rx="2"/>
+  <text class="label" x="480" y="520">Recording and submission checkpoints</text>
+  <text class="tiny" x="124" y="552">before transition</text><text class="tiny" x="302" y="552">split intermediate</text><text class="tiny" x="480" y="552">after transition</text><text class="tiny" x="658" y="552">after pass</text><text class="tiny" x="836" y="552">submission</text>
+  <circle cx="124" cy="580" r="13" fill="#38bdf8"/><circle cx="302" cy="580" r="13" fill="#22d3ee"/><circle cx="480" cy="580" r="13" fill="#34d399"/><circle cx="658" cy="580" r="13" fill="#f5e600"/><circle cx="836" cy="580" r="13" fill="#a78bfa"/>
+  <path class="flow" d="M137 580 H287"/><path class="flow" d="M315 580 H465"/><path class="flow" d="M493 580 H643"/><path class="flow" d="M671 580 H821"/>
+  <rect class="bad" x="68" y="615" width="386" height="28" rx="2"/><text class="tiny" x="261" y="634">wrong declared start → reject command list</text>
+  <rect class="ok" x="506" y="615" width="386" height="28" rx="2"/><text class="tiny" x="699" y="634">valid start → execute, then publish terminal state</text>
+  <path class="reject" d="M454 629 H496"/>
+  <text class="tiny" x="480" y="683">D3D12 has no driver state query; native authority is Arda's persisted barrier state plus clean debug-layer validation.</text>
+</svg>

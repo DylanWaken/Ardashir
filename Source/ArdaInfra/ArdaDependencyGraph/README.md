@@ -3,7 +3,7 @@
 Use ArdaDependencyGraph to declare GPU operations and their resource accesses.
 Preprocessing expands the declarations into a graph that ArdaInductor can
 schedule. The executor uses the resulting schedule and memory plan to manage
-native resources and track each frame. Read [The Life of a Dependency Graph](../../../Docs/stories/03-graph-and-inductor-overview.html)
+native resources and track each frame. Read [ArdaRDG Guide](../../../Docs/ArdaRDG/index.html)
 for the high-level architecture and 18-rule compilation pipeline.
 
 Check the status from `Compile()` before submitting. `Submit()` records and
@@ -15,15 +15,16 @@ operations.
 
 ## Runtime kernels, tensor ports and model packages
 
-Class-authored operations and imported native kernels use the same registry, graph
+Class-authored operations and data-authored compute nodes use the same registry, graph
 edits, dependency analysis, resource planning and executor. A class-authored
-node can register a `FArdaNativeOperand` with ordered native variants and shader
-fallbacks. For imported kernels, the immutable
+node can register a Single-Source-of-Truth `FArdaComputeOperand` declaring its required
+dynamic Runtime Extension ID(s), required Kernel ID, resource slots, ABI layout, and
+optional portable shader fallbacks. For data-authored compute nodes, the immutable
 [`FArdaRuntimeNodeDefinition`](Public/Graph/Node/ArdaRuntimeNodeDefinition.h)
-descriptor supplies a library/provider/kernel/signature key, argument layout and
-declared resource accesses. Invocation supplies scalar bytes, graph resource views
-and launch dimensions. The provider resolves its payload from a `.ardakernels`
-library when the graph selects the route.
+descriptor binds either to a registered operand (`mOperandId` / `mRequiredFunctionality`)
+or directly to a dynamically loaded Kernel Extension (`mRequiredRuntimeIds` + `mRequiredKernelId`).
+Use `FArdaRuntimeNodeDesc::FromKernel` and `FArdaRuntimeNodeParameters::Create()` for
+minimal-boilerplate authoring.
 
 Register an operand's `mGraphicsToNative` and `mNativeToGraphics` callbacks for
 work that converts resource views at the boundary. Declare the original graphics
@@ -41,11 +42,12 @@ loading preserves the reference schema. A device-less subgraph builder stays
 deferred until preprocessing, so bind a target device for commit-time validation
 of native compute operands created by that builder.
 
-[`FArdaGraphPackage`](Public/Graph/Node/ArdaGraphPackage.h) loads an `.ardagpu` model
-descriptor containing a reusable subgraph recipe and named typed state slots.
-Deploy version 3 `.ardagpu` descriptors with the `.ardakernels` sidecars listed
-in the export manifest. `Load` searches for them beside the descriptor. Legacy
-versions 1 and 2 with embedded CUDA payloads remain readable.
+[`FArdaGraphPackage`](Public/Graph/Node/ArdaGraphPackage.h) loads a self-contained
+version 4 `.ardagpu` model descriptor containing embedded PTX kernel descriptors,
+a reusable subgraph recipe, and named typed state slots. Deserialization registers
+the embedded kernels idempotently into `FArdaComputeKernelRegistry` (no external
+kernel sidecar files required) and pairs them with the dynamically loaded CUDA
+Runtime Extension (`ArdaCudaRuntimeExtension`).
 `LoadStateDict` loads a separate `.ardastate` checkpoint, and `Invoke` joins the loaded
 dispatch/fill/copy program into the caller's edit. Weights and graph constants use
 the general `AllocateInitializedBuffer` mechanism, which initializes
@@ -95,7 +97,7 @@ operations participate in normal parent-graph preprocessing and scheduling.
 | --- | --- | --- |
 | Runtime definitions | Immutable key and argument layout, shared kernel libraries and provider-owned module loading | Broader model export and device coverage |
 | Tensor metadata | Backend dtype, dimensions, strides and byte offsets; graph views share buffer storage; static dense FP32/FP16/BF16/FP8/INT8/INT32 export | Dynamic dimensions, arbitrary strided exported ports and broader operator coverage |
-| Checkpoints and archives | Separate named state dicts, immutable loaded instances and portable runtime definitions. Graph archive v4 reads v2 and v3. Model package v3 references kernel sidecars | Larger and streamed weight assets |
+| Checkpoints and archives | Separate named state dicts, immutable loaded instances and portable runtime definitions. Graph archive v7 and self-contained model package v4 | Larger and streamed weight assets |
 | Offline model export | Supported static ONNX lowered to standalone CUDA kernels; pretrained OIDN and NPPD examples | Universal PyTorch/operator coverage, dynamic shapes and data-dependent host control flow |
 | Graphics integration | Cornell rendering, feature packing, CUDA inference and presentation in one graph; temporal state feedback | Moving-camera motion/reprojection in the Cornell demonstration |
 
@@ -114,10 +116,10 @@ it on the deployment GPU. PTX may be JIT-compiled by the installed driver; a dec
 target is not proof of compatibility with every GPU or driver.
 
 Package and graph archive readers currently cap input at 512 MiB. An expanded graph
-archive stores kernel keys, layouts and bindings. Deploy its kernel libraries
-alongside the graph or add their location with `AddArdaNativeKernelDirectory`.
-Saving a graph writes generated kernel libraries beside the graph, including
-libraries converted from a legacy archive. Named model state is externalized
+archive stores runtime node references (operand IDs, functionality tags, or required
+runtime/kernel IDs) and argument layouts; dynamic Runtime and Kernel Extensions are
+discovered from `ComputeExtensions/{Runtimes,Kernels}` or loaded explicitly at runtime.
+Named model state is externalized
 before compilation and can be replaced without changing the descriptor. Topology,
 static input shapes, dtypes and frozen configuration changes require a new export.
 
@@ -228,10 +230,12 @@ return Loaded.mValue->Compile();
 the same format in memory. The existing `FArdaGraphSerialization` service remains
 available and shares the same implementation. Save uses the
 backend's shared atomic-write helper and Load uses its binary-read helper.
-Saving to a new directory stages available referenced kernel libraries beside
-the archive through `StageArdaNativeKernelLibrary`. It copies deployed libraries
-or writes sidecars from registered in-memory entries. A graph can resolve native
-kernels from these sidecars after loading from the new location.
+Saving a graph archive (v7) records each runtime node's required runtime IDs
+and required kernel ID (or operand ID). Self-contained v4 `.ardagpu` packages
+embed their kernel binaries directly inside the package and register them into
+`FArdaComputeKernelRegistry` on load, while external dynamic Kernel and Runtime
+Extensions are discovered from `ComputeExtensions/{Runtimes,Kernels}` or loaded
+explicitly at runtime.
 Archives contain resource declarations, registered node type names and versions,
 public parameters, connections, and registered rule options. Preprocessed graphs
 retain their transformed topology and culling annotations. Nested bodies in an
@@ -573,7 +577,7 @@ The invocation name must be unique across the `arda` namespace. The separate
 `GetMetadata().mName` identifies the runtime implementation in the node registry.
 Declaration registers the named type automatically without device setup;
 definition establishes one C++ callable object. `FArdaMyNode::Register()` remains
-idempotent and reports registration errors explicitly. See [Zero-Virtual CRTP Nodes](../../../Docs/stories/03-graph-and-inductor-overview.html#crtp-nodes)
+idempotent and reports registration errors explicitly. See [Registering Nodes](../../../Docs/ArdaRDG/registering-nodes.html)
 for the header, parameter reflection, and lifecycle contract.
 
 ## Declare node parameters and dependencies together
@@ -628,7 +632,7 @@ collections and other specialized requirements. Registration rejects malformed
 resource mappings, conflicting access declarations, and duplicate/out-of-range
 array bindings before device preparation. The canonical shader/CUDA schema is
 the source of required resource access; the graph does not infer hidden accesses
-from shader instructions or arbitrary native pointers. See [CRTP Nodes & Parameter Reflection](../../../Docs/stories/03-graph-and-inductor-overview.html#crtp-nodes)
+from shader instructions or arbitrary native pointers. See [Registering Nodes & Parameter Reflection](../../../Docs/ArdaRDG/registering-nodes.html)
 for how parameter macros drive reflection, keys, and dependencies.
 
 ## Module layout and compilation
@@ -678,7 +682,7 @@ rebuilding downstream products. Compiler rules never publish graph mutations.
 Rule instances remain immutable while retained. Reuse instances for unchanged
 settings; replacement and list order affect revision-cache identity. Failures
 discard only the phase's private output. Timing-based optimization requires every
-selected rule to explicitly allow adaptive reordering. See [Inside ArdaInductor](../../../Docs/stories/06-inductor-hazards-and-scheduling.html) for the full
+selected rule to explicitly allow adaptive reordering. See [ArdaInductor Compilation](../../../Docs/ArdaRDG/compilation.html) for the full
 sweep-line hazard, scheduling, and multi-queue algorithms.
 
 ## Default node library

@@ -448,12 +448,12 @@ namespace arda
 				return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, Message.c_str());
 			}
 		}
-		for (const auto& ProviderId : mRequiredNativeProviders)
+		for (const auto& RuntimeId : mRequiredComputeRuntimes)
 		{
-			if (ProviderId.empty())
+			if (RuntimeId.empty())
 			{
 				return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
-				    "A native compute provider requirement must specify a nonempty provider ID.");
+				    "A compute runtime requirement must specify a nonempty runtime ID.");
 			}
 		}
 		for (const auto& Requirement : mEnvironment)
@@ -474,16 +474,16 @@ namespace arda
 			return Status;
 		}
 		auto Report = Device ? Device->CheckFeatureSupport(mFeatures) : FArdaBackendFeatureList{}.Evaluate(mFeatures);
-		for (const auto& ProviderId : mRequiredNativeProviders)
+		for (const auto& RuntimeId : mRequiredComputeRuntimes)
 		{
 			if (!Device)
 			{
-				Report.mMissingAbilities.push_back("native provider '" + ProviderId + "' (no device)");
+				Report.mMissingAbilities.push_back("compute runtime '" + RuntimeId + "' (no device)");
 			}
-			else if (auto Support = GetArdaNativeComputeRegistry().QueryProviderSupport(ProviderId.c_str(), *Device);
+			else if (auto Support = GetArdaComputeRuntimeRegistry().QueryRuntimeSupport(RuntimeId.c_str(), *Device);
 			    !Support)
 			{
-				Report.mMissingAbilities.push_back("native provider '" + ProviderId + "': " + Support.mStatus.mMessage);
+				Report.mMissingAbilities.push_back("compute runtime '" + RuntimeId + "': " + Support.mStatus.mMessage);
 			}
 		}
 		for (const auto& Requirement : mEnvironment)

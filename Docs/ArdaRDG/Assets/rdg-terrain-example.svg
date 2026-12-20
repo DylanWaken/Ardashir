@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
+<title id="title">Terrain assembled from individual operations</title>
+<desc id="desc">Settings upload, copy, generate, erode, triangulate, draw and overlay form a resource dependency chain. Camera upload independently feeds drawing. Separate optional vertex and index readbacks branch after triangulation. Each box is one graph node; the compiler derives execution order and barriers.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#22d3ee"/></marker>  <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+<rect width="1200" height="620" rx="0" fill="#0d0f12"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="1200" height="620" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="1199" height="619" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M1188 618 H1198 V608" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M1188 2 H1198 V12 M2 608 V618 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+<g font-family="system-ui,sans-serif" fill="#f2f5f9">
+<text x="36" y="43" font-size="27" font-weight="700">Each box is one registered graph operation</text>
+<text x="36" y="77" font-size="16" fill="#9aa6b8">Attachment order is independent of execution order. Arrows follow resource values.</text>
+<rect x="36" y="222" width="144" height="82" rx="2" fill="#101f29" stroke="#22d3ee"/>
+<text x="108.0" y="253" text-anchor="middle" font-size="16" font-weight="700">Upload settings</text>
+<text x="108.0" y="281" text-anchor="middle" font-size="14" fill="#c7d0dc">CPU bytes</text>
+<path d="M180 263H195" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="198" y="222" width="144" height="82" rx="2" fill="#101f29" stroke="#22d3ee"/>
+<text x="270.0" y="253" text-anchor="middle" font-size="16" font-weight="700">Copy settings</text>
+<text x="270.0" y="281" text-anchor="middle" font-size="14" fill="#c7d0dc">GPU input</text>
+<path d="M342 263H357" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="360" y="222" width="144" height="82" rx="2" fill="#101f29" stroke="#22d3ee"/>
+<text x="432.0" y="253" text-anchor="middle" font-size="16" font-weight="700">Generate</text>
+<text x="432.0" y="281" text-anchor="middle" font-size="14" fill="#c7d0dc">raw heightmap</text>
+<path d="M504 263H519" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="522" y="222" width="144" height="82" rx="2" fill="#101f29" stroke="#22d3ee"/>
+<text x="594.0" y="253" text-anchor="middle" font-size="16" font-weight="700">Erode</text>
+<text x="594.0" y="281" text-anchor="middle" font-size="14" fill="#c7d0dc">eroded heightmap</text>
+<path d="M666 263H681" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="684" y="222" width="144" height="82" rx="2" fill="#101f29" stroke="#22d3ee"/>
+<text x="756.0" y="253" text-anchor="middle" font-size="16" font-weight="700">Triangulate</text>
+<text x="756.0" y="281" text-anchor="middle" font-size="14" fill="#c7d0dc">vertices + indices</text>
+<path d="M828 263H843" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="846" y="222" width="144" height="82" rx="2" fill="#101f29" stroke="#22d3ee"/>
+<text x="918.0" y="253" text-anchor="middle" font-size="16" font-weight="700">Draw terrain</text>
+<text x="918.0" y="281" text-anchor="middle" font-size="14" fill="#c7d0dc">scene color</text>
+<path d="M990 263H1005" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="1008" y="222" width="144" height="82" rx="2" fill="#101f29" stroke="#22d3ee"/>
+<text x="1080.0" y="253" text-anchor="middle" font-size="16" font-weight="700">Overlay</text>
+<text x="1080.0" y="281" text-anchor="middle" font-size="14" fill="#c7d0dc">back buffer</text>
+<rect x="846" y="110" width="144" height="82" rx="2" fill="#101f29" stroke="#22d3ee"/>
+<text x="918.0" y="141" text-anchor="middle" font-size="16" font-weight="700">Upload camera</text>
+<text x="918.0" y="169" text-anchor="middle" font-size="14" fill="#c7d0dc">CPU matrices</text>
+<path d="M918 192V219" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M594 222V204H874V219" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="610" y="194" font-size="14" fill="#9aa6b8">heightmap</text>
+<rect x="546" y="378" width="190" height="82" rx="2" fill="#101f29" stroke="#22d3ee"/>
+<text x="641.0" y="409" text-anchor="middle" font-size="16" font-weight="700">Read vertices</text>
+<text x="641.0" y="437" text-anchor="middle" font-size="14" fill="#c7d0dc">optional CPU validation</text>
+<rect x="782" y="378" width="190" height="82" rx="2" fill="#101f29" stroke="#22d3ee"/>
+<text x="877.0" y="409" text-anchor="middle" font-size="16" font-weight="700">Read indices</text>
+<text x="877.0" y="437" text-anchor="middle" font-size="14" fill="#c7d0dc">optional CPU validation</text>
+<path d="M756 304V342H641V375" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="6 4"/>
+<path d="M756 342H877V375" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="6 4"/>
+<text x="36" y="355" font-size="15" fill="#9aa6b8">Solid arrows: required values</text>
+<text x="36" y="384" font-size="15" fill="#9aa6b8">Dashed arrows: optional readback branches</text>
+<rect x="36" y="498" width="1128" height="90" rx="2" fill="#151b24"/>
+<text x="56" y="534" font-size="16">Compile plans dependencies, queues and lifetimes. First Submit prepares native PSOs and storage.</text>
+<text x="56" y="566" font-size="16" fill="#9aa6b8">Replay updates CPU inputs. After first-frame validation, an edit removes only the readback branches.</text>
+</g></svg>

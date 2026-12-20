@@ -17,6 +17,8 @@ namespace arda
 {
 	namespace
 	{
+		constexpr uint32_t ArdaGraphPackageFormatVersion = 4u;
+
 		FArdaRHIStatus PackageInvalid(const char* Message)
 		{
 			return FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument, Message);
@@ -72,12 +74,14 @@ namespace arda
 			std::call_once(Registered,
 			    []()
 			    {
-				    auto& Registry = GetArdaNativeComputeRegistry();
-				    FArdaNativeShaderFallback FillFallback;
-				    FillFallback.mRoute = EArdaNativeComputeRoute::ComputeShader;
+				    auto& Compute = GetArdaNativeCompute();
+
+				    FArdaComputeShaderFallback FillFallback;
+				    FillFallback.mRoute = EArdaComputeRoute::ComputeShader;
+				    FillFallback.mFallbackId = "arda.package.fill.rhi";
 				    FillFallback.mPrepare =
-				        [](const FArdaNativeComputeContext&,
-				            const FArdaNativeInvocation& Invocation) -> TArdaRHIResult<FArdaNativeWorkRef>
+				        [](const FArdaComputeContext&,
+				            const FArdaComputeInvocation& Invocation) -> TArdaRHIResult<FArdaComputeWorkRef>
 				    {
 					    auto* Dst = Invocation.mResources[0].mResource ? Invocation.mResources[0].mResource->AsBuffer()
 					                                                   : nullptr;
@@ -93,7 +97,7 @@ namespace arda
 					    const auto Range = Invocation.mResources[0].mBufferRange.Resolve(Dst->GetDesc());
 					    const uint64_t Offset = Range.mByteOffset;
 					    FArdaRHIBufferRef DstRef(Dst);
-					    return {MakeArdaNativeWork(
+					    return {MakeArdaComputeWork(
 					                [DstRef, Offset, Count, Pattern](IArdaRHICommandList& Commands) -> FArdaRHIStatus
 					                {
 						                if (!Count)
@@ -132,29 +136,27 @@ namespace arda
 					                }),
 					        {}};
 				    };
-				    if (Registry.FindOperand("arda.runtime.fill.v1"))
+
+				    if (!Compute.FindOperand("arda.runtime.fill.v1"))
 				    {
-					    (void)Registry.AttachOperandFallback("arda.runtime.fill.v1",
-					        "fill-v1",
-					        eastl::move(FillFallback));
-				    }
-				    else
-				    {
-					    FArdaNativeOperand Op;
-					    Op.mId = "arda.runtime.fill.v1";
-					    Op.mSignature = "fill-v1";
-					    Op.mParameterSize = 24;
-					    Op.mResources = {{"Destination", EArdaRHIResourceType::Buffer, EArdaComputeAccess::Write}};
-					    UseArdaNativeDirectResources(Op);
-					    Op.mFallback = eastl::move(FillFallback);
-					    (void)Registry.RegisterOperand(eastl::move(Op));
+					    auto FillOp = FArdaComputeOperand("arda.runtime.fill.v1")
+					                      .RequireRuntimes({ArdaComputeRuntimeCudaInGraphicsId, ArdaComputeRuntimeCudaId})
+					                      .RequireKernel("arda.transfer.fill.v1", "arda.transfer.fill.v1")
+					                      .AddBufferArg("Output", EArdaComputeAccess::Write, 0)
+					                      .AddScalarArg("Count", 8, 8, 8)
+					                      .AddScalarArg("Pattern", 16, 4, 4)
+					                      .SetParameterLayout(24, 8);
+					    UseArdaComputeDirectResources(FillOp);
+					    FillOp.mShaderFallbacks.push_back(eastl::move(FillFallback));
+					    (void)Compute.RegisterOperand(eastl::move(FillOp));
 				    }
 
-				    FArdaNativeShaderFallback CopyFallback;
-				    CopyFallback.mRoute = EArdaNativeComputeRoute::ComputeShader;
+				    FArdaComputeShaderFallback CopyFallback;
+				    CopyFallback.mRoute = EArdaComputeRoute::ComputeShader;
+				    CopyFallback.mFallbackId = "arda.package.copy.rhi";
 				    CopyFallback.mPrepare =
-				        [](const FArdaNativeComputeContext& Context,
-				            const FArdaNativeInvocation& Invocation) -> TArdaRHIResult<FArdaNativeWorkRef>
+				        [](const FArdaComputeContext& Context,
+				            const FArdaComputeInvocation& Invocation) -> TArdaRHIResult<FArdaComputeWorkRef>
 				    {
 					    auto* Src = Invocation.mResources[0].mResource ? Invocation.mResources[0].mResource->AsBuffer()
 					                                                   : nullptr;
@@ -183,7 +185,7 @@ namespace arda
 					    FArdaRHIBufferRef SrcRef(Src);
 					    FArdaRHIBufferRef DstRef(Dst);
 					    return {
-					        MakeArdaNativeWork(
+					        MakeArdaComputeWork(
 					            [SrcRef,
 					                DstRef,
 					                ScratchBuf = eastl::move(Scratch.mValue),
@@ -235,23 +237,19 @@ namespace arda
 					            }),
 					        {}};
 				    };
-				    if (Registry.FindOperand("arda.runtime.copy.v1"))
+
+				    if (!Compute.FindOperand("arda.runtime.copy.v1"))
 				    {
-					    (void)Registry.AttachOperandFallback("arda.runtime.copy.v1",
-					        "copy-v1",
-					        eastl::move(CopyFallback));
-				    }
-				    else
-				    {
-					    FArdaNativeOperand Op;
-					    Op.mId = "arda.runtime.copy.v1";
-					    Op.mSignature = "copy-v1";
-					    Op.mParameterSize = 24;
-					    Op.mResources = {{"Source", EArdaRHIResourceType::Buffer, EArdaComputeAccess::Read},
-					        {"Destination", EArdaRHIResourceType::Buffer, EArdaComputeAccess::Write}};
-					    UseArdaNativeDirectResources(Op);
-					    Op.mFallback = eastl::move(CopyFallback);
-					    (void)Registry.RegisterOperand(eastl::move(Op));
+					    auto CopyOp = FArdaComputeOperand("arda.runtime.copy.v1")
+					                      .RequireRuntimes({ArdaComputeRuntimeCudaInGraphicsId, ArdaComputeRuntimeCudaId})
+					                      .RequireKernel("arda.transfer.copy.v1", "arda.transfer.copy.v1")
+					                      .AddBufferArg("Source", EArdaComputeAccess::Read, 0)
+					                      .AddBufferArg("Destination", EArdaComputeAccess::Write, 8)
+					                      .AddScalarArg("Count", 16, 8, 8)
+					                      .SetParameterLayout(24, 8);
+					    UseArdaComputeDirectResources(CopyOp);
+					    CopyOp.mShaderFallbacks.push_back(eastl::move(CopyFallback));
+					    (void)Compute.RegisterOperand(eastl::move(CopyOp));
 				    }
 			    });
 		}
@@ -277,17 +275,15 @@ namespace arda
 				return Desc;
 			}
 
-			static TArdaRHIResult<EArdaNativeExecutionMode> SelectNativeExecutionMode(
-			    const FArdaNativeComputeContext& Context,
-			    eastl::string& OutProviderId)
+			static TArdaRHIResult<EArdaComputeExecutionMode> SelectNativeExecutionMode(
+			    const FArdaComputeContext& Context,
+			    eastl::string& OutRuntimeId)
 			{
 				EnsurePackageTransferOperands();
-				return GetArdaNativeComputeRegistry().QueryExecutionMode("arda.runtime.fill.v1",
-				    Context,
-				    &OutProviderId);
+				return GetArdaNativeCompute().QueryExecutionMode("arda.runtime.fill.v1", Context, &OutRuntimeId);
 			}
 
-			static TArdaRHIResult<FArdaNativeComputePlan> PrepareNative(FArdaDependencyExecutionContext& Context,
+			static TArdaRHIResult<FArdaComputePlan> PrepareNative(FArdaDependencyExecutionContext& Context,
 			    const FArdaParameters& Parameters,
 			    const FArdaState&,
 			    FArdaInstanceState&)
@@ -298,17 +294,16 @@ namespace arda
 				{
 					return {{}, PackageInvalid("Package fill destination buffer is missing.")};
 				}
-				FArdaNativeInvocation Invocation;
+				FArdaComputeInvocation Invocation;
 				Invocation.mResources = {{Buffer, {Parameters.mByteOffset, Parameters.mByteSize}}};
 				Invocation.mParameters.assign(24, 0);
 				std::memcpy(Invocation.mParameters.data() + 8, &Parameters.mByteSize, sizeof(Parameters.mByteSize));
 				std::memcpy(Invocation.mParameters.data() + 16, &Parameters.mPattern, sizeof(Parameters.mPattern));
 				Invocation.mLaunch.mGridSize[0] = uint32_t((Parameters.mByteSize - 1) / 256 + 1);
 				Invocation.mLaunch.mBlockSize[0] = 256;
-				return Context.PrepareNativeCompute(GetArdaNativeComputeRegistry(),
-				    "arda.runtime.fill.v1",
+				return Context.PrepareNativeCompute("arda.runtime.fill.v1",
 				    Invocation,
-				    EArdaNativeComputePreference::PreferNative);
+				    EArdaComputePreference::PreferNative);
 			}
 		};
 
@@ -339,17 +334,15 @@ namespace arda
 				return Desc;
 			}
 
-			static TArdaRHIResult<EArdaNativeExecutionMode> SelectNativeExecutionMode(
-			    const FArdaNativeComputeContext& Context,
-			    eastl::string& OutProviderId)
+			static TArdaRHIResult<EArdaComputeExecutionMode> SelectNativeExecutionMode(
+			    const FArdaComputeContext& Context,
+			    eastl::string& OutRuntimeId)
 			{
 				EnsurePackageTransferOperands();
-				return GetArdaNativeComputeRegistry().QueryExecutionMode("arda.runtime.copy.v1",
-				    Context,
-				    &OutProviderId);
+				return GetArdaNativeCompute().QueryExecutionMode("arda.runtime.copy.v1", Context, &OutRuntimeId);
 			}
 
-			static TArdaRHIResult<FArdaNativeComputePlan> PrepareNative(FArdaDependencyExecutionContext& Context,
+			static TArdaRHIResult<FArdaComputePlan> PrepareNative(FArdaDependencyExecutionContext& Context,
 			    const FArdaParameters& Parameters,
 			    const FArdaState&,
 			    FArdaInstanceState&)
@@ -361,17 +354,16 @@ namespace arda
 				{
 					return {{}, PackageInvalid("Package copy source or destination buffer is missing.")};
 				}
-				FArdaNativeInvocation Invocation;
+				FArdaComputeInvocation Invocation;
 				Invocation.mResources = {{Src, {Parameters.mSourceOffset, Parameters.mByteSize}},
 				    {Dst, {Parameters.mDestinationOffset, Parameters.mByteSize}}};
 				Invocation.mParameters.assign(24, 0);
 				std::memcpy(Invocation.mParameters.data() + 16, &Parameters.mByteSize, sizeof(Parameters.mByteSize));
 				Invocation.mLaunch.mGridSize[0] = uint32_t((Parameters.mByteSize - 1) / 256 + 1);
 				Invocation.mLaunch.mBlockSize[0] = 256;
-				return Context.PrepareNativeCompute(GetArdaNativeComputeRegistry(),
-				    "arda.runtime.copy.v1",
+				return Context.PrepareNativeCompute("arda.runtime.copy.v1",
 				    Invocation,
-				    EArdaNativeComputePreference::PreferNative);
+				    EArdaComputePreference::PreferNative);
 			}
 		};
 
@@ -385,6 +377,7 @@ namespace arda
 		eastl::vector<FArdaPackageBuffer> mBuffers;
 		eastl::vector<FArdaGraphPackageTensor> mTensors;
 		eastl::vector<FArdaGraphPackageStateSlot> mStateSlots;
+		eastl::vector<FArdaComputeKernelDesc> mEmbeddedKernels;
 		eastl::vector<FArdaRuntimeNodeDesc> mKernels;
 		eastl::vector<eastl::shared_ptr<const FArdaDependencyNodeExecutable>> mDefinitions;
 		eastl::vector<FArdaPackageCommand> mCommands;
@@ -476,7 +469,7 @@ namespace arda
 						const auto& Abi = Kernel.mLayout.mArguments[Index];
 						if (Schema.mResourceType == EArdaRHIResourceType::Buffer ||
 						    (Schema.mResourceType == EArdaRHIResourceType::Count &&
-						        Abi.mKind == EArdaNativeArgumentKind::Buffer))
+						        Abi.mKind == EArdaComputeArgumentKind::Buffer))
 						{
 							if (!HasRange(Argument.mBuffer, Argument.mOffset, Argument.mSize) ||
 							    !Argument.mValue.empty())
@@ -488,7 +481,7 @@ namespace arda
 								return PackageInvalid("Package kernels cannot overwrite checkpoint storage.");
 							}
 						}
-						else if (Abi.mKind != EArdaNativeArgumentKind::Value || Argument.mBuffer != UINT32_MAX ||
+						else if (Abi.mKind != EArdaComputeArgumentKind::Value || Argument.mBuffer != UINT32_MAX ||
 						    Argument.mOffset || Argument.mSize || Argument.mValue.size() != Abi.mSize)
 						{
 							return PackageInvalid("Package scalar argument has an incompatible ABI representation.");
@@ -573,9 +566,9 @@ namespace arda
 		Archive.ReadBytes(Magic, 8);
 		uint32_t Version = 0;
 		Archive.Read(Version);
-		if (Magic != eastl::string("ARDAGPU\0", 8) || Version != 3)
+		if (Magic != eastl::string("ARDAGPU\0", 8) || Version != ArdaGraphPackageFormatVersion)
 		{
-			return {{}, PackageInvalid("Unsupported compiled graph package format.")};
+			return {{}, PackageInvalid("Unsupported compiled graph package format (expected version 4).")};
 		}
 		auto Impl = eastl::make_shared<FArdaImpl>();
 		Archive.Read(Impl->mName);
@@ -600,24 +593,59 @@ namespace arda
 			Impl->mTensors.push_back(eastl::move(Tensor));
 		}
 
+		// Self-contained embedded kernel descriptors registered directly into FArdaComputeKernelRegistry.
 		const auto KernelCount = Archive.ReadCount();
 		for (size_t Index = 0; Index < KernelCount && Archive.GetStatus(); ++Index)
 		{
-			eastl::string Definition;
-			Archive.Read(Definition);
-			FArdaGraphArchiveReader Format(Definition);
-			const auto DefinitionVersion = Format.ReadInteger(4);
-			if (DefinitionVersion < 2 || DefinitionVersion > 4)
+			FArdaComputeKernelDesc Kernel;
+			uint32_t ParamSize = 0;
+			uint32_t ParamAlign = 1;
+			Archive.Fields(Kernel.mKernelId,
+			    Kernel.mSignature,
+			    Kernel.mSupportedRuntimeIds,
+			    ParamSize,
+			    ParamAlign);
+			Kernel.mLayout.mParameterSize = ParamSize;
+			Kernel.mLayout.mParameterAlignment = ParamAlign;
+
+			const auto ArgCount = Archive.ReadCount();
+			for (size_t ArgIndex = 0; ArgIndex < ArgCount && Archive.GetStatus(); ++ArgIndex)
 			{
-				return {{}, PackageInvalid("Package kernels require a portable kernel reference.")};
+				eastl::string ArgName;
+				EArdaComputeAccess Access{};
+				EArdaComputeArgumentKind Kind{};
+				uint32_t Offset = 0;
+				uint32_t Size = 0;
+				uint32_t Align = 1;
+				Archive.Fields(ArgName, Access, Kind, Offset, Size, Align);
+				Kernel.mLayout.mArguments.push_back({ArgName, Offset, Size, Align, Kind});
+				if (Kind == EArdaComputeArgumentKind::Buffer)
+				{
+					Kernel.mResources.push_back(
+					    {ArgName, EArdaRHIResourceType::Buffer, Access, EArdaRHIFormat::Unknown, {}});
+					Kernel.mGraphicsStates.push_back(EArdaRHIResourceState::UnorderedAccess);
+				}
+				else if (Kind == EArdaComputeArgumentKind::Surface)
+				{
+					Kernel.mResources.push_back(
+					    {ArgName, EArdaRHIResourceType::Texture, Access, EArdaRHIFormat::Unknown, {}});
+					Kernel.mGraphicsStates.push_back(EArdaRHIResourceState::UnorderedAccess);
+				}
 			}
-			auto Decoded = FArdaRuntimeNodeDefinition::Deserialize(Definition);
-			if (!Decoded)
-			{
-				return {{}, Decoded.mStatus};
-			}
-			Impl->mKernels.push_back(eastl::move(Decoded.mValue));
+
+			FArdaComputeKernelBinary Binary;
+			uint8_t ExactArch = 0;
+			Archive.Fields(Binary.mFormat, Binary.mEntryPoint, Binary.mTargetArch, ExactArch, Binary.mBytes);
+			Binary.mBinaryId = Kernel.mKernelId + "." + Binary.mFormat;
+			Binary.mRuntimeId = "*";
+			Binary.mbExactArch = ExactArch != 0;
+			Kernel.mBinaries.push_back(eastl::move(Binary));
+
+			auto NodeDesc = FArdaRuntimeNodeDesc::FromKernel(Kernel.mKernelId, Kernel, Kernel.mSupportedRuntimeIds);
+			Impl->mEmbeddedKernels.push_back(eastl::move(Kernel));
+			Impl->mKernels.push_back(eastl::move(NodeDesc));
 		}
+
 		const auto CommandCount = Archive.ReadCount();
 		for (size_t Index = 0; Index < CommandCount && Archive.GetStatus(); ++Index)
 		{
@@ -655,21 +683,20 @@ namespace arda
 			}
 			Impl->mCommands.push_back(eastl::move(Command));
 		}
-		if (Version >= 2)
+
+		const auto SlotCount = Archive.ReadCount();
+		for (size_t Index = 0; Index < SlotCount && Archive.GetStatus(); ++Index)
 		{
-			const auto SlotCount = Archive.ReadCount();
-			for (size_t Index = 0; Index < SlotCount && Archive.GetStatus(); ++Index)
-			{
-				FArdaGraphPackageStateSlot Slot;
-				Archive.Fields(Slot.mName,
-				    Slot.mBuffer,
-				    Slot.mDesc.mDataType,
-				    Slot.mDesc.mDimensions,
-				    Slot.mDesc.mStrides,
-				    Slot.mDesc.mByteOffset);
-				Impl->mStateSlots.push_back(eastl::move(Slot));
-			}
+			FArdaGraphPackageStateSlot Slot;
+			Archive.Fields(Slot.mName,
+			    Slot.mBuffer,
+			    Slot.mDesc.mDataType,
+			    Slot.mDesc.mDimensions,
+			    Slot.mDesc.mStrides,
+			    Slot.mDesc.mByteOffset);
+			Impl->mStateSlots.push_back(eastl::move(Slot));
 		}
+
 		if (auto Status = Archive.Finish(); !Status)
 		{
 			return {{}, eastl::move(Status)};
@@ -686,7 +713,27 @@ namespace arda
 		{
 			Slot.mStorageByteSize = Impl->mBuffers[Slot.mBuffer].mByteSize;
 		}
+
 		EnsurePackageTransferOperands();
+
+		// Register self-contained embedded kernels idempotently in FArdaComputeKernelRegistry.
+		auto& KernelRegistry = GetArdaComputeKernelRegistry();
+		for (const auto& Kernel : Impl->mEmbeddedKernels)
+		{
+			if (const auto Existing = KernelRegistry.FindKernel(Kernel.mKernelId.c_str()))
+			{
+				if (Existing->mSignature != Kernel.mSignature)
+				{
+					return {{}, PackageInvalid("Embedded package kernel conflicts with an already-registered kernel.")};
+				}
+				continue;
+			}
+			if (auto Status = KernelRegistry.RegisterKernel(Kernel); !Status)
+			{
+				return {{}, eastl::move(Status)};
+			}
+		}
+
 		auto Definitions = Impl->mKernels;
 		if (auto Status = FArdaRuntimeNodeDefinition::Register(Definitions); !Status)
 		{
@@ -702,7 +749,8 @@ namespace arda
 			}
 			Impl->mDefinitions.push_back(Definition);
 		}
-		// Validation descriptors are no longer needed once immutable executable definitions are retained.
+		Impl->mEmbeddedKernels.clear();
+		Impl->mEmbeddedKernels.shrink_to_fit();
 		Impl->mKernels.clear();
 		Impl->mKernels.shrink_to_fit();
 		return {eastl::shared_ptr<const FArdaGraphPackage>(new FArdaGraphPackage(eastl::move(Impl))), {}};
@@ -717,7 +765,6 @@ namespace arda
 		{
 			return {{}, PackageInvalid("Package file is unreadable or exceeds the archive size limit.")};
 		}
-		AddArdaNativeKernelDirectory(std::filesystem::absolute(Path).parent_path());
 		return Deserialize(Data);
 	}
 
@@ -775,8 +822,6 @@ namespace arda
 		{
 			return {{}, eastl::move(Status)};
 		}
-		// Publish only after the whole checkpoint validates. Existing packages and graph initializers
-		// keep their previous bytes, including when callers replace the result in their own handle.
 		auto Impl = eastl::make_shared<FArdaImpl>(*mImpl);
 		for (size_t Index = 0; Index < State.size(); ++Index)
 		{

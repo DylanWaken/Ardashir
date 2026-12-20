@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 460" role="img" aria-labelledby="title desc">
+<title id="title">Observability traces backward through dependencies</title><desc id="desc">Readback is an observable root. Its ancestors Upload and Transform remain live. An unused Debug branch is marked culled. Writes to external or persistent resources are also roots.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="#22d3ee"/></marker>  <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+<rect width="1000" height="460" fill="#0d0f12"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="1000" height="460" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="999" height="459" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M988 458 H998 V448" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M988 2 H998 V12 M2 448 V458 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#f2f5f9} .small{font-size:17px}.label{font-size:19px}.title{font-size:26px;font-weight:600}.muted{fill:#8f9cad}</style>
+<text x="36" y="44" class="title">Observability traces backward through dependencies</text>
+<rect x="40" y="150" width="190" height="70" rx="2" fill="#101f29" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="135.0" y="191.0" class="label" text-anchor="middle">Upload A</text>
+<rect x="350" y="95" width="220" height="70" rx="2" fill="#0f221b" stroke="#34d399" stroke-width="1.5"/>
+<text x="460.0" y="136.0" class="label" text-anchor="middle">Transform A → B</text>
+<rect x="710" y="95" width="240" height="70" rx="2" fill="#201d0e" stroke="#f5e600" stroke-width="1.5"/>
+<text x="830.0" y="136.0" class="label" text-anchor="middle">Readback B: root</text>
+<rect x="350" y="250" width="220" height="70" rx="2" fill="#161b24" stroke="#3a4658" stroke-width="1.5"/>
+<text x="460.0" y="291.0" class="label" text-anchor="middle">Debug A → D</text>
+<path d="M240 175L340 130" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M580 130L700 130" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M240 195L340 285" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="6 5"/>
+<text x="620" y="285" class="small">D has no observable use → culled</text>
+<text x="40" y="370" class="small">Other roots: side effects, writes to output / persistent / external resources.</text>
+<text x="36" y="433" class="small muted">Validation precedes culling. An unused invalid declaration is not permission to skip correctness checks.</text>
+</svg>

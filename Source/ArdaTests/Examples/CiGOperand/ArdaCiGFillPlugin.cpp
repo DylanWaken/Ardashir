@@ -1,24 +1,18 @@
-/** External native compute plugin DLL for ArdaCiGOperandExample.
+/** External dynamic Kernel Extension DLL for ArdaCiGOperandExample.
  *
- * Compiled as plain C++ with zero native compute compiler discovery in Ardashir.
- * Packages precompiled PTX and exports ArdaGetNativeComputePluginV1.
+ * Compiled as plain C++ with zero linkage to ArdaBackend, ArdaNativeCompute, or EASTL.
+ * Packages precompiled PTX and exports ArdaGetComputeKernelExtensionV1.
  */
-#include "NativeCompute/ArdaNativeComputePluginAbi.h"
+#include "NativeCompute/ArdaComputeKernelExtensionAbi.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 
-#if defined(_WIN32)
-#define ARDA_PLUGIN_EXPORT extern "C" __declspec(dllexport)
-#else
-#define ARDA_PLUGIN_EXPORT extern "C" __attribute__((visibility("default")))
-#endif
-
 namespace
 {
-	struct alignas(8) FArdaCiGFillPluginParameters
+	struct alignas(8) FArdaCiGFillKernelParameters
 	{
 		uint64_t mOutput;
 		uint32_t mBase;
@@ -48,7 +42,7 @@ namespace
 }
 )ptx";
 
-	arda::EArdaNativePluginStatus ValidateCiGFill(const arda::FArdaNativePluginSelectInputV1* Input,
+	arda::EArdaComputeExtStatus ValidateCiGFill(const arda::FArdaComputeKernelSelectInputV1* Input,
 	    char* OutError,
 	    size_t OutErrorCapacity)
 	{
@@ -58,7 +52,7 @@ namespace
 			{
 				std::snprintf(OutError, OutErrorCapacity, "CiG fill expects one buffer slot.");
 			}
-			return arda::EArdaNativePluginStatus::InvalidArgument;
+			return arda::EArdaComputeExtStatus::InvalidArgument;
 		}
 		const auto& Launch = Input->mDefaultLaunch;
 		const uint64_t ExpectedBytes = uint64_t(Launch.mBlockSize[0]) * sizeof(uint32_t);
@@ -71,90 +65,81 @@ namespace
 				    OutErrorCapacity,
 				    "Fill needs one 1D block with one thread per 32-bit word in the output buffer.");
 			}
-			return arda::EArdaNativePluginStatus::InvalidArgument;
+			return arda::EArdaComputeExtStatus::InvalidArgument;
 		}
-		return arda::EArdaNativePluginStatus::Ok;
+		return arda::EArdaComputeExtStatus::Ok;
 	}
 
-	arda::EArdaNativePluginStatus SelectCiGFillKernel(const arda::FArdaNativePluginSelectInputV1* Input,
-	    arda::FArdaNativePluginSelectionV1* OutSelection)
-	{
-		if (!Input || !OutSelection)
-		{
-			return arda::EArdaNativePluginStatus::InvalidArgument;
-		}
-		OutSelection->mBinaryIndex = 0;
-		OutSelection->mLaunch = Input->mDefaultLaunch;
-		return arda::EArdaNativePluginStatus::Ok;
-	}
+	const arda::FArdaComputeKernelSlotDescV1 gSlots[] = {
+	    {"Output", arda::EArdaComputeExtResourceKind::Buffer, arda::EArdaComputeExtAccess::Write, {}, 0u, nullptr}};
 
-	const arda::FArdaNativePluginSlotDescV1 gSlots[] = {
-	    {"Output", arda::EArdaNativePluginResourceKind::Buffer, arda::EArdaNativePluginAccess::Write, 0, nullptr}};
-
-	const arda::FArdaNativePluginArgLayoutV1 gArgLayouts[] = {
-	    {static_cast<uint32_t>(offsetof(FArdaCiGFillPluginParameters, mOutput)),
+	const arda::FArdaComputeKernelArgLayoutV1 gArgLayouts[] = {
+	    {"Output",
+	        static_cast<uint32_t>(offsetof(FArdaCiGFillKernelParameters, mOutput)),
 	        sizeof(uint64_t),
 	        alignof(uint64_t),
-	        arda::EArdaNativePluginArgKind::Buffer},
-	    {static_cast<uint32_t>(offsetof(FArdaCiGFillPluginParameters, mBase)),
+	        arda::EArdaComputeExtArgKind::Buffer,
+	        {}},
+	    {"Base",
+	        static_cast<uint32_t>(offsetof(FArdaCiGFillKernelParameters, mBase)),
 	        sizeof(uint32_t),
 	        alignof(uint32_t),
-	        arda::EArdaNativePluginArgKind::Value}};
+	        arda::EArdaComputeExtArgKind::Value,
+	        {}}};
 
-	const uint32_t gGraphicsStates[] = {static_cast<uint32_t>(arda::EArdaNativePluginResourceState::UnorderedAccess)};
+	const uint32_t gGraphicsStates[] = {arda::ArdaComputeExtStateUnorderedAccess};
 	const char* const gNativeCategories[] = {"cuda-linear-buffer"};
-	const char* const gProviders[] = {"cuda-in-graphics", "cuda"};
+	const char* const gRuntimes[] = {"cuda-in-graphics", "cuda"};
 	const char* const gFunctionalities[] = {"buffer-fill", "example-cig-fill"};
 
-	const arda::FArdaNativePluginBinaryDescV1 gBinaries[] = {{"fill.sm50.ptx",
+	const arda::FArdaComputeKernelBinaryDescV1 gBinaries[] = {{"fill.sm50.ptx",
 	    "*",
 	    "ptx",
-	    50,
-	    0,
+	    50u,
+	    0u,
 	    "arda_example_fill",
 	    reinterpret_cast<const uint8_t*>(gArdaCiGFillPtx),
 	    sizeof(gArdaCiGFillPtx),
 	    nullptr,
-	    0}};
+	    0u,
+	    0u}};
 
-	const arda::FArdaNativePluginOperatorDescV1 gOperators[] = {{"Example.CiG.Fill",
+	const arda::FArdaComputeKernelDescV1 gKernels[] = {{"Example.CiG.Fill",
 	    "CiG Example Fill",
-	    "Fill a uint32 buffer with Base + threadIdx.x via an external native compute plugin.",
+	    "Fill a uint32 buffer with Base + threadIdx.x via a dynamically loaded Kernel Extension.",
 	    "fill-u32-v1",
 	    gFunctionalities,
-	    2,
-	    static_cast<uint32_t>(sizeof(FArdaCiGFillPluginParameters)),
-	    static_cast<uint32_t>(alignof(FArdaCiGFillPluginParameters)),
+	    2u,
+	    static_cast<uint32_t>(sizeof(FArdaCiGFillKernelParameters)),
+	    static_cast<uint32_t>(alignof(FArdaCiGFillKernelParameters)),
 	    gSlots,
-	    1,
+	    1u,
 	    gArgLayouts,
-	    2,
+	    2u,
 	    gGraphicsStates,
-	    1,
+	    1u,
 	    gNativeCategories,
-	    1,
+	    1u,
 	    nullptr,
-	    0,
-	    1,
-	    gProviders,
-	    2,
+	    0u,
+	    1u,
+	    gRuntimes,
+	    2u,
 	    gBinaries,
-	    1,
-	    SelectCiGFillKernel,
+	    1u,
 	    nullptr,
-	    0,
-	    ValidateCiGFill}};
+	    nullptr,
+	    0u,
+	    &ValidateCiGFill}};
 
-	const arda::FArdaNativeComputePluginDescriptorV1 gPluginDescriptor{ARDA_NATIVE_COMPUTE_PLUGIN_ABI_VERSION,
-	    sizeof(arda::FArdaNativeComputePluginDescriptorV1),
+	const arda::FArdaComputeKernelExtensionDescriptorV1 gKernelExtensionDescriptor{
+	    arda::ArdaComputeKernelExtensionAbiVersion,
+	    sizeof(arda::FArdaComputeKernelExtensionDescriptorV1),
 	    "arda.example.cig-fill",
 	    "1.0.0",
-	    gOperators,
-	    1,
+	    gKernels,
+	    1u,
 	    nullptr};
 }
 
-ARDA_PLUGIN_EXPORT const arda::FArdaNativeComputePluginDescriptorV1* ArdaGetNativeComputePluginV1()
-{
-	return &gPluginDescriptor;
-}
+ARDA_EXPORT_COMPUTE_KERNEL_EXTENSION(gKernelExtensionDescriptor)

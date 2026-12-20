@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="500" viewBox="0 0 1080 500" role="img" aria-labelledby="title desc">
+  <title id="title">ArdaTrace recording and analysis architecture</title>
+  <desc id="desc">C++ instrumentation appends events to per-thread chunks, the recorder streams a binary capture, and a Flask server parses it for a local browser viewer.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d0f12"/>
+      <stop offset="1" stop-color="#12161d"/>
+    </linearGradient>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#22d3ee"/>
+    </marker>
+    <style>
+      .title{font:700 23px system-ui,sans-serif;fill:#f2f5f9;text-anchor:middle}
+      .label{font:650 17px system-ui,sans-serif;fill:#f2f5f9;text-anchor:middle}
+      .small{font:14px system-ui,sans-serif;fill:#9aa6b8;text-anchor:middle}
+      .box{rx:2;stroke-width:2}
+      .flow{stroke:#22d3ee;stroke-width:3;fill:none;marker-end:url(#arrow)}
+    </style>
+    <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+  <rect width="1080" height="500" rx="0" fill="url(#bg)"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="1080" height="500" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="1079" height="499" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M1068 498 H1078 V488" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M1068 2 H1078 V12 M2 488 V498 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+  <text x="540" y="42" class="title">Record cheaply in C++, analyze outside the process</text>
+
+  <rect class="box" x="55" y="95" width="205" height="130" fill="#101f29" stroke="#38bdf8"/>
+  <text x="157" y="130" class="label">C++ instrumentation</text>
+  <text x="157" y="159" class="small">scope timers</text>
+  <text x="157" y="182" class="small">counter samples</text>
+  <text x="157" y="205" class="small">markers and thread names</text>
+
+  <path class="flow" d="M260 160 H318"/>
+
+  <rect class="box" x="322" y="78" width="205" height="164" fill="#0f221b" stroke="#34d399"/>
+  <text x="424" y="113" class="label">Per-thread chunks</text>
+  <text x="424" y="142" class="small">steady-clock timestamps</text>
+  <text x="424" y="165" class="small">name and parent IDs</text>
+  <text x="424" y="188" class="small">append on owning thread</text>
+  <text x="424" y="217" class="small">publish when full</text>
+
+  <path class="flow" d="M527 160 H585"/>
+
+  <rect class="box" x="589" y="95" width="205" height="130" fill="#1b1628" stroke="#a78bfa"/>
+  <text x="691" y="130" class="label">.ardatrace file</text>
+  <text x="691" y="159" class="small">versioned binary records</text>
+  <text x="691" y="182" class="small">little-endian</text>
+  <text x="691" y="205" class="small">explicit completion marker</text>
+
+  <path class="flow" d="M794 160 H852"/>
+
+  <rect class="box" x="856" y="95" width="170" height="130" fill="#201d0e" stroke="#f5e600"/>
+  <text x="941" y="130" class="label">Flask parser</text>
+  <text x="941" y="159" class="small">strict validation</text>
+  <text x="941" y="182" class="small">normalized JSON</text>
+  <text x="941" y="205" class="small">loopback server</text>
+
+  <path class="flow" d="M941 225 V294"/>
+
+  <rect class="box" x="322" y="298" width="704" height="140" fill="#151c26" stroke="#22d3ee"/>
+  <text x="674" y="335" class="label">Browser viewer</text>
+  <text x="674" y="367" class="small">thread lanes and nested scope rectangles</text>
+  <text x="674" y="392" class="small">zoom, pan, hover details, thread and name filters</text>
+  <text x="674" y="417" class="small">counter plots, markers, and aggregate duration statistics</text>
+
+  <path d="M55 298 H260 V438 H55 Z" fill="#12161d" stroke="#364152" stroke-width="2" rx="2"/>
+  <text x="157" y="337" class="label">Measured process</text>
+  <text x="157" y="369" class="small">does not format paths</text>
+  <text x="157" y="393" class="small">does not host the UI</text>
+  <text x="157" y="417" class="small">does not parse captures</text>
+</svg>

@@ -388,12 +388,7 @@ namespace arda
 					State.mError = "The backend module returned an invalid RHI provider device.";
 					return EArdaInitializeResult::Failure;
 				}
-				if (auto Status = GetArdaNativeComputeModuleStatus(); !Status)
-				{
-					State.mError = Status.mMessage;
-					return EArdaInitializeResult::Failure;
-				}
-				GetArdaNativeComputeRegistry().ProbeDeviceProviders(Device.mPublic.mDevice);
+				NotifyArdaRHIDeviceInitialized(Device.mPublic.mDevice);
 				Device.mPublic.mFeatures = Device.mPublic.mDevice->GetFeatures();
 				if (auto Report = Configuration.EvaluateDevice(*Device.mPublic.mFeatures); !Report.IsSupported())
 				{

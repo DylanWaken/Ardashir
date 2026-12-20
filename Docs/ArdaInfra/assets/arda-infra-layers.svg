@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-labelledby="infra-layers-title infra-layers-desc">
+  <title id="infra-layers-title">Arda Infra modules and user entry points</title>
+  <desc id="infra-layers-desc">Layered map of the six ArdaInfra modules showing how applications call ArdaDependencyGraph, ArdaNativeCompute, ArdaBackend RHI, ArdaMath, and ArdaGraph above the linked D3D12, Vulkan, CUDA, NVAPI, and external host providers.</desc>
+  <defs>
+    <marker id="arrow-call" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0 0L10 4L0 8Z" fill="#22d3ee"/>
+    </marker>
+    <marker id="arrow-dep" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0 0L10 4L0 8Z" fill="#8a96a8"/>
+    </marker>
+    <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+
+  <rect width="1200" height="720" rx="0" fill="#0d0f12"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="1200" height="720" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="1199" height="719" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M1188 718 H1198 V708" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M1188 2 H1198 V12 M2 708 V718 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+
+  <g font-family="system-ui, -apple-system, sans-serif">
+    <text x="44" y="54" fill="#f2f5f9" font-size="28" font-weight="700">Arda Infra: modules and user entry points</text>
+    <text x="44" y="86" fill="#9aa6b8" font-size="15">Pick the highest layer for your task: compose graphs in ArdaDependencyGraph, or call ArdaBackend, ArdaNativeCompute, ArdaMath, and ArdaGraph directly.</text>
+
+    <!-- Application layer -->
+    <rect x="44" y="112" width="1112" height="70" rx="2" fill="#12161d" stroke="#22d3ee" stroke-width="2"/>
+    <text x="68" y="143" fill="#f2f5f9" font-size="18" font-weight="700">Your Application, Renderer, or Host Engine</text>
+    <text x="68" y="167" fill="#c7d0dc" font-size="14">Calls ConfigureBackend / InitializeBackend once, then authors persistent graphs, direct RHI command lists, native compute ops, and CPU math.</text>
+
+    <!-- Arrows from Application to entry points -->
+    <path d="M350 182V226" stroke="#22d3ee" stroke-width="2.2" marker-end="url(#arrow-call)"/>
+    <path d="M788 182V226" stroke="#22d3ee" stroke-width="2.2" marker-end="url(#arrow-call)"/>
+    <path d="M976 182V396" stroke="#22d3ee" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow-call)"/>
+    <path d="M1110 182V396" stroke="#22d3ee" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow-call)"/>
+    <path d="M76 182V396" stroke="#22d3ee" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow-call)"/>
+
+    <!-- Layer 1: High-level GPU orchestration -->
+    <rect x="108" y="230" width="484" height="128" rx="2" fill="#101f29" stroke="#22d3ee" stroke-width="2"/>
+    <text x="128" y="260" fill="#22d3ee" font-size="13" font-weight="700">RECOMMENDED GPU ENTRY POINT</text>
+    <text x="128" y="286" fill="#f2f5f9" font-size="20" font-weight="700">ArdaDependencyGraph</text>
+    <text x="128" y="312" fill="#c7d0dc" font-size="13">ArdaDependencyGraph.h  |  Target: Ardashir::ArdaDependencyGraph</text>
+    <text x="128" y="336" fill="#8a96a8" font-size="12">FArdaGraphEdit, auto barriers/aliasing, CRTP nodes, subgraphs, .ardg &amp; .ardagpu</text>
+
+    <rect x="616" y="230" width="346" height="128" rx="2" fill="#101f29" stroke="#22d3ee" stroke-width="2"/>
+    <text x="634" y="260" fill="#22d3ee" font-size="13" font-weight="700">NATIVE KERNELS &amp; FALLBACK</text>
+    <text x="634" y="286" fill="#f2f5f9" font-size="20" font-weight="700">ArdaNativeCompute</text>
+    <text x="634" y="312" fill="#c7d0dc" font-size="13">Header: NativeCompute/ArdaNativeCompute.h</text>
+    <text x="634" y="336" fill="#8a96a8" font-size="12">LoadPlugin, FArdaNativeOperand, CUDA/CiG, HLSL fallback</text>
+
+    <!-- Arrows from Layer 1 to Layer 2 -->
+    <path d="M350 358V396" stroke="#8a96a8" stroke-width="2" marker-end="url(#arrow-dep)"/>
+    <path d="M592 294H612" stroke="#8a96a8" stroke-width="2" marker-end="url(#arrow-dep)"/>
+    <path d="M740 358V396" stroke="#8a96a8" stroke-width="2" marker-end="url(#arrow-dep)"/>
+    <path d="M520 358L1045 396" stroke="#8a96a8" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#arrow-dep)"/>
+
+    <!-- Layer 2: RHI + Foundation utilities -->
+    <rect x="44" y="400" width="760" height="124" rx="2" fill="#12161d" stroke="#38bdf8" stroke-width="2"/>
+    <text x="66" y="428" fill="#38bdf8" font-size="13" font-weight="700">GPU HARDWARE ABSTRACTION &amp; LIFECYCLE</text>
+    <text x="66" y="454" fill="#f2f5f9" font-size="20" font-weight="700">ArdaBackend (RHI, Shaders, PSO Cache, Swap Chain, FileOperations)</text>
+    <text x="66" y="480" fill="#c7d0dc" font-size="14">Header: ArdaBackend.h  |  Target: Ardashir::ArdaBackend</text>
+    <text x="66" y="504" fill="#8a96a8" font-size="13">ConfigureBackend, GetDevice, IArdaRHIDevice, IArdaRHICommandList, FArdaGlobalShaderMap, IArdaSwapChain</text>
+
+    <rect x="826" y="400" width="160" height="124" rx="2" fill="#12161d" stroke="#34d399" stroke-width="2"/>
+    <text x="844" y="428" fill="#34d399" font-size="12" font-weight="700">CPU MATH</text>
+    <text x="844" y="454" fill="#f2f5f9" font-size="19" font-weight="700">ArdaMath</text>
+    <text x="844" y="479" fill="#c7d0dc" font-size="13">ArdaMath.h</text>
+    <text x="844" y="502" fill="#8a96a8" font-size="12">Eigen, reversed-Z,</text>
+    <text x="844" y="517" fill="#8a96a8" font-size="12">HLSL/RT packing</text>
+
+    <rect x="1002" y="400" width="154" height="124" rx="2" fill="#12161d" stroke="#a78bfa" stroke-width="2"/>
+    <text x="1020" y="428" fill="#a78bfa" font-size="12" font-weight="700">DATA STRUCTURE</text>
+    <text x="1020" y="454" fill="#f2f5f9" font-size="19" font-weight="700">ArdaGraph</text>
+    <text x="1020" y="479" fill="#c7d0dc" font-size="13">ArdaGraph.h</text>
+    <text x="1020" y="502" fill="#8a96a8" font-size="12">TArdaDirectedGraph,</text>
+    <text x="1020" y="517" fill="#8a96a8" font-size="12">handles, topo sort</text>
+
+    <!-- Arrows from ArdaBackend to Providers -->
+    <path d="M180 524V564" stroke="#8a96a8" stroke-width="2" marker-end="url(#arrow-dep)"/>
+    <path d="M405 524V564" stroke="#8a96a8" stroke-width="2" marker-end="url(#arrow-dep)"/>
+    <path d="M655 524V564" stroke="#8a96a8" stroke-width="2" marker-end="url(#arrow-dep)"/>
+    <path d="M770 524L980 564" stroke="#8a96a8" stroke-width="2" marker-end="url(#arrow-dep)"/>
+
+    <!-- Layer 3: Linked Providers -->
+    <rect x="44" y="568" width="1112" height="92" rx="2" fill="#0d0f12" stroke="#364152" stroke-width="2"/>
+    <text x="66" y="596" fill="#c7d0dc" font-size="13" font-weight="700">LINKED BACKEND &amp; COMPUTE PROVIDERS (ArdaBackendImpls + External Host Integrations)</text>
+
+    <rect x="66" y="608" width="210" height="38" rx="2" fill="#171c25" stroke="#3b475a"/>
+    <text x="171" y="632" text-anchor="middle" fill="#d4dde8" font-size="14" font-weight="600">native-d3d12 (Windows)</text>
+
+    <rect x="292" y="608" width="216" height="38" rx="2" fill="#171c25" stroke="#3b475a"/>
+    <text x="400" y="632" text-anchor="middle" fill="#d4dde8" font-size="14" font-weight="600">native-vulkan (Cross-OS)</text>
+
+    <rect x="524" y="608" width="256" height="38" rx="2" fill="#171c25" stroke="#3b475a"/>
+    <text x="652" y="632" text-anchor="middle" fill="#d4dde8" font-size="14" font-weight="600">cuda-in-graphics / cuda</text>
+
+    <rect x="796" y="608" width="136" height="38" rx="2" fill="#171c25" stroke="#3b475a"/>
+    <text x="864" y="632" text-anchor="middle" fill="#d4dde8" font-size="14" font-weight="600">nvapi</text>
+
+    <rect x="948" y="608" width="186" height="38" rx="2" fill="#171c25" stroke="#3b475a"/>
+    <text x="1041" y="632" text-anchor="middle" fill="#d4dde8" font-size="14" font-weight="600">External Host Engine</text>
+
+    <!-- Legend -->
+    <line x1="48" y1="690" x2="84" y2="690" stroke="#22d3ee" stroke-width="2.2" marker-end="url(#arrow-call)"/>
+    <text x="94" y="695" fill="#9aa6b8" font-size="13">Primary application entry</text>
+    <line x1="278" y1="690" x2="314" y2="690" stroke="#22d3ee" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow-call)"/>
+    <text x="324" y="695" fill="#9aa6b8" font-size="13">Direct / utility entry</text>
+    <line x1="484" y1="690" x2="520" y2="690" stroke="#8a96a8" stroke-width="2" marker-end="url(#arrow-dep)"/>
+    <text x="530" y="695" fill="#9aa6b8" font-size="13">Internal layer dependency</text>
+  </g>
+</svg>

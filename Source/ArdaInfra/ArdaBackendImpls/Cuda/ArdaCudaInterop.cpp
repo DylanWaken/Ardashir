@@ -3,6 +3,7 @@
  * Shared D3D12/Vulkan imports, compiled entries and streams follow graphics-fence lifetime.
  */
 #include "RHI/Providers/ArdaCudaContextProvider.h"
+#include "CUDA/ArdaCudaHostInteropAbi.h"
 #include "CUDA/ArdaCudaModule.h"
 #include <exception>
 
@@ -1439,6 +1440,7 @@ namespace arda
 	    eastl::shared_ptr<void> Lifetime,
 	    EArdaNativeInteropMode Mode)
 	{
+		EnsureArdaCudaHostInteropRegistered();
 		return CreateContext(Queue, Luid, eastl::move(Lifetime), Mode, false);
 	}
 
@@ -1446,6 +1448,7 @@ namespace arda
 	    void* ExternalQueueData,
 	    EArdaNativeInteropMode Mode)
 	{
+		EnsureArdaCudaHostInteropRegistered();
 		return CreateContext(ExternalQueueData, DeviceUuid, {}, Mode, true);
 	}
 }
@@ -1457,6 +1460,7 @@ namespace arda
 	    eastl::shared_ptr<void>,
 	    EArdaNativeInteropMode)
 	{
+		EnsureArdaCudaHostInteropRegistered();
 		return {{},
 		    FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "This build excludes the CUDA driver provider.")};
 	}
@@ -1465,6 +1469,7 @@ namespace arda
 	    void*,
 	    EArdaNativeInteropMode)
 	{
+		EnsureArdaCudaHostInteropRegistered();
 		return {{},
 		    FArdaRHIStatus::Error(EArdaRHIResult::Unsupported, "This build excludes the CUDA driver provider.")};
 	}

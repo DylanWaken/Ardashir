@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 430" role="img" aria-labelledby="title desc">
+<title id="title">A handle names an identity, not an address</title><desc id="desc">A graph handle contains graph identity, slot index and generation. Deleting a node and reusing its slot increments the generation, rejecting the old handle. Another graph also rejects the handle.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="#22d3ee"/></marker>  <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+<rect width="1000" height="430" fill="#0d0f12"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="1000" height="430" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="999" height="429" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M988 428 H998 V418" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M988 2 H998 V12 M2 418 V428 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#f2f5f9} .small{font-size:17px}.label{font-size:19px}.title{font-size:26px;font-weight:600}.muted{fill:#8f9cad}</style>
+<text x="36" y="44" class="title">A handle names an identity, not an address</text>
+<rect x="40" y="100" width="300" height="90" rx="2" fill="#101f29" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="190.0" y="139.0" class="label" text-anchor="middle">Old handle</text>
+<text x="190.0" y="163.0" class="small" text-anchor="middle">graph 7 · slot 3 · generation 12</text>
+<rect x="540" y="100" width="400" height="90" rx="2" fill="#0f221b" stroke="#34d399" stroke-width="1.5"/>
+<text x="740.0" y="139.0" class="label" text-anchor="middle">Before removal: Transform</text>
+<text x="740.0" y="163.0" class="small" text-anchor="middle">graph 7 · slot 3 · generation 12</text>
+<path d="M350 145L530 145" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="412" y="126" class="small">valid</text>
+<rect x="540" y="235" width="400" height="90" rx="2" fill="#201d0e" stroke="#f5e600" stroke-width="1.5"/>
+<text x="740.0" y="274.0" class="label" text-anchor="middle">After reuse: Debug</text>
+<text x="740.0" y="298.0" class="small" text-anchor="middle">graph 7 · slot 3 · generation 13</text>
+<path d="M340 160 L425 160 L425 280 L530 280" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="6 5"/>
+<text x="40" y="263" class="label">Same slot, different occupant.</text>
+<text x="40" y="298" class="label">Generation mismatch → reject.</text>
+<text x="36" y="403" class="small muted">Graph 9 also rejects this handle, even if its slot 3 has generation 12. Lookup checks all three parts.</text>
+</svg>

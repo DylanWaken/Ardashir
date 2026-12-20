@@ -113,7 +113,7 @@ namespace arda::detail
 			{
 				(void)WaitForIdle();
 			}
-			ReleaseNativeComputeContexts();
+			ReleaseDeviceAttachments();
 		}
 
 		FArdaRHIStatus CheckComputePipelineExtension(const FArdaRHIComputePipelineExtension& Extension) const override

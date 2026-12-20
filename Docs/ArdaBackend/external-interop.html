@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Use host-owned devices, queues, buffers, and textures with a native or engine RHI provider.">
+  <title>External devices and resources | Ardashir</title>
+  <script>
+    (() => {
+      let preference = "dark";
+      try {
+        preference = localStorage.getItem("arda-theme") || preference;
+      } catch {
+        // Local files and privacy settings can disable storage.
+      }
+      const systemLight = preference === "system" && !matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = preference === "light" || systemLight ? "light" : "dark";
+    })();
+  </script>
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/glossary-data.js" defer></script>
+  <script src="../assets/backend-api.js" defer></script>
+  <script src="../assets/doc-search-index.js" defer></script>
+  <script src="../assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="site-header" id="top">
+  <a class="announcement" href="../ArdaRDG/native-compute.html"><span aria-hidden="true">//</span> Write a native compute node <svg class="icon icon-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+  <div class="site-header__bar"><div class="site-header__inner">
+    <a class="site-brand" href="../index.html" aria-label="Ardashir home">Ardashir</a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html">Docs</a><a href="../Essays/arda-graph-and-inductor.html">Essays</a><details class="nav-popover"><summary>Guides<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="index.html">GPU backend</a><a href="../ArdaRDG/index.html">Dependency graph</a><a href="../ArdaNativeCompute/index.html">Native compute</a><a href="../ArdaTrace/index.html">ArdaTrace</a><a href="../ArdaScene/index.html">ArdaScene</a></div></details><details class="nav-popover"><summary>Reference<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="api-reference.html">GPU backend</a><a href="../ArdaRDG/api-reference.html">Dependency graph</a><a href="../ArdaNativeCompute/api-reference.html">Native compute</a></div></details><a href="../glossary.html">Glossary</a></nav>
+    <div class="header-tools"><details class="section-switcher"><summary aria-label="Choose a module">Modules<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><nav aria-label="Modules"><a href="index.html">GPU backend</a>
+<a href="../ArdaRDG/index.html">Dependency graph</a>
+<a href="../ArdaNativeCompute/index.html">Native compute</a>
+<a href="../index.html#module-ardagraph">ArdaGraph</a>
+<a href="../index.html#module-ardatests">ArdaTests</a>
+<a href="../ArdaTrace/index.html">ArdaTrace</a>
+<a href="../ArdaScene/index.html">ArdaScene</a></nav></details><button type="button" class="search-toggle" data-doc-search aria-label="Search documentation" hidden><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>Ctrl K</kbd></button><div class="theme-control" hidden><button type="button" class="theme-toggle" data-theme-toggle aria-label="Change theme" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu"><svg class="icon icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg><svg class="icon icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><svg class="icon icon-system" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/></svg></button><div class="theme-menu" id="theme-menu" role="menu" aria-label="Theme" hidden><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="dark"><svg class="icon icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg>Dark</button><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="light"><svg class="icon icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>Light</button><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="system"><svg class="icon icon-system" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>System</button></div></div>
+      <details class="mobile-nav"><summary aria-label="Navigation menu"><svg class="icon icon-menu" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></summary>
+        <div class="mobile-nav-panel"><nav aria-label="Primary navigation"><a href="../index.html">Docs</a><a href="../Essays/arda-graph-and-inductor.html">Essays</a><details class="nav-popover"><summary>Guides<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="index.html">GPU backend</a><a href="../ArdaRDG/index.html">Dependency graph</a><a href="../ArdaNativeCompute/index.html">Native compute</a><a href="../ArdaTrace/index.html">ArdaTrace</a><a href="../ArdaScene/index.html">ArdaScene</a></div></details><details class="nav-popover"><summary>Reference<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="api-reference.html">GPU backend</a><a href="../ArdaRDG/api-reference.html">Dependency graph</a><a href="../ArdaNativeCompute/api-reference.html">Native compute</a></div></details><a href="../glossary.html">Glossary</a></nav><button type="button" class="search-toggle" data-doc-search aria-label="Search documentation" hidden><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>Ctrl K</kbd></button></div>
+      </details>
+    </div>
+  </div></div>
+</header>
+<nav class="mobile-docs" aria-label="Docs menu"><details class="docs-menu"><summary><svg class="icon icon-list" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zm5 0v16"/></svg><span>Docs menu</span><span aria-hidden="true">/</span><span class="current-title">External devices and resources</span><svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+  <div class="mobile-docs-panel"><nav class="sidebar-sections" aria-label="Documentation sections"><a href="../index.html"><svg class="icon icon-book" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H3zm18 0h-6a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h5z"/></svg>Overview</a>
+<a href="../ArdaRDG/getting-started.html" aria-current="page"><svg class="icon icon-guide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7zm-6 8v6c4 4 8 4 12 0v-6m4-3v8"/></svg>Guides</a>
+<a href="../ArdaNativeCompute/api-reference.html"><svg class="icon icon-layers" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg>Reference</a></nav><hr><nav class="sidebar-chapters" aria-label="Documentation navigation"><details class="sidebar-group" open><summary>Start here<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="index.html">Overview</a>
+<a href="getting-started.html">Getting started</a>
+<a href="quick-guide.html">Quick guide</a>
+<a href="architecture.html">Architecture</a></div></details>
+<details class="sidebar-group" open><summary>Rendering hardware interface<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="backend-modules.html">Backend modules</a>
+<a href="rhi.html">Resources and memory</a>
+<a href="resource-recipes.html">Resource recipes</a>
+<a href="gpu-allocator.html">GPU allocator</a>
+<a href="commands.html">Commands and submission</a>
+<a href="external-interop.html" aria-current="page">External devices and resources</a>
+<a href="shaders.html">Shaders</a>
+<a href="pipelines.html">Pipeline states</a>
+<a href="presentation.html">Presentation</a>
+<a href="diagnostics.html">Diagnostics</a></div></details>
+<details class="sidebar-group"><summary>CUDA interoperability<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="cuda-graphics.html">How CUDA works with graphics</a>
+<a href="cuda-interop.html">Precompiled CUDA operands</a>
+<a href="cuda-sequences.html">CUDA sequences</a>
+<a href="cuda-external-calls.html">External CUDA calls</a>
+<a href="cuda-texture-buffers.html">CUDA texture buffers</a>
+<a href="cuda-backend-plan.html">CUDA implementation record</a></div></details>
+<details class="sidebar-group"><summary>Reference and testing<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="api-reference.html">API reference</a>
+<a href="rhi-feature-guide.html">RHI feature guide</a>
+<a href="capability-recipes.html">Capability recipes</a>
+<a href="gpu-examples.html">Complete GPU examples</a>
+<a href="validation.html">GPU validation setup</a>
+<a href="validation-tests.html">Validation test suites</a>
+<a href="unreal-rhi-audit.html">Unreal RHI comparison</a>
+<a href="unreal-rhi-parity-plan.html">Unreal RHI parity review</a>
+<a href="simplification-review.html">Backend and graph review</a>
+<a href="documentation.html">Maintain this documentation</a></div></details></nav><details class="sidebar-group mobile-outline"><summary>On this page<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="#objectives">Objectives</a><a href="#prerequisites">Prerequisites</a><a href="#fundamentals">Mental model</a><a href="#project-mapping">Project mapping</a><a href="#d3d12">D3D12 adoption</a><a href="#vulkan">Vulkan adoption</a><a href="#registration">Registration and collisions</a><a href="#resources">Named resource providers</a><a href="#lifetime">Lifetime tokens</a><a href="#queues">Queue coordination</a><a href="#unreal">Unreal adapter recipe</a><a href="#presentation">Host-managed presentation</a><a href="#worked-example">Worked example</a><a href="#failures">Failure analysis</a><a href="#checklist">Production checklist</a><a href="#summary">Summary and checkpoints</a><a href="#further-reading">Further reading</a></div></details></div>
+</details><details class="section-switcher"><summary aria-label="Choose a module">Modules<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><nav aria-label="Modules"><a href="index.html">GPU backend</a>
+<a href="../ArdaRDG/index.html">Dependency graph</a>
+<a href="../ArdaNativeCompute/index.html">Native compute</a>
+<a href="../index.html#module-ardagraph">ArdaGraph</a>
+<a href="../index.html#module-ardatests">ArdaTests</a>
+<a href="../ArdaTrace/index.html">ArdaTrace</a>
+<a href="../ArdaScene/index.html">ArdaScene</a></nav></details></nav>
+<div class="site-layout">
+  <aside class="sidebar" aria-label="Docs sidebar"><div class="sidebar-inner"><nav class="sidebar-sections" aria-label="Documentation sections"><a href="../index.html"><svg class="icon icon-book" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H3zm18 0h-6a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h5z"/></svg>Overview</a>
+<a href="../ArdaRDG/getting-started.html" aria-current="page"><svg class="icon icon-guide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7zm-6 8v6c4 4 8 4 12 0v-6m4-3v8"/></svg>Guides</a>
+<a href="../ArdaNativeCompute/api-reference.html"><svg class="icon icon-layers" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg>Reference</a></nav><hr><nav class="sidebar-chapters" aria-label="Documentation navigation"><details class="sidebar-group" open><summary>Start here<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="index.html">Overview</a>
+<a href="getting-started.html">Getting started</a>
+<a href="quick-guide.html">Quick guide</a>
+<a href="architecture.html">Architecture</a></div></details>
+<details class="sidebar-group" open><summary>Rendering hardware interface<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="backend-modules.html">Backend modules</a>
+<a href="rhi.html">Resources and memory</a>
+<a href="resource-recipes.html">Resource recipes</a>
+<a href="gpu-allocator.html">GPU allocator</a>
+<a href="commands.html">Commands and submission</a>
+<a href="external-interop.html" aria-current="page">External devices and resources</a>
+<a href="shaders.html">Shaders</a>
+<a href="pipelines.html">Pipeline states</a>
+<a href="presentation.html">Presentation</a>
+<a href="diagnostics.html">Diagnostics</a></div></details>
+<details class="sidebar-group"><summary>CUDA interoperability<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="cuda-graphics.html">How CUDA works with graphics</a>
+<a href="cuda-interop.html">Precompiled CUDA operands</a>
+<a href="cuda-sequences.html">CUDA sequences</a>
+<a href="cuda-external-calls.html">External CUDA calls</a>
+<a href="cuda-texture-buffers.html">CUDA texture buffers</a>
+<a href="cuda-backend-plan.html">CUDA implementation record</a></div></details>
+<details class="sidebar-group"><summary>Reference and testing<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="api-reference.html">API reference</a>
+<a href="rhi-feature-guide.html">RHI feature guide</a>
+<a href="capability-recipes.html">Capability recipes</a>
+<a href="gpu-examples.html">Complete GPU examples</a>
+<a href="validation.html">GPU validation setup</a>
+<a href="validation-tests.html">Validation test suites</a>
+<a href="unreal-rhi-audit.html">Unreal RHI comparison</a>
+<a href="unreal-rhi-parity-plan.html">Unreal RHI parity review</a>
+<a href="simplification-review.html">Backend and graph review</a>
+<a href="documentation.html">Maintain this documentation</a></div></details></nav></div></aside>
+  <main id="main-content" tabindex="-1">
+    <article class="prose" data-doc-article>
+<header class="page-header">
+          <h1>External devices and resources</h1>
+          <p>External interop lets an engine keep authority over its native device, queues, presentation, and resource catalog while the selected backend module creates Arda's RHI facade over selected objects. The checked-in native D3D12 and Vulkan modules support device adoption; generic descriptors also support custom native and <a class="term" data-term="engine-rhi" href="../glossary.html#term-engine-rhi">engine-RHI</a> modules. The boundary remains deliberately narrow: ownership is explicit, queue access is coordinated, and native descriptions must be truthful.</p>
+        </header>
+
+
+
+        <section id="objectives">
+          <h2>Learning objectives</h2>
+                    <ul>
+            <li>separate native ownership from RHI wrapper ownership and GPU-use lifetime;</li>
+            <li>route one universal host-owned device descriptor to an exact module, including the checked-in native D3D12 and Vulkan modules;</li>
+            <li>register providers without introducing callback reentrancy or registry-lifetime races;</li>
+            <li>resolve stable resource IDs into truthful texture and buffer import descriptions;</li>
+            <li>coordinate exclusive queue intervals with an engine submission thread;</li>
+            <li>keep Vulkan raw handles and D3D12 COM objects alive through every copied Arda reference and in-flight use; and</li>
+            <li>integrate host-managed acquisition and presentation without calling Arda's swap-chain initializer.</li>
+          </ul>
+        </section>
+
+        <section id="prerequisites">
+          <h2>Prerequisites and scope</h2>
+          <p>Read <a href="architecture.html">Architecture</a>, <a href="getting-started.html">Getting started</a>, <a href="rhi.html">RHI resources</a>, and <a href="commands.html">Commands</a>. Review <a class="term" data-term="ownership" href="../glossary.html#term-ownership">ownership</a>, <a class="term" data-term="lifetime-token" href="../glossary.html#term-lifetime-token">lifetime token</a>, <a class="term" data-term="native-import" href="../glossary.html#term-native-import">native import</a>, and <a class="term" data-term="queue-coordination" href="../glossary.html#term-queue-coordination">queue coordination</a>.</p>
+          <aside class="callout warning">
+            <h3>Supported boundary</h3>
+            <p>The universal contract adopts a device and imports textures or buffers. The checked-in native modules do not provide a portable way to import arbitrary existing native heaps or existing acceleration structures. A custom module may extend its backend-defined payload, but must document and validate that schema; portable Ardashir code can rely only on the common texture/buffer boundary.</p>
+          </aside>
+        </section>
+
+        <section id="fundamentals">
+          <h2>Fundamentals: three independent contracts</h2>
+          <p>Interop is correct only when three contracts agree:</p>
+          <ol>
+            <li><strong>Identity:</strong> every wrapper refers to a native object created by the adopted device, and repeated imports of one handle describe the same object.</li>
+            <li><strong>Lifetime:</strong> native objects, plugin state, callback providers, wrappers, and GPU work remain valid in their required order.</li>
+            <li><strong>Execution:</strong> the host and Arda never submit unsynchronized work concurrently to the same native queue, and resource state handoffs describe reality.</li>
+          </ol>
+          <p>A wrapper is not a second native device. It is a second programming interface over the host device. The selected module may allocate descriptor storage, internal heaps, fences, semaphores, command allocators, or engine-RHI objects, and it may submit directly to supplied queues. The host still owns the external device and decides when Arda receives a coordinated queue interval.</p>
+          <figure>
+            <img src="Assets/external-device-adoption.svg" alt="Host engine registers a provider whose copied descriptor feeds an external Arda wrapper over a host-owned native device; ownership remains with the host.">
+            <figcaption>The provider supplies identity and configuration; Arda owns its wrapper-side objects, while the host retains native device and queue ownership.</figcaption>
+          </figure>
+        </section>
+
+        <section id="project-mapping">
+          <h2>Exact project mapping</h2>
+          <p><a href="api-reference.html#api-arda-backend-eardadevicesource-3877d02f"><code>EArdaDeviceSource</code></a> selects between module-created native state and a registered external provider. Set <code>FArdaBackendConfiguration::mDeviceSource</code> to the external-provider enumerator and choose the provider's exact module name before calling headless <a href="api-reference.html#api-arda-backend-initializebackend-eef579c0"><code>InitializeBackend</code></a>.</p>
+          <p>The process-wide <code>IArdaExternalDeviceProvider</code> supplies one copied universal <code>FArdaExternalDeviceDesc</code> and an optional shared token. <code>GetBackendName</code> returns the exact registered module; named objects, repeated named properties, and backend bytes are interpreted only by that module. After initialization, <code>GetBackendConfiguration().mBackendName</code> and <code>mDeviceSource</code> report which implementation and source produced the live wrapper.</p>
+          <p>Named <a href="api-reference.html#api-arda-backend-iardaexternalresourceprovider-4c32a8df"><code>IArdaExternalResourceProvider</code></a> objects form a separate registry. They turn a provider name and stable 64-bit ID into complete native import descriptions consumed by <a href="api-reference.html#api-arda-backend-importexternaltexture-6d277d20"><code>ImportExternalTexture</code></a> or <a href="api-reference.html#api-arda-backend-importexternalbuffer-13f26bef"><code>ImportExternalBuffer</code></a>.</p>
+        </section>
+
+        <section id="d3d12">
+          <h2>D3D12 device adoption</h2>
+          <p><span class="status">TESTED API PATH</span> Focused backend tests exercise the D3D12 external-provider path. The host supplies one required <code>ID3D12Device*</code> and required graphics <code>ID3D12CommandQueue*</code>. Compute and copy queues are optional; absent queues are reported as unavailable capabilities. For Arda-managed presentation, supply a window surface and initialize the swap-chain path described in <a href="#presentation">presentation ownership</a>.</p>
+          <p>The native D3D12 module retains COM references needed by its wrapper, but this never transfers host ownership to Arda. The host must still preserve device/plugin invariants and must not release or invalidate native state while any Arda wrapper or GPU submission can use it.</p>
+          <pre><code>class FArdaD3D12Provider final : public arda::IArdaExternalDeviceProvider
+{
+public:
+    FArdaD3D12Provider(ID3D12Device* device,
+                  ID3D12CommandQueue* graphics,
+                  eastl::shared_ptr&lt;void&gt; hostLifetime)
+        : mLifetime(eastl::move(hostLifetime))
+    {
+        mDesc.mNativeApi = "d3d12";
+        mDesc.mDevice = arda::FArdaNativeObject(device);
+        mDesc.mQueues.push_back({
+            arda::EArdaRHIQueueType::Graphics,
+            arda::FArdaNativeObject(graphics) });
+    }
+
+    const char* GetBackendName() const noexcept override
+    {
+        return "native-d3d12";
+    }
+
+    bool GetExternalDeviceDesc(
+        arda::FArdaExternalDeviceDesc&amp; out) const override
+    {
+        out = mDesc;
+        return true;
+    }
+
+    eastl::shared_ptr&lt;void&gt; GetLifetimeToken() const override { return mLifetime; }
+
+private:
+    arda::FArdaExternalDeviceDesc mDesc;
+    eastl::shared_ptr&lt;void&gt; mLifetime;
+};</code></pre>
+          <p>The native D3D12 module requires an <code>ID3D12Device</code> and a direct graphics <code>ID3D12CommandQueue</code>. Other modules may define an additional property vocabulary; applications must not assume module-specific names are portable.</p>
+        </section>
+
+        <section id="vulkan">
+          <h2>Adopt a host-owned Vulkan device</h2>
+          <p>The <code>native-vulkan</code> module accepts host-owned instances, physical devices, logical devices and queues. Arda creates its own descriptor pools, command pools, fences, optional presentation surface and resource allocations. It destroys only those children; the host retains ownership of its original handles.</p>
+          <p>The physical/logical device contract is Vulkan 1.3 or newer with dynamic rendering, synchronization2, and timeline semaphore features enabled. Initialization can query physical-device support, but Vulkan cannot retrospectively report which feature bits the host enabled when it created <code>VkDevice</code>. The properties are therefore host assertions: report enabled state, not adapter support alone.</p>
+          <pre><code>arda::FArdaExternalDeviceDesc d;
+d.mBackendName = "native-vulkan";
+d.mNativeApi = "vulkan";
+d.mInstance = arda::FArdaNativeObject(vkInstance);
+d.mAdapter = arda::FArdaNativeObject(vkPhysicalDevice);
+d.mDevice = arda::FArdaNativeObject(vkDevice);
+d.mQueues.push_back({ arda::EArdaRHIQueueType::Graphics,
+    arda::FArdaNativeObject(vkGraphicsQueue), graphicsFamily, graphicsIndex });
+d.mProperties.push_back({ "vulkan.api-version", "1.3" });
+d.mProperties.push_back({ "vulkan.validation", "enabled" }); // only if the host enabled it
+for (const char* name : enabledDeviceExtensions)
+    d.mProperties.push_back({ "vulkan.device-extension", name });
+for (const char* name : { "dynamicRendering", "synchronization2", "timelineSemaphore" })
+    d.mProperties.push_back({ "vulkan.enabled-feature", name });
+// Add optional enabled feature member names, e.g. bufferDeviceAddress and rayQuery.
+// Report what vkCreateDevice enabled, not everything vkGetPhysicalDeviceFeatures2 supports.
+</code></pre>
+          <p>The required feature properties are checked before provider initialization. Optional capabilities are limited to the intersection of hardware support, enabled extension names and enabled feature member names. Unknown or omitted optional features remain unavailable. Missing compute/copy roles may use the graphics queue when its family supports the role. Duplicate roles and invalid family/index descriptions fail initialization without destroying host handles. Validation cannot be enabled retroactively: the host creates its validation messenger and supplies <code>vulkan.validation=enabled</code> when validation is requested.</p>
+          <p>The host must serialize submissions and presentation on borrowed queues with Arda. For host work that touches imported resources, supply accurate incoming states and synchronize the producer before handing the resource to Arda. Keep the lifetime token alive through all surviving RHI references, including those retained after <code>ShutdownBackend</code>. Optional Arda presentation requires the host to have enabled <code>VK_KHR_swapchain</code> and the relevant instance surface extensions.</p>
+          <p>Vulkan handles are not reference-counted. Arda never destroys the supplied Vulkan instance, devices, queues, or allocation callbacks. The host and optional token must keep every raw handle, enabled-extension contract, allocation-callback object, loader contract, and queue valid through every copied Arda device/resource reference and all GPU work.</p>
+        </section>
+
+        <section id="registration">
+          <h2>Provider registration and collision behavior</h2>
+          <p>Call <a href="api-reference.html#api-arda-backend-registerexternaldeviceprovider-5cccafb9"><code>RegisterExternalDeviceProvider</code></a> before initialization. Re-registering the same object is idempotent. A different device provider, or any registration attempt after initialization, is rejected. After shutdown, call <a href="api-reference.html#api-arda-backend-unregisterexternaldeviceprovider-e66c81c0"><code>UnregisterExternalDeviceProvider</code></a> with the exact object before destroying it. <a href="api-reference.html#api-arda-backend-getexternaldeviceprovider-abb17321"><code>GetExternalDeviceProvider</code></a> returns only a non-owning pointer.</p>
+          <p>Device descriptors are copied during initialization. Strings and extension-name arrays therefore do not need to remain provider-owned afterward, but copied native handles remain non-owning. Provider callbacks execute while the registry lock is held: keep them bounded, deterministic, and non-reentrant. They must not call backend registration, unregistration, initialization, shutdown, or other lifetime APIs.</p>
+          <aside class="callout warning">
+            <h3>Serialization is not pointer ownership</h3>
+            <p>The registry serializes its own callbacks and mutations. It does not make a non-owning pointer safe after the lock is released. The host must prevent concurrent unregistration while another thread uses a provider returned by a getter.</p>
+          </aside>
+        </section>
+
+        <section id="resources">
+          <h2>Named resource providers</h2>
+          <p>A resource provider has a stable non-empty name, declares one backend, and resolves IDs to complete texture or buffer import descriptions. Register it with <a href="api-reference.html#api-arda-backend-registerexternalresourceprovider-e32dc182"><code>RegisterExternalResourceProvider</code></a>. The same object/name registration is idempotent; another object using that name is a collision and records a backend error. Lookup through <a href="api-reference.html#api-arda-backend-getexternalresourceprovider-91d349a4"><code>GetExternalResourceProvider</code></a> is non-owning. Remove the exact object with <a href="api-reference.html#api-arda-backend-unregisterexternalresourceprovider-bd34fad8"><code>UnregisterExternalResourceProvider</code></a>.</p>
+          <p>Resolution callbacks also run under the registry lock and must not reenter the registry. A resolved <a href="api-reference.html#api-arda-rhi-fardarhinativetextureimportdesc-3e3eb803"><code>FArdaRHINativeTextureImportDesc</code></a> or <a href="api-reference.html#api-arda-rhi-fardarhinativebufferimportdesc-a01c0619"><code>FArdaRHINativeBufferImportDesc</code></a> must truthfully describe native type, handle, ownership, dimensions or byte size, format/stride, permitted usage, and actual initial state. Use <a href="api-reference.html#api-arda-rhi-eardarhinativeresourcetype-d3d12resource-45a62b0e"><code>D3D12Resource</code></a> for either D3D12 texture or buffer resources, <a href="api-reference.html#api-arda-rhi-eardarhinativeresourcetype-vulkanimage-1309e5d4"><code>VulkanImage</code></a> for VkImage, and <a href="api-reference.html#api-arda-rhi-eardarhinativeresourcetype-vulkanbuffer-c3f5acca"><code>VulkanBuffer</code></a> for VkBuffer. Import cannot discover or repair false metadata.</p>
+          <figure>
+            <img src="Assets/external-resource-lifecycle.svg" alt="Stable resource ID resolves to a native description and token, is imported or deduplicated, participates in wrapper and GPU work, then releases; D3D12 COM retention and Vulkan raw-handle lifetime are contrasted.">
+            <figcaption>Deduplication preserves one semantic identity per native handle; release becomes safe only after wrapper references and GPU use end, with stronger explicit host lifetime requirements for Vulkan.</figcaption>
+          </figure>
+        </section>
+
+        <section id="lifetime">
+          <h2>Lifetime-token semantics</h2>
+          <p><a href="api-reference.html#api-arda-rhi-fardarhinativetextureimportdesc-mlifetimetoken-ccb0f412"><code>FArdaRHINativeTextureImportDesc::mLifetimeToken</code></a> and <a href="api-reference.html#api-arda-rhi-fardarhinativebufferimportdesc-mlifetimetoken-ccb0f412"><code>FArdaRHINativeBufferImportDesc::mLifetimeToken</code></a> are optional shared tokens retained by the imported wrapper. The token does not make a handle valid by itself; its deleter/owned object must actually retain the host subsystem that guarantees validity.</p>
+          <p>Imported-resource cache identity includes shared ownership identity. Reusing the same native handle with an equivalent description and the same token deduplicates; resolving that handle with a different token is a conflict, even if both tokens happen to keep the same engine object alive. Keep one canonical token per native lifetime domain.</p>
+          <p><a href="api-reference.html#api-arda-backend-shutdownbackend-f4d11995"><code>ShutdownBackend</code></a> waits for idle and clears the process context, but copied <a href="api-reference.html#api-arda-rhi-fardarhideviceref-bbf7458c"><code>FArdaRHIDeviceRef</code></a> values can keep the external wrapper alive. Imported resource references can likewise retain wrapper-side state and tokens. The host must release all copied Arda device and resource references before destroying the native device, Vulkan loader/allocation state, or plugin module.</p>
+          <aside class="callout warning">
+            <h3>Required teardown order</h3>
+            <p>Stop producers → establish an exclusive queue interval → wait for Arda/host GPU use → release presentation and renderer-owned GPU state → call backend shutdown → release any remaining copied Arda device/resource references → unregister providers → destroy providers and native/plugin state. Releasing all copied references before shutdown is also safe; the invariant is that none survive provider, native-device, or plugin teardown.</p>
+          </aside>
+        </section>
+
+        <section id="queues">
+          <h2>Queue synchronization and threading</h2>
+          <p>There is no submission-hook integration API. Calling Arda submission methods while an independent host RHI thread can submit to the same queue is unsafe, even when each individual API call is legal. Queue objects require host synchronization on Vulkan, and both APIs require one coherent ordering authority for shared resource-state and retirement assumptions.</p>
+          <figure>
+            <img src="Assets/external-queue-coordination.svg" alt="Timeline showing host flush and serialization, one exclusive Arda record-submit-retire interval, then host resume; an unsafe lane shows overlapping host and Arda submissions crossed out.">
+            <figcaption>The host must create a coordinated interval around direct Arda submissions. Independent host-RHI and Arda submission overlap is not supported.</figcaption>
+          </figure>
+          <ol>
+            <li>Stop or fence host production that can touch shared resources.</li>
+            <li>Flush/marshal prior host submissions and acquire the host's queue-serialization mechanism.</li>
+            <li>Declare the real incoming resource states, record Arda commands, submit, and establish completion/retirement.</li>
+            <li>Publish outgoing states and any required native synchronization back to the host.</li>
+            <li>Release the queue interval and let the host submission system resume.</li>
+          </ol>
+          <p>The selected module may submit more than the obvious draw or dispatch and may use internal fences or semaphores. Treat the whole interval as exclusive. If the host cannot provide such an interval, do not share that queue; redesign the integration around host-recorded work or a separately coordinated queue.</p>
+        </section>
+
+        <section id="unreal">
+          <h2>Unreal adapter recipe</h2>
+          <p><span class="status">SYNTHESIZED / CONTRACT PATH</span> Core ArdaBackend has no Unreal dependency and the repository contains no end-to-end Unreal sample. An engine plugin should isolate Unreal headers and native extraction in an adapter module:</p>
+          <ol>
+            <li>Implement a dedicated <code>unreal-rhi</code> backend module, or intentionally use a native module when the engine exposes a supported native-device contract. Do not cast an untyped global RHI pointer by assumption.</li>
+            <li>Return a generic <code>FArdaExternalDeviceDesc</code> with the exact module name, native API identifier, stable named host objects, versioned backend data where needed, queue roles, properties, and a lifetime token that pins the plugin/RHI integration state. The selected module privately converts that data to its native or engine API.</li>
+            <li>Use an engine-supported queue marshalling/coordination facility conceptually similar to <code>RHIRunOnQueue</code> to flush prior work, exclude the independent RHI submission thread, run the complete Arda interval, and resume the engine.</li>
+            <li>Expose Unreal resources through one named resource provider whose stable IDs are generation-aware and whose descriptors mirror actual native allocation and current state.</li>
+            <li>Release every Arda reference and unregister providers during the plugin's pre-RHI-shutdown phase, before native device teardown or module unload.</li>
+          </ol>
+          <p>The exact engine interfaces and coordination primitive vary by Unreal version and RHI implementation. Verify them against the engine branch being integrated; this chapter defines the required semantics, not a promised Unreal API spelling.</p>
+        </section>
+
+        <section id="presentation">
+          <h2>Host-managed presentation</h2>
+          <p>For host-managed presentation, initialize Arda without a window surface and import the acquired image. <a href="api-reference.html#api-arda-backend-initializebackendforpresentation-57fda7b3"><code>InitializeBackendForPresentation</code></a> can instead create an Arda-managed swap chain when the borrowed device and queues satisfy the selected provider’s presentation requirements. Host-managed presentation leaves image acquisition, swap-chain recreation, present scheduling, and native acquire/render-finished synchronization with the host. For Vulkan, see the <a href="#vulkan">enabled extension and queue requirements</a>.</p>
+          <p>For each frame, the host acquires its native image, resolves/imports that image as a texture, grants Arda a coordinated queue interval, records work with truthful incoming state, completes the required transition/handoff, and then presents through the host. The resolved texture description must mirror the image generation's width, height, array/mip count, sample count, format, render-target usage, and actual incoming state (normally <code>Present</code> for a swap image). D3D12 encodes the acquired <code>ID3D12Resource*</code> as <code>D3D12Resource</code>; Vulkan encodes the acquired <code>VkImage</code> as <code>VulkanImage</code>. Do not create or expect an <code>IArdaSwapChain</code> in this mode.</p>
+          <p>D3D12 and Vulkan frame-image generations must be treated as changing identities. A simple provider can encode <code>(uint64_t(generation) &lt;&lt; 32) | imageIndex</code> when both values fit 32 bits, or use that pair as a key into a provider-owned table. Reject unknown generations. On resize or swap-chain recreation, retire old GPU use and all imported Arda refs before removing the old table entries, destroying native images, or allowing handles to be reused.</p>
+        </section>
+
+        <section id="worked-example">
+          <h2>Worked example: device startup and named import</h2>
+          <p>The following D3D12-oriented sequence uses real public calls; helper and provider implementations remain host-specific. The same lifecycle applies to Vulkan after filling its stricter descriptor.</p>
+          <pre><code>FArdaD3D12Provider deviceProvider(nativeDevice, graphicsQueue, pluginLifetime);
+EngineResources resourceProvider(nativeDevice, pluginLifetime); // Name: "Engine"
+
+if (!arda::RegisterExternalDeviceProvider(deviceProvider) ||
+    !arda::RegisterExternalResourceProvider(resourceProvider))
+    return Fail(arda::GetBackendError());
+
+arda::FArdaBackendConfiguration config;
+config.mBackendName = deviceProvider.GetBackendName();
+config.mDeviceSource = arda::EArdaDeviceSource::ExternalProvider;
+if (!arda::ConfigureBackend(config) ||
+    !arda::InitializeBackend())
+    return Fail(arda::GetBackendError());
+
+// Host acquires an exclusive/coordinated native queue interval first.
+auto frame = arda::ImportExternalTexture("Engine", frameImageId);
+auto constants = arda::ImportExternalBuffer("Engine", constantsId);
+if (!frame || !constants)
+    return Fail(!frame ? frame.mStatus.mMessage : constants.mStatus.mMessage);
+
+RecordSubmitAndRetireInsideHostQueueInterval(frame.mValue, constants.mValue);
+
+frame.mValue = nullptr;
+constants.mValue = nullptr;
+arda::ShutdownBackend();
+ReleaseEveryCopiedArdaDeviceAndResourceRef();
+
+arda::UnregisterExternalResourceProvider(resourceProvider);
+arda::UnregisterExternalDeviceProvider(deviceProvider);</code></pre>
+          <p>The resource provider should return the same canonical token for repeated resolutions in one host lifetime domain. For a frame image, its ID should include or map through a swap-chain generation so stale IDs fail rather than silently naming a recycled handle.</p>
+        </section>
+
+        <section id="failures">
+          <h2>Failure analysis</h2>
+          <dl>
+            <dt>External initialization reports no provider or backend mismatch</dt>
+            <dd>Register before initialization, set the external source, and make provider backend, configuration backend, and every native handle agree.</dd>
+            <dt>Provider registration fails</dt>
+            <dd>Read the process error immediately. A different process-wide device provider, initialized backend, invalid resource-provider name, or resource-provider name collision is not retryable without changing lifecycle state.</dd>
+            <dt>Vulkan initialization rejects features</dt>
+            <dd>Verify Vulkan 1.3, dynamic rendering, synchronization2, timeline semaphore, copied enabled-extension names, exact queue families/indices, and the enabled-feature claims for any requested optional capabilities. Buffer-device-address support is optional unless the requested operation requires it.</dd>
+            <dt>Import returns descriptor conflict</dt>
+            <dd>The same native handle was previously imported with different metadata or shared-token ownership identity. Stop and repair canonical resource identity; do not alternate tokens or guess state.</dd>
+            <dt>Import succeeds but GPU output is corrupt</dt>
+            <dd>Compare native allocation with format, extent/size, usage, stride, and incoming state. Then audit host-to-Arda barriers, queue exclusion, and outgoing handoff.</dd>
+            <dt>Intermittent queue hang or validation error</dt>
+            <dd>Look for overlap with the host RHI submission thread, missing Vulkan host synchronization, host reuse before Arda completion, or an uncoordinated present/acquire semaphore chain.</dd>
+            <dt>Crash during engine or plugin shutdown</dt>
+            <dd>Search for copied device refs, imported resources, descriptors/caches retaining them, callbacks still running, or Vulkan handles destroyed before wrapper release. Backend shutdown alone does not invalidate copied refs.</dd>
+            <dt>Attempted heap or acceleration-structure import fails</dt>
+            <dd>The integration exposes texture and buffer import only. Existing native heaps and acceleration structures are outside the supported portable import boundary.</dd>
+          </dl>
+        </section>
+
+        <section id="checklist">
+          <h2>Production checklist</h2>
+          <ul>
+            <li>One lifecycle owner registers providers before configuration/initialization and unregisters after shutdown.</li>
+            <li>The provider, returned native handles, extension metadata, callbacks, and token-backed host state outlive all use.</li>
+            <li>D3D12 device/queue pointers are correct; optional queues are absent rather than aliased accidentally.</li>
+            <li>Vulkan version, enabled features/extensions, queue family/index, loader, and allocation callbacks are exact.</li>
+            <li>Provider callbacks are bounded, serialized, non-reentrant, and never race unregistration.</li>
+            <li>Resource IDs are stable and generation-aware; one native identity uses one canonical token.</li>
+            <li>Import descriptions match native allocation, legal usage, and actual incoming state.</li>
+            <li>The host establishes an exclusive/coordinated interval around every Arda submission.</li>
+            <li>Host-managed frame acquisition and present bracket imported frame-image use.</li>
+            <li>GPU completion is proven before native resource reuse or destruction.</li>
+            <li>All copied Arda refs are released before native device/plugin state is destroyed.</li>
+            <li>Both validation-enabled D3D12 and Vulkan paths are tested; synthesized Unreal glue is verified against the target engine branch.</li>
+          </ul>
+        </section>
+
+        <section id="summary">
+          <h2>Summary</h2>
+          <p>External interop adopts, rather than owns, a host graphics domain. Descriptors are copied, native objects remain host-owned, wrappers may allocate internal implementation state and submit directly, and resource imports preserve one truthful identity. Correctness therefore depends on provider lifetime, token identity, exact native metadata, exclusive queue intervals, host-managed presentation, GPU-aware retirement, and releasing every copied Arda reference before native teardown.</p>
+          <h3>Checkpoints</h3>
+          <ol>
+            <li>Why does D3D12 COM retention not transfer host ownership?</li>
+            <li>Which Vulkan features and queue metadata must the provider report?</li>
+            <li>Why is the same native handle with a different lifetime token a conflict?</li>
+            <li>What prevents direct Arda submission alongside an independent engine RHI thread?</li>
+            <li>Who acquires and presents frame images in external-device mode?</li>
+            <li>Why can native teardown still be unsafe after backend shutdown returns?</li>
+          </ol>
+        </section>
+
+        <section id="further-reading">
+          <h2>Further reading</h2>
+          <ul>
+            <li><a href="architecture.html#interop">Architecture — the audited native boundary</a></li>
+            <li><a href="rhi.html#ownership">RHI resources — imports, ownership, and GPU lifetime</a></li>
+            <li><a href="commands.html#queues">Commands — queue ordering and submission</a></li>
+            <li><a href="presentation.html">Presentation — compare Arda-owned swap chains with host-managed presentation</a></li>
+            <li><a href="diagnostics.html">Diagnostics — native validation and failure evidence</a></li>
+            <li><a href="api-reference.html#api-arda-backend-iardaexternaldeviceprovider-f1c0d75e">Canonical external-device provider API</a></li>
+            <li><a href="api-reference.html#api-arda-backend-iardaexternalresourceprovider-4c32a8df">Canonical external-resource provider API</a></li>
+          </ul>
+        </section>
+    </article>
+    <nav class="page-nav" aria-label="Document navigation"><a href="commands.html" rel="prev"><span class="page-nav-label"><svg class="icon icon-previous" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Previous</span><span class="page-nav-title">Commands and submission</span></a><a href="shaders.html" rel="next"><span class="page-nav-label">Next<svg class="icon icon-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span><span class="page-nav-title">Shaders</span></a></nav>
+  </main>
+  <aside class="page-outline" aria-label="Page outline"><nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#objectives">Objectives</a></li><li><a href="#prerequisites">Prerequisites</a></li><li><a href="#fundamentals">Mental model</a></li><li><a href="#project-mapping">Project mapping</a></li><li><a href="#d3d12">D3D12 adoption</a></li><li><a href="#vulkan">Vulkan adoption</a></li><li><a href="#registration">Registration and collisions</a></li><li><a href="#resources">Named resource providers</a></li><li><a href="#lifetime">Lifetime tokens</a></li><li><a href="#queues">Queue coordination</a></li><li><a href="#unreal">Unreal adapter recipe</a></li><li><a href="#presentation">Host-managed presentation</a></li><li><a href="#worked-example">Worked example</a></li><li><a href="#failures">Failure analysis</a></li><li><a href="#checklist">Production checklist</a></li><li><a href="#summary">Summary and checkpoints</a></li><li><a href="#further-reading">Further reading</a></li></ul></nav></aside>
+</div>
+<footer class="site-footer"><div class="site-footer__inner"><a class="site-brand" href="../index.html">Ardashir</a><div class="footer-group"><p>Documentation</p><a href="../index.html">Overview</a><a href="../ArdaRDG/getting-started.html">Getting started</a><a href="../Essays/arda-graph-and-inductor.html">Engineering essays</a></div><div class="footer-group"><p>Modules</p><a href="index.html">GPU backend</a><a href="../ArdaRDG/index.html">Dependency graph</a><a href="../ArdaNativeCompute/index.html">Native compute</a><a href="../index.html#module-ardagraph">ArdaGraph</a><a href="../index.html#module-ardatests">ArdaTests</a><a href="../ArdaTrace/index.html">ArdaTrace</a><a href="../ArdaScene/index.html">ArdaScene</a></div><div class="footer-group"><p>Reference</p><a href="api-reference.html">GPU backend</a><a href="../ArdaRDG/api-reference.html">Dependency graph</a><a href="../ArdaNativeCompute/api-reference.html">Native compute</a><a href="../glossary.html">Glossary</a></div></div></footer>
+<dialog class="doc-search" aria-label="Search documentation"><form method="dialog">
+  <div class="search-field"><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Search documentation" placeholder="Search documentation" autocomplete="off"><button type="submit" aria-label="Close search"><svg class="icon icon-close" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+  <div class="search-results" aria-live="polite"></div>
+</form></dialog>
+</body>
+</html>

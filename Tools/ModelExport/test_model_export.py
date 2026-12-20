@@ -31,16 +31,14 @@ def package_fixture():
 
 def check_portable_roundtrip(test, path, expected):
     actual = read_package(path)
-    test.assertEqual(actual["version"], 3)
+    test.assertEqual(actual["version"], 4)
     test.assertEqual(actual["state_slots"], expected.get("state_slots", []))
     for field in ("name", "buffers", "tensors", "kernels", "commands"):
         test.assertEqual(actual[field], expected[field])
     for original, restored in zip(expected["modules"], actual["modules"], strict=True):
         for field in ("format", "target_sm", "image"):
             test.assertEqual(original[field], restored[field])
-        test.assertNotIn(original["image"], path.read_bytes())
-        library = path.parent / (restored["build_identity"] + ".ardakernels")
-        test.assertIn(original["image"], library.read_bytes())
+        test.assertIn(original["image"], path.read_bytes())
 
 
 class PackageContractTests(unittest.TestCase):

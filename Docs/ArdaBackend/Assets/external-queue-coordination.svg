@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="620" viewBox="0 0 1100 620" role="img" aria-labelledby="title desc">
+  <title id="title">Host and Arda queue coordination interval</title>
+  <desc id="desc">A safe timeline shows the host flushing earlier submissions, acquiring queue serialization, granting an exclusive interval in which Arda records, submits, and retires work, then receiving outgoing states and resuming. An unsafe timeline shows host RHI and Arda submissions overlapping on the same queue, crossed out because no submission-hook integration exists.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d0f12"/><stop offset="1" stop-color="#12161d"/></linearGradient>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#22d3ee"/></marker>
+    <style>
+      .title{font:700 28px system-ui,sans-serif;fill:#f2f5f9}.sub{font:14px system-ui,sans-serif;fill:#9aa6b8}
+      .label{font:700 15px system-ui,sans-serif;fill:#f2f5f9}.body{font:12px system-ui,sans-serif;fill:#c7d0dc;text-anchor:middle}.lane{font:700 14px system-ui,sans-serif;fill:#f2f5f9;text-anchor:end}
+      .host{fill:#101f29;stroke:#38bdf8;stroke-width:2}.arda{fill:#0f221b;stroke:#34d399;stroke-width:2}.sync{fill:#201d0e;stroke:#f5e600;stroke-width:2}.unsafe{fill:#281318;stroke:#ff5c6c;stroke-width:2}
+      .axis{stroke:#3b475a;stroke-width:2;marker-end:url(#arrow)}.gate{stroke:#f5e600;stroke-width:3;stroke-dasharray:7 5}.cross{stroke:#ff5c6c;stroke-width:8;stroke-linecap:round}
+    </style>
+    <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+  <rect width="1100" height="620" rx="0" fill="url(#bg)"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="1100" height="620" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="1099" height="619" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M1088 618 H1098 V608" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M1088 2 H1098 V12 M2 608 V618 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+  <text x="42" y="48" class="title">Coordinate one exclusive submission interval</text>
+  <text x="42" y="76" class="sub">Queue API calls may be legal individually while their uncoordinated interleaving is still invalid.</text>
+
+  <text x="156" y="128" class="lane">Safe host lane</text>
+  <line x1="180" y1="122" x2="1040" y2="122" class="axis"/>
+  <rect x="202" y="98" width="145" height="48" rx="2" class="host"/><text x="274" y="127" class="body">host submits prior work</text>
+  <rect x="376" y="98" width="145" height="48" rx="2" class="sync"/><text x="448" y="119" class="body">flush / marshal</text><text x="448" y="136" class="body">acquire serialization</text>
+  <rect x="820" y="98" width="190" height="48" rx="2" class="host"/><text x="915" y="119" class="body">consume outgoing states</text><text x="915" y="136" class="body">host resumes</text>
+
+  <line x1="542" y1="90" x2="542" y2="346" class="gate"/>
+  <line x1="792" y1="90" x2="792" y2="346" class="gate"/>
+  <text x="667" y="178" class="label" text-anchor="middle">EXCLUSIVE ARDA INTERVAL</text>
+
+  <text x="156" y="234" class="lane">Arda CPU</text>
+  <line x1="180" y1="228" x2="1040" y2="228" class="axis"/>
+  <rect x="558" y="204" width="104" height="48" rx="2" class="arda"/><text x="610" y="233" class="body">record</text>
+  <rect x="676" y="204" width="100" height="48" rx="2" class="arda"/><text x="726" y="233" class="body">submit</text>
+
+  <text x="156" y="328" class="lane">Native queue</text>
+  <line x1="180" y1="322" x2="1040" y2="322" class="axis"/>
+  <rect x="558" y="298" width="218" height="48" rx="2" class="arda"/><text x="667" y="319" class="body">Arda/native work + internal signals</text><text x="667" y="336" class="body">completion / retirement established</text>
+  <text x="542" y="372" class="body">grant queue + incoming state</text>
+  <text x="792" y="372" class="body">publish completion + outgoing state</text>
+
+  <text x="156" y="440" class="lane">Unsafe overlap</text>
+  <line x1="180" y1="434" x2="1040" y2="434" class="axis"/>
+  <rect x="330" y="408" width="330" height="46" rx="2" class="unsafe"/><text x="495" y="436" class="body">independent host RHI submissions</text>
+  <rect x="520" y="476" width="330" height="46" rx="2" class="unsafe"/><text x="685" y="504" class="body">direct Arda submissions on same queue</text>
+  <rect x="874" y="442" width="144" height="46" rx="2" class="unsafe"/><text x="946" y="470" class="label" text-anchor="middle">&#10005; INVALID RACE</text>
+  <line x1="660" y1="431" x2="874" y2="465" stroke="#ff5c6c" stroke-width="2" stroke-dasharray="5 4"/>
+  <line x1="850" y1="499" x2="874" y2="465" stroke="#ff5c6c" stroke-width="2" stroke-dasharray="5 4"/>
+
+  <rect x="206" y="556" width="688" height="42" rx="2" class="sync"/>
+  <text x="550" y="582" class="body">No submission-hook API: host exclusion/coordination is a required integration contract</text>
+</svg>

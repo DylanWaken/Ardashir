@@ -1,0 +1,52 @@
+/* The long-form graph chapter uses the shared site typography, Hypergryph tokens, and reading grid. */
+.chapter-number {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cyan);
+  font: 600 .75rem/1.5 var(--font-jetbrains-mono);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  margin-bottom: .5rem;
+}
+.chapter-number::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.figure-scroll img { width: 100%; min-width: 38rem; }
+.prose .table-wrap table { display: table; min-width: 40rem; width: 100%; margin: 0; }
+.data-table-details {
+  margin: 2rem 0;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--card);
+}
+.data-table-details > summary {
+  padding: .85rem 1rem;
+  color: var(--text);
+  font: 600 .8125rem/1.5 var(--font-jetbrains-mono);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.data-table-details > summary::before { content: "+"; display: inline-block; width: 1.4em; color: var(--cyan); }
+.data-table-details[open] > summary::before { content: "−"; color: var(--accent); }
+.data-table-details > .table-wrap { margin: 0 0 1rem; padding-inline: 1rem; }
+.source-note { border-bottom: 1px solid var(--border); font-size: .875rem; line-height: 1.65; padding-block: 4px; }
+.source-note small { color: var(--muted); }
+.source-note:target { background: var(--wash); box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
+.prose .snapshot-note {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 2px;
+  background: var(--card);
+  padding: 12px 16px;
+  font-size: .875rem;
+  color: var(--muted);
+}
+@media print {
+  .figure-scroll img, .prose .table-wrap table { min-width: 0; }
+  .source-note { break-inside: avoid; }
+}

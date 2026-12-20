@@ -1,14 +1,16 @@
-/** Portable kernel definitions registered through the same execution contract as class-authored nodes. */
+/** Portable compute node definitions bound to dynamic Runtime and Kernel Extensions. */
 #pragma once
 
 #include "Graph/Node/ArdaGraphArchive.h"
 #include "Graph/Node/ArdaGraphEdit.h"
-#include "NativeCompute/ArdaNativeOperand.h"
+#include "NativeCompute/ArdaNativeCompute.h"
 #include <EASTL/array.h>
+#include <EASTL/type_traits.h>
+#include <cstring>
 
 namespace arda
 {
-	/** Graph schema for one argument in the kernel layout. */
+	/** Graph binding schema for one argument in a runtime node's packed kernel layout. */
 	struct FArdaRuntimeNodeArgumentDesc
 	{
 		/** Stable parameter name, unique within this definition. */
@@ -17,39 +19,97 @@ namespace arda
 		EArdaComputeAccess mAccess = EArdaComputeAccess::Read;
 		/** Resource state required by the operand's graph bindings. */
 		EArdaRHIResourceState mState = EArdaRHIResourceState::UnorderedAccess;
-		/** Override the graphics binding kind when an operand converts to a different kernel argument kind. */
+		/** Override the graphics binding kind when converting to a different kernel argument kind. */
 		EArdaRHIResourceType mResourceType = EArdaRHIResourceType::Count;
 		/** Required graphics texture format, or Unknown for an unconstrained view. */
 		EArdaRHIFormat mFormat = EArdaRHIFormat::Unknown;
 	};
 
-	/** Immutable reference to a saved/discoverable native operand (or packaged kernel) and its graph binding schema. */
+	/**
+	 * Immutable data-authored native compute node definition.
+	 *
+	 * Targets either:
+	 *  - a registered FArdaComputeOperand via mOperandId or mRequiredFunctionality, OR
+	 *  - a dynamic Kernel Extension directly via mRequiredRuntimeIds + mRequiredKernelId.
+	 */
 	struct FArdaRuntimeNodeDesc
 	{
-		/** Registry identity. Reusing a name requires byte-identical implementation metadata. */
+		/** Registry identity. Reusing a name requires identical definition metadata. */
 		eastl::string mName;
 		/** Positive implementation version. */
 		uint32_t mVersion = 1;
-		/** Saved native compute operand ID to discover in the registry at compile/execute time. */
+		/** Registered FArdaComputeOperand ID in GetArdaNativeCompute(). */
 		eastl::string mOperandId;
 		/** Functionality tag used to discover a compatible registered operand when mOperandId is empty. */
 		eastl::string mRequiredFunctionality;
-		/** Optional ABI signature constraint verified when discovering by mOperandId or mRequiredFunctionality. */
+		/** Required Runtime Extension ID(s) when binding directly to mRequiredKernelId. */
+		eastl::vector<eastl::string> mRequiredRuntimeIds;
+		/** Required Kernel ID in FArdaComputeKernelRegistry when binding directly to a kernel. */
+		eastl::string mRequiredKernelId;
+		/** Optional ABI signature constraint verified against the operand or kernel. */
 		eastl::string mExpectedSignature;
-		/** Optional route preference for native vs shader fallback execution. */
-		EArdaNativeComputePreference mPreference = EArdaNativeComputePreference::PreferNative;
-		/** Optional required native compute provider ID. Empty lets the operand select in plugin order. */
-		eastl::string mRequiredProviderId;
-		/** Optional allowed native compute provider IDs. Empty allows any provider declared by the operand. */
-		eastl::vector<eastl::string> mAllowedProviderIds;
-		/** Legacy packaged kernel key used when neither mOperandId nor mRequiredFunctionality is set. */
-		FArdaNativeKernelKey mKernel;
-		/** Packed parameter ABI shared by the provider and graph. */
-		FArdaNativeKernelLayout mLayout;
+		/** Route preference for native vs portable shader fallback execution. */
+		EArdaComputePreference mPreference = EArdaComputePreference::PreferNative;
+		/** Optional single Runtime Extension ID filter. */
+		eastl::string mRequiredRuntimeId;
+		/** Optional whitelist of allowed Runtime Extension IDs. */
+		eastl::vector<eastl::string> mAllowedRuntimeIds;
+		/** Packed parameter ABI shared by the runtime extension and graph. */
+		FArdaComputeKernelLayout mLayout;
 		/** Graph bindings in ABI order. */
 		eastl::vector<FArdaRuntimeNodeArgumentDesc> mArguments;
-		/** Native dispatch requires the matching operand's registered resource converters. */
+		/** Native dispatch requires custom graphics<->native resource converters on the target operand. */
 		bool mbRequiresRegisteredConversions = false;
+
+		/** Builds a complete runtime node descriptor directly from a loaded Kernel Extension descriptor. */
+		[[nodiscard]] static FArdaRuntimeNodeDesc FromKernel(eastl::string NodeName,
+		    const FArdaComputeKernelDesc& Kernel,
+		    eastl::vector<eastl::string> RequiredRuntimeIds = {},
+		    uint32_t Version = 1)
+		{
+			FArdaRuntimeNodeDesc Desc;
+			Desc.mName = eastl::move(NodeName);
+			Desc.mVersion = Version;
+			Desc.mRequiredRuntimeIds =
+			    RequiredRuntimeIds.empty() ? Kernel.mSupportedRuntimeIds : eastl::move(RequiredRuntimeIds);
+			Desc.mRequiredKernelId = Kernel.mKernelId;
+			Desc.mExpectedSignature = Kernel.mSignature;
+			Desc.mLayout = Kernel.mLayout;
+			Desc.mArguments.reserve(Kernel.mLayout.mArguments.size());
+
+			size_t SlotIndex = 0;
+			for (size_t I = 0; I < Kernel.mLayout.mArguments.size(); ++I)
+			{
+				const auto& Abi = Kernel.mLayout.mArguments[I];
+				FArdaRuntimeNodeArgumentDesc Arg;
+				Arg.mName = Abi.mName.empty() ? ("arg_" + eastl::to_string(I)) : Abi.mName;
+				if (Abi.mKind != EArdaComputeArgumentKind::Value && SlotIndex < Kernel.mResources.size())
+				{
+					const auto& Slot = Kernel.mResources[SlotIndex];
+					if (!Slot.mName.empty())
+					{
+						Arg.mName = Slot.mName;
+					}
+					Arg.mAccess = Slot.mAccess;
+					Arg.mFormat = Slot.mFormat;
+					if (SlotIndex < Kernel.mGraphicsStates.size() &&
+					    Kernel.mGraphicsStates[SlotIndex] != EArdaRHIResourceState::Unknown)
+					{
+						Arg.mState = Kernel.mGraphicsStates[SlotIndex];
+					}
+					const auto NativeType = Abi.mKind == EArdaComputeArgumentKind::Buffer
+					    ? EArdaRHIResourceType::Buffer
+					    : EArdaRHIResourceType::Texture;
+					if (Slot.mType != NativeType)
+					{
+						Arg.mResourceType = Slot.mType;
+					}
+					++SlotIndex;
+				}
+				Desc.mArguments.push_back(eastl::move(Arg));
+			}
+			return Desc;
+		}
 	};
 
 	/** A graph buffer range, texture mip, or owned scalar representation, according to the schema. */
@@ -78,6 +138,65 @@ namespace arda
 		eastl::array<uint32_t, 3> mBlock = {1, 1, 1};
 		/** Dynamic shared-memory bytes per work group. */
 		uint32_t mSharedMemoryBytes = 0;
+
+		/** Starts an empty fluent runtime node parameter builder. */
+		[[nodiscard]] static FArdaRuntimeNodeParameters Create()
+		{
+			return {};
+		}
+
+		/** Appends a buffer argument. */
+		FArdaRuntimeNodeParameters& AddBuffer(FArdaGraphBuffer Buffer, FArdaRHIBufferRange Range = {})
+		{
+			FArdaRuntimeNodeArgument Arg;
+			Arg.mBuffer = Buffer;
+			Arg.mRange = Range;
+			mArguments.push_back(eastl::move(Arg));
+			return *this;
+		}
+
+		/** Appends a texture/surface argument. */
+		FArdaRuntimeNodeParameters& AddSurface(FArdaGraphTexture Texture, uint32_t MipLevel = 0)
+		{
+			FArdaRuntimeNodeArgument Arg;
+			Arg.mSurface = Texture;
+			Arg.mMipLevel = MipLevel;
+			mArguments.push_back(eastl::move(Arg));
+			return *this;
+		}
+
+		/** Appends a trivially copyable scalar value argument. */
+		template <typename TScalar>
+		FArdaRuntimeNodeParameters& AddScalar(const TScalar& Value)
+		{
+			static_assert(eastl::is_trivially_copyable_v<TScalar>, "Scalar argument must be trivially copyable.");
+			FArdaRuntimeNodeArgument Arg;
+			Arg.mValue.resize(sizeof(TScalar));
+			std::memcpy(Arg.mValue.data(), &Value, sizeof(TScalar));
+			mArguments.push_back(eastl::move(Arg));
+			return *this;
+		}
+
+		/** Sets dispatch grid dimensions. */
+		FArdaRuntimeNodeParameters& SetGrid(uint32_t X, uint32_t Y = 1, uint32_t Z = 1) noexcept
+		{
+			mGrid = {X, Y, Z};
+			return *this;
+		}
+
+		/** Sets dispatch block dimensions. */
+		FArdaRuntimeNodeParameters& SetBlock(uint32_t X, uint32_t Y = 1, uint32_t Z = 1) noexcept
+		{
+			mBlock = {X, Y, Z};
+			return *this;
+		}
+
+		/** Sets dynamic shared memory bytes per block. */
+		FArdaRuntimeNodeParameters& SetSharedMemory(uint32_t Bytes) noexcept
+		{
+			mSharedMemoryBytes = Bytes;
+			return *this;
+		}
 	};
 
 	/** Data-authored counterpart of TArdaNodeDefinition, using the common registry and graph executor. */

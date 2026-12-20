@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Register a native kernel, bind RHI resources, select a shader fallback and record the operation from a graph.">
+  <title>Write a native compute node | ArdaDependencyGraph | Ardashir</title>
+  <script>
+    (() => {
+      let preference = "dark";
+      try {
+        preference = localStorage.getItem("arda-theme") || preference;
+      } catch {
+        // Local files and privacy settings can disable storage.
+      }
+      const systemLight = preference === "system" && !matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = preference === "light" || systemLight ? "light" : "dark";
+    })();
+  </script>
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/glossary-data.js" defer></script>
+  <script src="../assets/arda-rdg-api.js" defer></script>
+  <script src="../assets/doc-search-index.js" defer></script>
+  <script src="../assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="site-header" id="top">
+  <a class="announcement" href="native-compute.html"><span aria-hidden="true">//</span> Write a native compute node <svg class="icon icon-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+  <div class="site-header__bar"><div class="site-header__inner">
+    <a class="site-brand" href="../index.html" aria-label="Ardashir home">Ardashir</a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html">Docs</a><a href="../Essays/arda-graph-and-inductor.html">Essays</a><details class="nav-popover"><summary>Guides<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="../ArdaBackend/index.html">GPU backend</a><a href="index.html">Dependency graph</a><a href="../ArdaNativeCompute/index.html">Native compute</a><a href="../ArdaTrace/index.html">ArdaTrace</a><a href="../ArdaScene/index.html">ArdaScene</a></div></details><details class="nav-popover"><summary>Reference<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="../ArdaBackend/api-reference.html">GPU backend</a><a href="api-reference.html">Dependency graph</a><a href="../ArdaNativeCompute/api-reference.html">Native compute</a></div></details><a href="../glossary.html">Glossary</a></nav>
+    <div class="header-tools"><details class="section-switcher"><summary aria-label="Choose a module">Modules<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><nav aria-label="Modules"><a href="../ArdaBackend/index.html">GPU backend</a>
+<a href="index.html">Dependency graph</a>
+<a href="../ArdaNativeCompute/index.html">Native compute</a>
+<a href="../index.html#module-ardagraph">ArdaGraph</a>
+<a href="../index.html#module-ardatests">ArdaTests</a>
+<a href="../ArdaTrace/index.html">ArdaTrace</a>
+<a href="../ArdaScene/index.html">ArdaScene</a></nav></details><button type="button" class="search-toggle" data-doc-search aria-label="Search documentation" hidden><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>Ctrl K</kbd></button><div class="theme-control" hidden><button type="button" class="theme-toggle" data-theme-toggle aria-label="Change theme" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu"><svg class="icon icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg><svg class="icon icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><svg class="icon icon-system" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/></svg></button><div class="theme-menu" id="theme-menu" role="menu" aria-label="Theme" hidden><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="dark"><svg class="icon icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg>Dark</button><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="light"><svg class="icon icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>Light</button><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="system"><svg class="icon icon-system" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>System</button></div></div>
+      <details class="mobile-nav"><summary aria-label="Navigation menu"><svg class="icon icon-menu" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></summary>
+        <div class="mobile-nav-panel"><nav aria-label="Primary navigation"><a href="../index.html">Docs</a><a href="../Essays/arda-graph-and-inductor.html">Essays</a><details class="nav-popover"><summary>Guides<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="../ArdaBackend/index.html">GPU backend</a><a href="index.html">Dependency graph</a><a href="../ArdaNativeCompute/index.html">Native compute</a><a href="../ArdaTrace/index.html">ArdaTrace</a><a href="../ArdaScene/index.html">ArdaScene</a></div></details><details class="nav-popover"><summary>Reference<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="../ArdaBackend/api-reference.html">GPU backend</a><a href="api-reference.html">Dependency graph</a><a href="../ArdaNativeCompute/api-reference.html">Native compute</a></div></details><a href="../glossary.html">Glossary</a></nav><button type="button" class="search-toggle" data-doc-search aria-label="Search documentation" hidden><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>Ctrl K</kbd></button></div>
+      </details>
+    </div>
+  </div></div>
+</header>
+<nav class="mobile-docs" aria-label="Docs menu"><details class="docs-menu"><summary><svg class="icon icon-list" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zm5 0v16"/></svg><span>Docs menu</span><span aria-hidden="true">/</span><span class="current-title">Write a native compute node</span><svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+  <div class="mobile-docs-panel"><nav class="sidebar-sections" aria-label="Documentation sections"><a href="../index.html"><svg class="icon icon-book" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H3zm18 0h-6a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h5z"/></svg>Overview</a>
+<a href="getting-started.html" aria-current="page"><svg class="icon icon-guide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7zm-6 8v6c4 4 8 4 12 0v-6m4-3v8"/></svg>Guides</a>
+<a href="../ArdaNativeCompute/api-reference.html"><svg class="icon icon-layers" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg>Reference</a></nav><hr><nav class="sidebar-chapters" aria-label="Documentation navigation"><details class="sidebar-group" open><summary>Start here<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="index.html">Overview</a>
+<a href="getting-started.html">Getting started</a>
+<a href="native-compute.html" aria-current="page">Write a native compute node</a>
+<a href="quick-guide.html">Renderer quick guide</a></div></details>
+<details class="sidebar-group" open><summary>Write graph operations<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="passes.html">Typed node definitions</a>
+<a href="registering-nodes.html">Register a graph node</a>
+<a href="node-recipes.html">Node recipes</a>
+<a href="resources.html">Resource handles and storage</a>
+<a href="feature-requirements.html">Feature requirements</a>
+<a href="batching.html">Batching and parallel edits</a></div></details>
+<details class="sidebar-group"><summary>Compile and run graphs<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="architecture.html">Architecture</a>
+<a href="inductor.html">ArdaInductor developer guide</a>
+<a href="compilation.html">Compilation</a>
+<a href="inductor-pipelines.html">Pipeline assembly</a>
+<a href="inductor-bindings.html">Binding preparation</a>
+<a href="execution.html">Execution and completion</a>
+<a href="debugging.html">Validation and debugging</a></div></details>
+<details class="sidebar-group"><summary>Reference<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="api-reference.html">API reference</a>
+<a href="feature-modularity-audit.html">Native feature coverage</a>
+<a href="documentation.html">Maintain this documentation</a></div></details></nav><details class="sidebar-group mobile-outline"><summary>On this page<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="#objectives">What the caller owns</a><a href="#register">Register a buffer fill</a><a href="#record">Record and submit</a><a href="#sources">Choose a CUDA source</a><a href="#fallback">Select a variant or a shader</a><a href="#graph">Call the operand from a graph</a><a href="#provider">Add a compute provider</a><a href="#verify">Verify a launch</a></div></details></div>
+</details><details class="section-switcher"><summary aria-label="Choose a module">Modules<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><nav aria-label="Modules"><a href="../ArdaBackend/index.html">GPU backend</a>
+<a href="index.html">Dependency graph</a>
+<a href="../ArdaNativeCompute/index.html">Native compute</a>
+<a href="../index.html#module-ardagraph">ArdaGraph</a>
+<a href="../index.html#module-ardatests">ArdaTests</a>
+<a href="../ArdaTrace/index.html">ArdaTrace</a>
+<a href="../ArdaScene/index.html">ArdaScene</a></nav></details></nav>
+<div class="site-layout">
+  <aside class="sidebar" aria-label="Docs sidebar"><div class="sidebar-inner"><nav class="sidebar-sections" aria-label="Documentation sections"><a href="../index.html"><svg class="icon icon-book" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H3zm18 0h-6a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h5z"/></svg>Overview</a>
+<a href="getting-started.html" aria-current="page"><svg class="icon icon-guide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7zm-6 8v6c4 4 8 4 12 0v-6m4-3v8"/></svg>Guides</a>
+<a href="../ArdaNativeCompute/api-reference.html"><svg class="icon icon-layers" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg>Reference</a></nav><hr><nav class="sidebar-chapters" aria-label="Documentation navigation"><details class="sidebar-group" open><summary>Start here<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="index.html">Overview</a>
+<a href="getting-started.html">Getting started</a>
+<a href="native-compute.html" aria-current="page">Write a native compute node</a>
+<a href="quick-guide.html">Renderer quick guide</a></div></details>
+<details class="sidebar-group" open><summary>Write graph operations<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="passes.html">Typed node definitions</a>
+<a href="registering-nodes.html">Register a graph node</a>
+<a href="node-recipes.html">Node recipes</a>
+<a href="resources.html">Resource handles and storage</a>
+<a href="feature-requirements.html">Feature requirements</a>
+<a href="batching.html">Batching and parallel edits</a></div></details>
+<details class="sidebar-group"><summary>Compile and run graphs<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="architecture.html">Architecture</a>
+<a href="inductor.html">ArdaInductor developer guide</a>
+<a href="compilation.html">Compilation</a>
+<a href="inductor-pipelines.html">Pipeline assembly</a>
+<a href="inductor-bindings.html">Binding preparation</a>
+<a href="execution.html">Execution and completion</a>
+<a href="debugging.html">Validation and debugging</a></div></details>
+<details class="sidebar-group"><summary>Reference<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="api-reference.html">API reference</a>
+<a href="feature-modularity-audit.html">Native feature coverage</a>
+<a href="documentation.html">Maintain this documentation</a></div></details></nav></div></aside>
+  <main id="main-content" tabindex="-1">
+    <article class="prose" data-doc-article>
+<header class="page-header">
+  <h1>Write a native compute node</h1>
+  <p>Declare a Single-Source-of-Truth operand binding its required dynamic Runtime Extension ID(s), required Kernel ID, resource slots, and optional shader fallback. Graph nodes and renderers execute it uniformly across devices.</p>
+</header>
+
+<section id="objectives">
+  <h2>Separation of responsibilities</h2>
+  <p><strong>Runtime Extensions</strong> (<code>FArdaComputeRuntimeRegistry</code>) own backend execution (CUDA, CiG, NVAPI, ROCm, CoreML, ...). <strong>Kernel / Operator Extensions</strong> (<code>FArdaComputeKernelRegistry</code>) own device binaries, multi-architecture selection, and precompiled shader fallbacks. <strong>Operands</strong> (<code>FArdaComputeOperand</code>) are the single source of truth linking required runtime ID(s) and kernel ID to canonical resource slots and parameter layouts.</p>
+</section>
+<section id="register">
+  <h2>Register an operand fluently</h2>
+  <p>Link <code>Ardashir::ArdaDependencyGraph</code> (which brings in <code>Ardashir::ArdaNativeCompute</code>) and deploy the built-in extensions with <code>ardashir_deploy_compute_extensions(MyApp)</code>. Load a Kernel Extension DLL at runtime, then bind an operand with one fluent chain (or <code>RegisterOperandFromKernel</code>):</p>
+  <pre><code class="language-cpp">#include "NativeCompute/ArdaNativeCompute.h"
+using namespace arda;
+
+FArdaRHIStatus RegisterFill(FArdaNativeCompute&amp; Compute,
+    const std::filesystem::path&amp; KernelExtPath,
+    FArdaComputeShaderFallback Fallback = {})
+{
+    if (auto Loaded = Compute.LoadKernel(KernelExtPath); !Loaded)
+        return Loaded.mStatus;
+
+    auto Fill = FArdaComputeOperand("example.fill16")
+                    .RequireRuntimes({ArdaComputeRuntimeCudaInGraphicsId, ArdaComputeRuntimeCudaId})
+                    .RequireKernel("example.fill16.kernel", "fill16-v1")
+                    .AddBufferArg("Output", EArdaComputeAccess::Write, 0)
+                    .AddScalarArg("Base", 8, 4, 4)
+                    .SetParameterLayout(16, 8);
+    if (Fallback.mPrepare)
+        Fill.mShaderFallbacks.push_back(eastl::move(Fallback));
+    return Compute.RegisterOperand(eastl::move(Fill));
+}</code></pre>
+  <p><a href="../ArdaNativeCompute/api-reference.html#api-arda-fardacomputeoperand-9e1383d2">Operand fields</a> · <a href="../ArdaNativeCompute/api-reference.html#api-arda-fardacomputekerneldesc-546a45a8">Kernel descriptor</a></p>
+</section>
+<section id="record">
+  <h2>Record and submit</h2>
+  <p>Build an invocation fluently with <a href="../ArdaNativeCompute/api-reference.html#api-arda-fardacomputeinvocation-62a6f032"><code>FArdaComputeInvocation</code></a> and record it directly onto an open command list via <a href="../ArdaNativeCompute/api-reference.html#api-arda-fardanativecompute-record-40b9ba10"><code>Record</code></a> (or <a href="../ArdaNativeCompute/api-reference.html#api-arda-fardanativecompute-prepare-c387ab45"><code>Prepare</code></a> to retain an immutable <a href="../ArdaNativeCompute/api-reference.html#api-arda-fardacomputeplan-4b499397"><code>FArdaComputePlan</code></a>):</p>
+  <pre><code class="language-cpp">TArdaRHIResult&lt;uint64_t&gt; RunFill(const FArdaNativeCompute&amp; Compute,
+    FArdaRHIDeviceRef Device, FArdaRHIBufferRef Output, uint32_t Base)
+{
+    struct alignas(8) FArdaFillArgs { uint64_t mOutput = 0; uint32_t mBase = 0; uint32_t mPad = 0; };
+    const auto Call = FArdaComputeInvocation::Create()
+                          .BindBuffer(Output, {0, 64})
+                          .SetParameters(FArdaFillArgs{0, Base, 0})
+                          .SetBlock(16);
+
+    auto List = Device-&gt;CreateCommandList(EArdaRHIQueueType::Graphics);
+    if (!List) return {{}, List.mStatus};
+    if (auto S = List.mValue-&gt;Open(); !S) return {{}, S};
+    if (auto S = Compute.Record("example.fill16", *List.mValue, Call); !S) return {{}, S};
+    if (auto S = List.mValue-&gt;Close(); !S) return {{}, S};
+    return Device-&gt;ExecuteCommandList(List.mValue);
+}</code></pre>
+  <p>Incompatible graphics buffers or textures are staged automatically by default unless you opt into strict zero-copy handoff with <code>UseArdaComputeDirectResources</code>. <a href="../ArdaBackend/cuda-interop.html">CUDA synchronization and allocation</a></p>
+</section>
+<section id="sources">
+  <h2>Kernel Extension formats &amp; automatic arch selection</h2>
+  <p>Each Kernel Extension ships one or more precompiled binary variants inside <code>FArdaComputeKernelDescV1::mBinaries</code>. When <code>mSelectKernel</code> is omitted (<code>nullptr</code>), Arda automatically picks the highest compatible architecture binary for the active device and selected Runtime Extension.</p>
+  <table>
+    <thead><tr><th>Format</th><th>Target Runtime Extension</th><th>When it becomes executable</th></tr></thead>
+    <tbody>
+      <tr><td><code>ptx</code></td><td><code>cuda-in-graphics</code>, <code>cuda</code></td><td>Loaded via the CUDA driver for any compatible SM architecture at or above <code>mTargetArch</code>.</td></tr>
+      <tr><td><code>cubin</code></td><td><code>cuda-in-graphics</code>, <code>cuda</code></td><td>Loaded natively on matching GPU architecture with zero JIT compile overhead.</td></tr>
+      <tr><td><code>nvapi-dxil</code></td><td><code>nvapi</code></td><td>Validated against DXIL compute metadata and NVAPI opcode capabilities on D3D12 devices.</td></tr>
+      <tr><td><code>dxil</code> / <code>spirv</code> fallback</td><td>Portable RHI compute shader</td><td>Packaged in <code>mShaderFallbacks</code> and dispatched through standard RHI when no required runtime is available.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section id="fallback">
+  <h2>Select a runtime or a shader fallback</h2>
+  <p>The coordinator checks each runtime listed in <code>mRequiredRuntimeIds</code> in priority order, verifies the kernel exists in <code>FArdaComputeKernelRegistry</code>, and validates signature, device architecture, queue eligibility, and resource handoff. If native execution is unavailable and preference allows fallback (<code>PreferNative</code> or <code>PreferShader</code>), it tries Kernel Extension precompiled shader fallbacks and operand-level C++ fallbacks in order.</p>
+  <pre><code class="language-cpp">FArdaComputeShaderFallback MakeFillFallback(FArdaRHIDeviceRef Device,
+    FArdaRHIComputePipelineRef Pipeline)
+{
+    FArdaComputeShaderFallback Fallback;
+    Fallback.mRoute = EArdaComputeRoute::ComputeShader;
+    Fallback.mFallbackId = "fill.rhi";
+    Fallback.mPrepare = [Device, Pipeline](const FArdaComputeContext&amp; Ctx,
+        const FArdaComputeInvocation&amp; Call) -&gt; TArdaRHIResult&lt;FArdaComputeWorkRef&gt; {
+        if (Ctx.mDevice != Device)
+            return {{}, FArdaRHIStatus::Error(EArdaRHIResult::WrongDevice, "Pipeline belongs to another device.")};
+        FArdaRHIBindingSetDesc Desc;
+        Desc.mLayout = Pipeline-&gt;GetDesc().mBindingLayouts.front();
+        Desc.mItems.push_back({0, 0, EArdaRHIBindingType::RawBufferUAV, Call.mResources[0].mResource});
+        Desc.mItems[0].mView.mBufferRange = Call.mResources[0].mBufferRange;
+        auto Set = Device-&gt;CreateBindingSet(Desc);
+        if (!Set) return {{}, Set.mStatus};
+        FArdaRHIComputeState State{Pipeline, {Set.mValue}};
+        return {MakeArdaComputeWork([State](IArdaRHICommandList&amp; List) {
+            if (auto S = List.SetComputeState(State); !S) return S;
+            List.Dispatch(1, 1, 1);
+            return FArdaRHIStatus{};
+        }), {}};
+    };
+    return Fallback;
+}</code></pre>
+  <p>Use <a href="../ArdaNativeCompute/api-reference.html#api-arda-fardanativecompute-checksupport-004ca5a7"><code>CheckSupport</code></a> before allocating interop resources, and <a href="../ArdaNativeCompute/api-reference.html#api-arda-fardanativecompute-prepare-c387ab45"><code>Prepare</code></a> with the bound resource views to freeze the final route.</p>
+</section>
+<section id="graph">
+  <h2>Call the operand from a graph</h2>
+  <p>Inside a typed <code>EArdaNodeType::Native</code> node, implement <code>SelectNativeExecutionMode</code> and <code>PrepareNative</code>, then call <a href="api-reference.html#api-arda-fardadependencyexecutioncontext-preparenativecompute-cecaff1e"><code>PrepareNativeCompute</code></a> (or <a href="api-reference.html#api-arda-fardadependencyexecutioncontext-recordnativecompute-c0becdfd"><code>RecordNativeCompute</code></a> inside a custom callback node):</p>
+  <pre><code class="language-cpp">const auto Call = FArdaComputeInvocation::Create()
+                      .BindBuffer(Context.GetBuffer(OutputHandle), {0, 64})
+                      .SetParameters(FArdaFillArgs{0, Base, 0})
+                      .SetBlock(16);
+return Context.PrepareNativeCompute("example.fill16", Call, EArdaComputePreference::PreferNative);</code></pre>
+  <p>For data-authored graph nodes, build a <a href="api-reference.html#api-arda-fardaruntimenodedesc-e3967790"><code>FArdaRuntimeNodeDesc</code></a> in one call with <code>FArdaRuntimeNodeDesc::FromKernel(...)</code>, register it via <a href="api-reference.html#api-arda-fardaruntimenodedefinition-93d8c6bd"><code>FArdaRuntimeNodeDefinition::Register</code></a>, and invoke it using <code>FArdaRuntimeNodeParameters::Create().AddBuffer(...).AddScalar(...).SetBlock(...)</code>. ArdaInductor automatically coalesces adjacent context-switching dispatches targeting the same Runtime Extension into one batched <a href="../ArdaNativeCompute/api-reference.html#api-arda-fardacomputesession-189de9cd"><code>FArdaComputeSession</code></a>.</p>
+</section>
+<section id="provider">
+  <h2>Add a dynamic Runtime Extension</h2>
+  <p>Build a standalone shared library including only <code>NativeCompute/ArdaComputeRuntimeExtensionAbi.h</code> and export <code>ArdaGetComputeRuntimeExtensionV1</code> via <code>ARDA_EXPORT_COMPUTE_RUNTIME_EXTENSION</code>. Implement device probing (<code>mProbeDevice</code>), handoff qualification (<code>mQueryHandoff</code>), binary loading (<code>mLoadKernel</code>), work preparation (<code>mPrepareWork</code>), and recording (<code>mRecordWork</code> / optional <code>mRecordBatch</code>). Any host graphics-interop service (such as CUDA's <code>"arda.interop.cuda.v1"</code>) is queried cleanly through <code>HostApi-&gt;mQueryHostInteropService</code> without linking <code>ArdaBackend</code>. <a href="../ArdaNativeCompute/providers.html#modules">Write a dynamic Runtime Extension</a> · <a href="../ArdaNativeCompute/api-reference.html">Native compute API reference</a></p>
+</section>
+<section id="summary">
+  <h2 id="verify">Verify a launch</h2>
+  <p>Build and run the native compute and dependency graph test suites to verify dynamic Runtime/Kernel Extension loading, multi-architecture selection, automatic staging, CUDA/CiG, NVAPI, and portable shader fallbacks:</p>
+  <pre><code class="language-shell">cmake --build build --target ArdaNativeComputeTests ArdaGraphTests
+ctest --test-dir build -R "ArdaNative|ArdaDynamic|ArdaRuntime" --output-on-failure</code></pre>
+</section>
+    </article>
+    <nav class="page-nav" aria-label="Document navigation"><a href="getting-started.html" rel="prev"><span class="page-nav-label"><svg class="icon icon-previous" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Previous</span><span class="page-nav-title">Getting started</span></a><a href="quick-guide.html" rel="next"><span class="page-nav-label">Next<svg class="icon icon-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span><span class="page-nav-title">Renderer quick guide</span></a></nav>
+  </main>
+  <aside class="page-outline" aria-label="Page outline"><nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#objectives">What the caller owns</a></li><li><a href="#register">Register a buffer fill</a></li><li><a href="#record">Record and submit</a></li><li><a href="#sources">Choose a CUDA source</a></li><li><a href="#fallback">Select a variant or a shader</a></li><li><a href="#graph">Call the operand from a graph</a></li><li><a href="#provider">Add a compute provider</a></li><li><a href="#verify">Verify a launch</a></li></ul></nav></aside>
+</div>
+<footer class="site-footer"><div class="site-footer__inner"><a class="site-brand" href="../index.html">Ardashir</a><div class="footer-group"><p>Documentation</p><a href="../index.html">Overview</a><a href="getting-started.html">Getting started</a><a href="../Essays/arda-graph-and-inductor.html">Engineering essays</a></div><div class="footer-group"><p>Modules</p><a href="../ArdaBackend/index.html">GPU backend</a><a href="index.html">Dependency graph</a><a href="../ArdaNativeCompute/index.html">Native compute</a><a href="../index.html#module-ardagraph">ArdaGraph</a><a href="../index.html#module-ardatests">ArdaTests</a><a href="../ArdaTrace/index.html">ArdaTrace</a><a href="../ArdaScene/index.html">ArdaScene</a></div><div class="footer-group"><p>Reference</p><a href="../ArdaBackend/api-reference.html">GPU backend</a><a href="api-reference.html">Dependency graph</a><a href="../ArdaNativeCompute/api-reference.html">Native compute</a><a href="../glossary.html">Glossary</a></div></div></footer>
+<dialog class="doc-search" aria-label="Search documentation"><form method="dialog">
+  <div class="search-field"><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Search documentation" placeholder="Search documentation" autocomplete="off"><button type="submit" aria-label="Close search"><svg class="icon icon-close" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+  <div class="search-results" aria-live="polite"></div>
+</form></dialog>
+</body>
+</html>

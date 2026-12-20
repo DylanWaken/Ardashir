@@ -61,39 +61,75 @@ namespace arda
 	};
 
 	// ================================
+	// Device feature contributors and extension hooks
+	// ================================
+
+	/**
+	 * Optional extension hook that contributes dynamic runtime features onto RHI devices
+	 * without coupling ArdaBackend to higher-level compute modules.
+	 */
+	class IArdaRHIDeviceFeatureContributor
+	{
+	public:
+		virtual ~IArdaRHIDeviceFeatureContributor() = default;
+
+		/** Monotonically increasing epoch bumped whenever contributed device features may change. */
+		[[nodiscard]] virtual uint64_t GetEpoch() const noexcept = 0;
+
+		/** Appends or updates extension-owned capabilities on OutFeatures for Device. */
+		virtual void PopulateDeviceFeatures(const IArdaRHIDevice& Device,
+		    FArdaBackendFeatureList& OutFeatures) const = 0;
+
+		/** Optional notification invoked after a configured RHI device is created. */
+		virtual void OnDeviceInitialized(const FArdaRHIDeviceRef&) const
+		{
+		}
+	};
+
+	/** Registers a device feature contributor (idempotent for the same instance). */
+	[[nodiscard]] FArdaRHIStatus RegisterArdaRHIDeviceFeatureContributor(
+	    eastl::shared_ptr<const IArdaRHIDeviceFeatureContributor> Contributor);
+
+	/** Removes a previously registered device feature contributor. */
+	void UnregisterArdaRHIDeviceFeatureContributor(const IArdaRHIDeviceFeatureContributor* Contributor);
+
+	/** Notifies all registered feature contributors that Device finished initialization. */
+	void NotifyArdaRHIDeviceInitialized(const FArdaRHIDeviceRef& Device);
+
+	// ================================
 	// RHI device interface
 	// ================================
 
-	struct FArdaNativeDeviceProviders;
+	struct FArdaRHIDeviceExtensionState;
 
 	/** Interface for device. */
 	class IArdaRHIDevice : public virtual IArdaRHIResource
 	{
-		friend class FArdaNativeComputeRegistry;
-		mutable std::mutex mNativeProviderMutex;
-		mutable eastl::shared_ptr<FArdaNativeDeviceProviders> mNativeProviders;
+		mutable std::mutex mExtensionStateMutex;
+		mutable eastl::shared_ptr<FArdaRHIDeviceExtensionState> mExtensionState;
 
 	protected:
 		/** Provider-side operational details used by resource and command validation. */
 		[[nodiscard]] virtual const FArdaRHICapabilities& GetCapabilities() const noexcept = 0;
 
-		/** Release provider state after GPU completion while the graphics device is still alive. */
-		void ReleaseNativeComputeContexts()
-		{
-			std::lock_guard Lock(mNativeProviderMutex);
-			mNativeProviders.reset();
-		}
+		/** Releases extension-owned per-device state after GPU idle while the graphics device is still alive. */
+		void ReleaseDeviceAttachments();
 
-		/** Merge provider-published native compute features onto the device's base feature list. */
+		/** Merges dynamically registered contributor features onto the device's base feature list. */
 		[[nodiscard]] FArdaBackendFeatureListRef ResolveDeviceFeatures(FArdaBackendFeatureListRef BaseFeatures) const;
 
 	public:
-		/** Evict cached native compute provider probes and provider-contributed features on this device. */
-		void InvalidateNativeComputeProviders() const
-		{
-			std::lock_guard Lock(mNativeProviderMutex);
-			mNativeProviders.reset();
-		}
+		/** Retrieves an opaque per-device attachment previously stored under Key, or null if absent. */
+		[[nodiscard]] eastl::shared_ptr<void> GetDeviceAttachment(const void* Key) const;
+
+		/** Stores or replaces an opaque per-device attachment under Key. */
+		void SetDeviceAttachment(const void* Key, eastl::shared_ptr<void> Value) const;
+
+		/** Removes a per-device attachment stored under Key. */
+		void RemoveDeviceAttachment(const void* Key) const;
+
+		/** Evicts cached merged feature lists and per-device attachments so contributors re-probe on demand. */
+		void InvalidateCachedFeatures() const;
 
 		// ================================
 		// Capabilities and diagnostics

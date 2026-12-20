@@ -376,8 +376,8 @@ namespace arda
 					{
 						continue;
 					}
-					eastl::string LiveProvider;
-					auto LiveSelection = Node.mDefinition->mSelectNativeExecutionMode({Device, Queue}, LiveProvider);
+					eastl::string LiveRuntime;
+					auto LiveSelection = Node.mDefinition->mSelectNativeExecutionMode({Device, Queue}, LiveRuntime);
 					if (LiveSelection)
 					{
 						bAnySupported = true;
@@ -391,7 +391,7 @@ namespace arda
 					{
 						const auto& CachedRoute = StateIt->second.mNativeRoutes[GetArdaRHIQueueIndex(Queue)];
 						if (bool(LiveSelection) != bool(CachedRoute.mSelection) ||
-						    LiveProvider != CachedRoute.mProviderId ||
+						    LiveRuntime != CachedRoute.mRuntimeId ||
 						    (LiveSelection && LiveSelection.mValue != CachedRoute.mSelection.mValue))
 						{
 							bNativeRouteChanged = true;

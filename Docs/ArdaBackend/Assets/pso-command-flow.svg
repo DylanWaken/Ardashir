@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="760" viewBox="0 0 900 760" role="img" aria-labelledby="pso-flow-title pso-flow-desc">
+  <title id="pso-flow-title">Pipeline state cache resolution and command submission</title>
+  <desc id="pso-flow-desc">A global shader instance becomes a compute or graphics pipeline initializer, graphics state is completed from the framebuffer, FArdaPipelineStateCache resolves hits and misses with LRU retention, and commands are opened, set, drawn or dispatched, closed, and executed.</desc>
+  <defs>
+    <marker id="call-arrow" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><path d="M0 0 L9 3.5 L0 7 Z" fill="#22d3ee"/></marker>
+    <marker id="data-arrow" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><path d="M0 0 L9 3.5 L0 7 Z" fill="#34d399"/></marker>
+    <marker id="guard-arrow" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><path d="M0 0 L9 3.5 L0 7 Z" fill="#f5e600"/></marker>
+    <style>
+      .bg{fill:#0d0f12}.panel{fill:#12161d;stroke:#364152;stroke-width:1.5}.api{fill:#101f29;stroke:#38bdf8;stroke-width:1.5}.data{fill:#0f221b;stroke:#34d399;stroke-width:1.5}.guard{fill:#201d0e;stroke:#f5e600;stroke-width:1.5}.native{fill:#1b1628;stroke:#a78bfa;stroke-width:1.5}
+      .title{font:700 25px system-ui,sans-serif;fill:#f2f5f9}.sub{font:14px system-ui,sans-serif;fill:#9aa6b8}.label{font:600 14px system-ui,sans-serif;fill:#f2f5f9;text-anchor:middle}.small{font:12px system-ui,sans-serif;fill:#c7d0dc;text-anchor:middle}.note{font:12px system-ui,sans-serif;fill:#c7d0dc}.lane{font:700 11px system-ui,sans-serif;fill:#22d3ee;letter-spacing:1px}.call{fill:none;stroke:#22d3ee;stroke-width:2.2;marker-end:url(#call-arrow)}.output{fill:none;stroke:#34d399;stroke-width:2.2;marker-end:url(#data-arrow)}.guardline{fill:none;stroke:#f5e600;stroke-width:2.2;stroke-dasharray:7 5;marker-end:url(#guard-arrow)}
+    </style>
+    <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+  <rect class="bg" width="900" height="760"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="900" height="760" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="899" height="759" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M888 758 H898 V748" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M888 2 H898 V12 M2 748 V758 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+  <text class="title" x="32" y="42">PSO resolution and command flow</text>
+  <text class="sub" x="32" y="68">Immutable semantic descriptors feed a lazy cache; only explicit execution submits work.</text>
+
+  <rect class="panel" x="24" y="92" width="852" height="492" rx="2"/>
+  <text class="lane" x="48" y="118">DESCRIPTOR</text>
+  <text class="lane" x="336" y="118">CACHE</text>
+  <text class="lane" x="630" y="118">COMMAND LIST</text>
+
+  <rect class="data" x="48" y="138" width="238" height="78" rx="2"/>
+  <text class="label" x="167" y="165">FArdaGlobalShaderInstance</text>
+  <text class="small" x="167" y="188">shader ref + binding layouts</text>
+  <text class="small" x="167" y="204">from FArdaGlobalShaderMap</text>
+
+  <rect class="api" x="48" y="250" width="238" height="104" rx="2"/>
+  <text class="label" x="167" y="277">Pipeline initializer</text>
+  <text class="small" x="167" y="300">Compute::FromGlobalShader</text>
+  <text class="small" x="167" y="320">or Graphics::FromGlobalShaders</text>
+  <text class="small" x="167" y="340">shader refs + layouts + fixed state</text>
+  <path class="call" d="M167 216 V246"/>
+
+  <rect class="guard" x="336" y="138" width="238" height="78" rx="2"/>
+  <text class="label" x="455" y="164">Graphics only: complete desc</text>
+  <text class="small" x="455" y="186">color/depth formats + sample count</text>
+  <text class="small" x="455" y="203">from State.mFramebuffer</text>
+  <path class="call" d="M286 302 C314 302 306 177 332 177"/>
+
+  <rect class="api" x="336" y="250" width="238" height="104" rx="2"/>
+  <text class="label" x="455" y="277">FArdaPipelineStateCache</text>
+  <text class="small" x="455" y="300">GetOrCreateCompute(initializer)</text>
+  <text class="small" x="455" y="320">GetOrCreateGraphics(initializer, fb)</text>
+  <text class="small" x="455" y="340">semantic descriptor hash + equality</text>
+  <path class="call" d="M286 322 H332"/>
+  <path class="guardline" d="M455 216 V246"/>
+
+  <rect class="data" x="336" y="388" width="108" height="92" rx="2"/>
+  <text class="label" x="390" y="414">HIT</text>
+  <text class="small" x="390" y="437">return retained</text>
+  <text class="small" x="390" y="456">pipeline ref</text>
+  <text class="small" x="390" y="472">touch LRU</text>
+  <path class="output" d="M420 354 V384"/>
+
+  <rect class="native" x="466" y="388" width="108" height="92" rx="2"/>
+  <text class="label" x="520" y="414">MISS</text>
+  <text class="small" x="520" y="437">CreateCompute</text>
+  <text class="small" x="520" y="455">or Graphics</text>
+  <text class="small" x="520" y="472">insert + evict LRU</text>
+  <path class="call" d="M490 354 V384"/>
+
+  <rect class="data" x="630" y="138" width="222" height="78" rx="2"/>
+  <text class="label" x="741" y="165">Resolved immutable PSO</text>
+  <text class="small" x="741" y="188">FArdaRHIComputePipelineRef or</text>
+  <text class="small" x="741" y="205">FArdaRHIGraphicsPipelineRef</text>
+  <path class="output" d="M574 434 C604 434 600 177 626 177"/>
+
+  <rect class="api" x="630" y="250" width="222" height="230" rx="2"/>
+  <text class="label" x="741" y="278">IArdaRHICommandList</text>
+  <text class="small" x="741" y="306">Open()</text>
+  <text class="small" x="741" y="331">&#8594; SetComputeState / SetGraphicsState</text>
+  <text class="small" x="741" y="356">&#8594; binding sets + barriers</text>
+  <text class="small" x="741" y="381">&#8594; Dispatch or Draw / DrawIndexed</text>
+  <text class="small" x="741" y="406">&#8594; Close()</text>
+  <text class="small" x="741" y="431">&#8594; device.ExecuteCommandList(s)</text>
+  <text class="small" x="741" y="460">returns queue instance identifier</text>
+  <path class="call" d="M741 216 V246"/>
+
+  <rect class="guard" x="48" y="506" width="804" height="56" rx="2"/>
+  <text class="label" x="450" y="530">Concurrency and retention</text>
+  <text class="small" x="450" y="550">same-key callers wait for one in-flight creation; configured bounds and Trim/Clear evict least-recently-used retained entries</text>
+
+  <rect class="guard" x="24" y="598" width="852" height="102" rx="2"/>
+  <text class="label" x="450" y="622">Nearby invariants</text>
+  <text class="note" x="48" y="646">&#8226; Graphics keys use the completed framebuffer formats; different completed formats are different PSOs.</text>
+  <text class="note" x="48" y="667">&#8226; Debug names do not define descriptor identity; resources and command lists must belong to the cache device.</text>
+  <text class="note" x="48" y="688">&#8226; Recording creates no GPU order: Close must precede explicit ExecuteCommandList(s).</text>
+
+  <rect class="panel" x="24" y="714" width="852" height="34" rx="2"/>
+  <path class="call" d="M48 731 H94"/><text class="note" x="103" y="735">call</text>
+  <path class="output" d="M174 731 H220"/><text class="note" x="229" y="735">resolved / retained data</text>
+  <path class="guardline" d="M402 731 H448"/><text class="note" x="457" y="735">completion / ordering guard</text>
+</svg>

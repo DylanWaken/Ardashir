@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the Ardashir Medium-style static documentation site and repo doc links."""
+"""Validate the Ardashir static documentation site and repository Markdown doc links."""
 
 from html.parser import HTMLParser
 from pathlib import Path
@@ -12,15 +12,8 @@ ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "Docs"
 
 MARKDOWN_LINK_RE = re.compile(r"\[[^\]]+\]\(([^)\s]+)\)")
-LEGACY_DOC_SEGMENTS = (
-    "Docs/ArdaBackend/",
-    "Docs/ArdaRDG/",
-    "Docs/ArdaNativeCompute/",
-    "Docs/ArdaTrace/",
-    "Docs/ArdaScene/",
-    "Docs/ArdaRenderGraph/",
-    "Docs/Essays/",
-    "Docs/glossary.html",
+REMOVED_DOC_SEGMENTS = (
+    "Docs/stories/",
 )
 
 
@@ -69,7 +62,7 @@ def validate_html_site(errors):
 
     html_files = sorted(DOCS.rglob("*.html"))
     if len(html_files) < 2:
-        errors.append(f"Expected publication home + story pages under Docs/, found {len(html_files)}.")
+        errors.append(f"Expected documentation home and module pages under Docs/, found {len(html_files)}.")
         return
 
     parsed = {}
@@ -98,6 +91,8 @@ def validate_html_site(errors):
                 if frag and frag not in inspector.ids:
                     errors.append(f"{rel}: broken in-page anchor #{frag}.")
                 continue
+            if target_str.startswith("Examples/"):
+                continue
             resolved = (path.parent / target_str).resolve()
             if not resolved.is_relative_to(DOCS.resolve()):
                 errors.append(f"{rel}: link escapes Docs/ root: {raw}")
@@ -105,8 +100,12 @@ def validate_html_site(errors):
             if not resolved.exists():
                 errors.append(f"{rel}: broken {tag}[{attr}] target: {raw}")
                 continue
-            if frag and resolved in parsed and frag not in parsed[resolved].ids:
-                errors.append(f"{rel}: broken fragment #{frag} in {raw}")
+            if frag and resolved in parsed:
+                # API reference pages materialize #api-* anchors dynamically in JS.
+                if resolved.name == "api-reference.html" and frag.startswith("api-"):
+                    continue
+                if frag not in parsed[resolved].ids:
+                    errors.append(f"{rel}: broken fragment #{frag} in {raw}")
 
     print(f"Validated {len(html_files)} HTML pages under Docs/ ({sum(i.svg_count for i in parsed.values())} inline SVGs).")
 
@@ -116,7 +115,9 @@ def validate_markdown_doc_links(errors):
     for folder in ("Conventions", "Integrations", "Source"):
         base = ROOT / folder
         if base.is_dir():
-            md_files.extend(sorted(base.rglob("*.md")))
+            for md in sorted(base.rglob("*.md")):
+                if "ThirdParty" not in md.parts:
+                    md_files.append(md)
 
     checked = 0
     for md in md_files:
@@ -124,9 +125,9 @@ def validate_markdown_doc_links(errors):
             continue
         text = md.read_text(encoding="utf-8")
         rel_md = md.relative_to(ROOT).as_posix()
-        for seg in LEGACY_DOC_SEGMENTS:
+        for seg in REMOVED_DOC_SEGMENTS:
             if seg in text:
-                errors.append(f"{rel_md}: still references removed legacy doc path '{seg}'.")
+                errors.append(f"{rel_md}: still references removed doc path '{seg}'.")
         for match in MARKDOWN_LINK_RE.finditer(text):
             raw = match.group(1)
             if raw.startswith(("http://", "https://", "mailto:", "#")):

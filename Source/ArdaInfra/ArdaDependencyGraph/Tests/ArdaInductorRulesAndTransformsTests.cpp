@@ -429,15 +429,15 @@ namespace arda::inductor_rules_and_transforms_tests
 			return Out;
 		}
 
-		FArdaRHIStatus ValidateNativeOne(const FArdaNativeResourceView& View,
+		FArdaRHIStatus ValidateNativeOne(const FArdaComputeResourceView& View,
 		    EArdaRHIResourceType Type,
 		    EArdaComputeAccess Access,
 		    const eastl::vector<FArdaInductorNativeResourceAccess>& Declared,
 		    EArdaInductorNativeBindingDomain Domain = EArdaInductorNativeBindingDomain::ExternalCompute)
 		{
-			FArdaNativeOperandDesc Op;
+			FArdaComputeOperand Op;
 			Op.mResources = {{"resource", Type, Access}};
-			FArdaNativeInvocation Inv;
+			FArdaComputeInvocation Inv;
 			Inv.mResources = {View};
 			return ValidateArdaInductorNativeBindings(Op, Inv, Declared, Domain);
 		}

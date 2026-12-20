@@ -8,7 +8,7 @@
 #include "Inductor/Runtime/ArdaDependencyFrame.h"
 #include "Inductor/Runtime/ArdaDependencyGraphExecution.h"
 #include "Inductor/Runtime/ArdaInductorTiming.h"
-#include "NativeCompute/ArdaNativeOperand.h"
+#include "NativeCompute/ArdaNativeCompute.h"
 #include "RHI/Device/ArdaRHIDevice.h"
 #include "RHI/Scheduling/ArdaRHICommandList.h"
 
@@ -225,13 +225,13 @@ namespace arda
 		GraphicsShader
 	};
 
-	[[nodiscard]] EArdaInductorNativeBindingDomain GetArdaInductorNativeBindingDomain(EArdaNativeComputeRoute Route);
-	[[nodiscard]] bool AllowsArdaInductorNativeResourceState(EArdaNativeComputeRoute Route,
+	[[nodiscard]] EArdaInductorNativeBindingDomain GetArdaInductorNativeBindingDomain(EArdaComputeRoute Route);
+	[[nodiscard]] bool AllowsArdaInductorNativeResourceState(EArdaComputeRoute Route,
 	    EArdaComputeAccess Access,
 	    EArdaRHIResourceState Declared,
 	    EArdaRHIResourceState Required);
-	[[nodiscard]] FArdaRHIStatus ValidateArdaInductorNativeBindings(const FArdaNativeOperand& Operand,
-	    const FArdaNativeInvocation& Invocation,
+	[[nodiscard]] FArdaRHIStatus ValidateArdaInductorNativeBindings(const FArdaComputeOperand& Operand,
+	    const FArdaComputeInvocation& Invocation,
 	    const eastl::vector<FArdaInductorNativeResourceAccess>& Declared,
 	    EArdaInductorNativeBindingDomain Domain,
 	    const eastl::vector<EArdaRHIResourceState>& RequiredStates = {});

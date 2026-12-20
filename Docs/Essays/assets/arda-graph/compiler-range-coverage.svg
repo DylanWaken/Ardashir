@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 530" role="img" aria-labelledby="title desc">
+<title id="title">Coverage is about regions, not resource names</title><desc id="desc">Two adjacent writes cover a 1024-byte read. A 12-byte gap leaves an undefined region. Texture mip and slice ranges distinguish independent subresources.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="#22d3ee"/></marker>  <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+<rect width="1000" height="530" fill="#0d0f12"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="1000" height="530" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="999" height="529" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M988 528 H998 V518" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M988 2 H998 V12 M2 518 V528 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#f2f5f9} .small{font-size:17px}.label{font-size:19px}.title{font-size:26px;font-weight:600}.muted{fill:#8f9cad}</style>
+<text x="36" y="44" class="title">Coverage is about regions, not resource names</text>
+<text x="40" y="98" class="label">Complete coverage of a 1024-byte read</text>
+<rect x="80" y="120" width="420" height="60" rx="2" fill="#101f29" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="290.0" y="156.0" class="label" text-anchor="middle">P writes [0, 512)</text>
+<rect x="500" y="120" width="420" height="60" rx="2" fill="#0f221b" stroke="#34d399" stroke-width="1.5"/>
+<text x="710.0" y="156.0" class="label" text-anchor="middle">Q writes [512, 1024)</text>
+<rect x="310" y="225" width="380" height="55" rx="2" fill="#201d0e" stroke="#f5e600" stroke-width="1.5"/>
+<text x="500.0" y="258.5" class="label" text-anchor="middle">Reader needs both P and Q</text>
+<path d="M290 190L390 215" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M710 190L610 215" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="40" y="328" class="label">A gap is not initialization</text>
+<rect x="80" y="350" width="400" height="48" rx="2" fill="#101f29" stroke="#22d3ee" stroke-width="1.5"/>
+<rect x="480" y="350" width="20" height="48" rx="2" fill="#281318" stroke="#ff5c6c" stroke-width="1.5"/>
+<rect x="500" y="350" width="420" height="48" rx="2" fill="#0f221b" stroke="#34d399" stroke-width="1.5"/>
+<text x="280" y="381" class="label" text-anchor="middle">P ends at byte 500</text>
+<text x="710" y="381" class="label" text-anchor="middle">Q starts at byte 512</text>
+<text x="450" y="429" class="small">12 bytes undefined</text>
+<text x="36" y="503" class="small muted">Textures use mip / slice / plane ranges. A write to mip 0 does not supply the contents of mip 1.</text>
+</svg>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+<title id="title">Preprocess into a graph; compile into a plan</title>
+<desc id="desc">Preprocess rules publish an editable normal graph. Const compilation reads that graph and transforms a separate result: changing node order invalidates the allocation and dispatch products that follow it. Validation publishes only complete, consistent output. Native allocation and timeline values are deferred to submission.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#22d3ee"/></marker>  <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+<rect width="1200" height="630" rx="0" fill="#0d0f12"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="1200" height="630" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="1199" height="629" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M1188 628 H1198 V618" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M1188 2 H1198 V12 M2 618 V628 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+<g font-family="system-ui,sans-serif" fill="#f2f5f9">
+<text x="36" y="48" font-size="28" font-weight="700">Preprocess into a graph; compile into a plan</text>
+<text x="36" y="82" font-size="17" fill="#9aa6b8">Each arrow carries graph or result data. Dashed arrow means downstream data must be rebuilt.</text>
+<g fill="#101f29" stroke="#22d3ee" stroke-width="2">
+<rect x="36" y="116" width="240" height="135" rx="2"/>
+<rect x="326" y="116" width="430" height="135" rx="2"/>
+<rect x="806" y="116" width="358" height="135" rx="2"/>
+<rect x="36" y="319" width="230" height="128" rx="2"/>
+<rect x="316" y="319" width="230" height="128" rx="2"/>
+<rect x="596" y="319" width="280" height="128" rx="2"/>
+<rect x="926" y="319" width="238" height="128" rx="2"/>
+</g>
+<g font-size="19" font-weight="700">
+<text x="54" y="151">Authored construction</text><text x="344" y="151">Preprocess rule instances</text><text x="824" y="151">Normal preprocessed graph</text>
+<text x="54" y="353">Flatten / refine order</text><text x="334" y="353">Allocation plan</text><text x="614" y="353">Dispatches / fences</text><text x="944" y="353">Validate and publish</text>
+</g>
+<g font-size="16" fill="#c7d0dc">
+<text x="54" y="184">Source remains unchanged</text><text x="54" y="214">Can retain nested templates</text>
+<text x="344" y="184">Apply mutable graph transformations in order</text><text x="344" y="214">Example: accesses → hazards → cycle check</text>
+<text x="824" y="184">Editable and serializable</text><text x="824" y="214">Const input to compilation</text>
+<text x="54" y="388">A B read-A read-B</text><text x="54" y="418">→ A read-A B read-B</text>
+<text x="334" y="388">Reuse compatible bytes</text><text x="334" y="418">Add alias ordering edges</text>
+<text x="614" y="388">Per-queue / stream order</text><text x="614" y="418">Cross-domain waits</text>
+<text x="944" y="388">Accepted logical plan</text><text x="944" y="418">Failure discards candidate</text>
+</g>
+<g fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)">
+<path d="M280 184H320"/><path d="M760 184H800"/>
+<path d="M985 255V282H151V313"/>
+<path d="M270 385H310"/><path d="M550 385H590"/><path d="M880 385H920"/>
+<path d="M151 450V490H736V451" stroke-dasharray="7 5"/>
+</g>
+<text x="316" y="306" font-size="17" fill="#22d3ee">Compile rule instances refine one result; the sequence below illustrates data dependencies.</text>
+<text x="36" y="522" font-size="17" fill="#f5e600">Reorder again? Rebuild allocation, queue assignment, batches, dispatches and synchronization.</text>
+<rect x="36" y="546" width="1128" height="58" rx="2" fill="#151b24"/>
+<text x="54" y="581" font-size="17">Executor retains the plan after source graphs are destroyed. First Submit creates native resources.</text>
+</g></svg>

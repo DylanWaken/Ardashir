@@ -231,19 +231,19 @@ namespace arda
 
 				FArdaPixelSortRenderer Renderer(Device);
 				const char* Mode = "compute shader";
-				eastl::string ProviderName;
+				eastl::string RuntimeName;
 				if (NativeSort)
 				{
-					const auto Execution = GetArdaNativeComputeRegistry().QueryExecutionMode(ArdaPixelSortOperandId,
-					    {Device, EArdaRHIQueueType::Graphics, EArdaNativeComputePreference::NativeOnly},
-					    &ProviderName);
+					const auto Execution = GetArdaNativeCompute().QueryExecutionMode(ArdaPixelSortOperandId,
+					    FArdaComputeContext::ForDevice(Device).WithPreference(EArdaComputePreference::NativeOnly),
+					    &RuntimeName);
 					const uint64_t ComputeArch =
 					    Device->GetFeatures()->GetValueOr("native-compute.cuda.compute-capability", 0);
-					Mode = !ProviderName.empty() ? ProviderName.c_str() : "native plugin";
+					Mode = !RuntimeName.empty() ? RuntimeName.c_str() : "native kernel";
 					std::printf("PixelSort: %s, %s (%s), arch %llu\n",
 					    O.mCommon.mBackendName.c_str(),
 					    Mode,
-					    Execution && Execution.mValue == EArdaNativeExecutionMode::Direct ? "direct" : "context-switch",
+					    Execution && Execution.mValue == EArdaComputeExecutionMode::Direct ? "direct" : "context-switch",
 					    static_cast<unsigned long long>(ComputeArch));
 				}
 				else

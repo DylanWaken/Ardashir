@@ -554,7 +554,6 @@ def export(model, args=(), f=None, *, kwargs=None, target_archs=("sm_80",), inpu
                                     "scope": "local CUDA device; not every deployment device"}
                 variants.append({"architecture": f"sm_{target}", "target_sm": target,
                     "descriptor": package_path.name, "package": package_path.name,
-                    "kernel_libraries": json.loads(package_path.with_suffix(".json").read_text(encoding="utf-8"))["kernel_libraries"],
                     "state_dict": checkpoint_path.name, "metadata": package_path.with_suffix(".json").name,
                     "sha256": hashlib.sha256(package_path.read_bytes()).hexdigest(),
                     "state_dict_sha256": hashlib.sha256(checkpoint_path.read_bytes()).hexdigest(),
@@ -578,7 +577,7 @@ def export(model, args=(), f=None, *, kwargs=None, target_archs=("sm_80",), inpu
                           "onnx_sha256": hashlib.sha256(onnx_path.read_bytes()).hexdigest()},
                 "runtime_dependencies": ["Arda", "CUDA driver"],
                 "runtime_files": [file for variant in variants for file in
-                                  (variant["descriptor"], variant["state_dict"], *variant["kernel_libraries"])],
+                                  (variant["descriptor"], variant["state_dict"])],
                 "artifacts": variants}
             (stage / manifest_name).write_text(json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8")
             files = tuple(item.name for item in stage.iterdir())

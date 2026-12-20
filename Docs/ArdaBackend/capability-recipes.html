@@ -1,0 +1,1448 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Check device capabilities before running the corresponding graphics or compute recipe.">
+  <title>Capability recipes | ArdaBackend</title>
+  <script>
+    (() => {
+      let preference = "dark";
+      try {
+        preference = localStorage.getItem("arda-theme") || preference;
+      } catch {
+        // Local files and privacy settings can disable storage.
+      }
+      const systemLight = preference === "system" && !matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = preference === "light" || systemLight ? "light" : "dark";
+    })();
+  </script>
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/glossary-data.js" defer></script>
+  <script src="../assets/backend-api.js" defer></script>
+  <script src="../assets/doc-search-index.js" defer></script>
+  <script src="../assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="site-header" id="top">
+  <a class="announcement" href="../ArdaRDG/native-compute.html"><span aria-hidden="true">//</span> Write a native compute node <svg class="icon icon-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+  <div class="site-header__bar"><div class="site-header__inner">
+    <a class="site-brand" href="../index.html" aria-label="Ardashir home">Ardashir</a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html">Docs</a><a href="../Essays/arda-graph-and-inductor.html">Essays</a><details class="nav-popover"><summary>Guides<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="index.html">GPU backend</a><a href="../ArdaRDG/index.html">Dependency graph</a><a href="../ArdaNativeCompute/index.html">Native compute</a><a href="../ArdaTrace/index.html">ArdaTrace</a><a href="../ArdaScene/index.html">ArdaScene</a></div></details><details class="nav-popover"><summary>Reference<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="api-reference.html">GPU backend</a><a href="../ArdaRDG/api-reference.html">Dependency graph</a><a href="../ArdaNativeCompute/api-reference.html">Native compute</a></div></details><a href="../glossary.html">Glossary</a></nav>
+    <div class="header-tools"><details class="section-switcher"><summary aria-label="Choose a module">Modules<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><nav aria-label="Modules"><a href="index.html">GPU backend</a>
+<a href="../ArdaRDG/index.html">Dependency graph</a>
+<a href="../ArdaNativeCompute/index.html">Native compute</a>
+<a href="../index.html#module-ardagraph">ArdaGraph</a>
+<a href="../index.html#module-ardatests">ArdaTests</a>
+<a href="../ArdaTrace/index.html">ArdaTrace</a>
+<a href="../ArdaScene/index.html">ArdaScene</a></nav></details><button type="button" class="search-toggle" data-doc-search aria-label="Search documentation" hidden><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>Ctrl K</kbd></button><div class="theme-control" hidden><button type="button" class="theme-toggle" data-theme-toggle aria-label="Change theme" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu"><svg class="icon icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg><svg class="icon icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><svg class="icon icon-system" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/></svg></button><div class="theme-menu" id="theme-menu" role="menu" aria-label="Theme" hidden><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="dark"><svg class="icon icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></svg>Dark</button><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="light"><svg class="icon icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>Light</button><button type="button" role="menuitemradio" tabindex="-1" aria-checked="false" data-theme-choice="system"><svg class="icon icon-system" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>System</button></div></div>
+      <details class="mobile-nav"><summary aria-label="Navigation menu"><svg class="icon icon-menu" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></summary>
+        <div class="mobile-nav-panel"><nav aria-label="Primary navigation"><a href="../index.html">Docs</a><a href="../Essays/arda-graph-and-inductor.html">Essays</a><details class="nav-popover"><summary>Guides<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="index.html">GPU backend</a><a href="../ArdaRDG/index.html">Dependency graph</a><a href="../ArdaNativeCompute/index.html">Native compute</a><a href="../ArdaTrace/index.html">ArdaTrace</a><a href="../ArdaScene/index.html">ArdaScene</a></div></details><details class="nav-popover"><summary>Reference<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div><a href="api-reference.html">GPU backend</a><a href="../ArdaRDG/api-reference.html">Dependency graph</a><a href="../ArdaNativeCompute/api-reference.html">Native compute</a></div></details><a href="../glossary.html">Glossary</a></nav><button type="button" class="search-toggle" data-doc-search aria-label="Search documentation" hidden><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>Ctrl K</kbd></button></div>
+      </details>
+    </div>
+  </div></div>
+</header>
+<nav class="mobile-docs" aria-label="Docs menu"><details class="docs-menu"><summary><svg class="icon icon-list" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zm5 0v16"/></svg><span>Docs menu</span><span aria-hidden="true">/</span><span class="current-title">Capability recipes</span><svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+  <div class="mobile-docs-panel"><nav class="sidebar-sections" aria-label="Documentation sections"><a href="../index.html"><svg class="icon icon-book" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H3zm18 0h-6a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h5z"/></svg>Overview</a>
+<a href="../ArdaRDG/getting-started.html" aria-current="page"><svg class="icon icon-guide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7zm-6 8v6c4 4 8 4 12 0v-6m4-3v8"/></svg>Guides</a>
+<a href="../ArdaNativeCompute/api-reference.html"><svg class="icon icon-layers" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg>Reference</a></nav><hr><nav class="sidebar-chapters" aria-label="Documentation navigation"><details class="sidebar-group" open><summary>Start here<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="index.html">Overview</a>
+<a href="getting-started.html">Getting started</a>
+<a href="quick-guide.html">Quick guide</a>
+<a href="architecture.html">Architecture</a></div></details>
+<details class="sidebar-group" open><summary>Rendering hardware interface<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="backend-modules.html">Backend modules</a>
+<a href="rhi.html">Resources and memory</a>
+<a href="resource-recipes.html">Resource recipes</a>
+<a href="gpu-allocator.html">GPU allocator</a>
+<a href="commands.html">Commands and submission</a>
+<a href="external-interop.html">External devices and resources</a>
+<a href="shaders.html">Shaders</a>
+<a href="pipelines.html">Pipeline states</a>
+<a href="presentation.html">Presentation</a>
+<a href="diagnostics.html">Diagnostics</a></div></details>
+<details class="sidebar-group"><summary>CUDA interoperability<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="cuda-graphics.html">How CUDA works with graphics</a>
+<a href="cuda-interop.html">Precompiled CUDA operands</a>
+<a href="cuda-sequences.html">CUDA sequences</a>
+<a href="cuda-external-calls.html">External CUDA calls</a>
+<a href="cuda-texture-buffers.html">CUDA texture buffers</a>
+<a href="cuda-backend-plan.html">CUDA implementation record</a></div></details>
+<details class="sidebar-group" open><summary>Reference and testing<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="api-reference.html">API reference</a>
+<a href="rhi-feature-guide.html">RHI feature guide</a>
+<a href="capability-recipes.html" aria-current="page">Capability recipes</a>
+<a href="gpu-examples.html">Complete GPU examples</a>
+<a href="validation.html">GPU validation setup</a>
+<a href="validation-tests.html">Validation test suites</a>
+<a href="unreal-rhi-audit.html">Unreal RHI comparison</a>
+<a href="unreal-rhi-parity-plan.html">Unreal RHI parity review</a>
+<a href="simplification-review.html">Backend and graph review</a>
+<a href="documentation.html">Maintain this documentation</a></div></details></nav><details class="sidebar-group mobile-outline"><summary>On this page<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="#objectives">How to use these examples</a><a href="#feature-raytracingpipeline">Dispatch ray-tracing stages</a><a href="#feature-accelerationstructure">Build, update and compact acceleration structures</a><a href="#feature-inlinerayquery">Trace rays from an ordinary compute shader</a><a href="#feature-raytracingscene">Use hit groups, local arguments and indirect rays</a><a href="#feature-opacitymicromap">Build Vulkan opacity micromaps</a><a href="#feature-bindless">Address descriptors by array index</a><a href="#feature-runtimedescriptors">Update descriptors without rewriting recorded work</a><a href="#feature-expandeddescriptors">Use resource collections</a><a href="#feature-directresourceheap">Index the resource descriptor heap</a><a href="#feature-directresourceandsamplerheaps">Index resource and sampler heaps together</a><a href="#feature-descriptorbuffer">Use native descriptor-buffer storage</a><a href="#feature-queuebreadth">Order work across queue families</a><a href="#feature-sparseresidency">Map reserved buffers and textures</a><a href="#feature-streamingbudget">Observe and reserve a streaming budget</a><a href="#feature-subgroup">Use subgroup arithmetic</a><a href="#feature-float16">Select native half-precision arithmetic</a><a href="#feature-int8">Select packed integer dot products</a><a href="#feature-instancebuffer">Build a TLAS from instance data</a><a href="#feature-meshshader">Rasterize mesh-shader output</a><a href="#feature-workgraph">Dispatch a D3D12 work graph</a><a href="#feature-samplerfeedback">Decode native sampler feedback</a><a href="#feature-shaderbundle">Dispatch a shader bundle</a><a href="#feature-custompresent">Integrate a custom presentation callback</a><a href="#feature-contract">Unsupported raster policy</a><a href="#feature-heapaliasing">Reuse explicit GPU memory</a><a href="#feature-extendedcommands">Copy, stage, transition and dispatch indirectly</a><a href="#feature-geometryshader">Generate geometry before rasterization</a><a href="#feature-tessellationshaders">Evaluate tessellated patches</a><a href="#feature-vertexstorage">Write storage from a vertex shader</a><a href="#feature-fragmentstorage">Write storage from a pixel shader</a><a href="#feature-resolve">Resolve multisampling and select planes</a><a href="#feature-indirectfirstinstance">Draw indirect instances with a nonzero first instance</a><a href="#feature-resourceadmission">Admit resources using native limits and format facts</a><a href="#feature-queries">Measure and observe submitted work</a><a href="#feature-queuetimestamps">Poll per-queue GPU execution times</a><a href="#feature-shaderlibrary">Execute an entry point from a library</a><a href="#feature-pipelinecache">Persist native pipeline compilation</a><a href="#summary">Checkpoints</a></div></details></div>
+</details><details class="section-switcher"><summary aria-label="Choose a module">Modules<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><nav aria-label="Modules"><a href="index.html">GPU backend</a>
+<a href="../ArdaRDG/index.html">Dependency graph</a>
+<a href="../ArdaNativeCompute/index.html">Native compute</a>
+<a href="../index.html#module-ardagraph">ArdaGraph</a>
+<a href="../index.html#module-ardatests">ArdaTests</a>
+<a href="../ArdaTrace/index.html">ArdaTrace</a>
+<a href="../ArdaScene/index.html">ArdaScene</a></nav></details></nav>
+<div class="site-layout">
+  <aside class="sidebar" aria-label="Docs sidebar"><div class="sidebar-inner"><nav class="sidebar-sections" aria-label="Documentation sections"><a href="../index.html"><svg class="icon icon-book" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H3zm18 0h-6a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h5z"/></svg>Overview</a>
+<a href="../ArdaRDG/getting-started.html" aria-current="page"><svg class="icon icon-guide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7zm-6 8v6c4 4 8 4 12 0v-6m4-3v8"/></svg>Guides</a>
+<a href="../ArdaNativeCompute/api-reference.html"><svg class="icon icon-layers" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg>Reference</a></nav><hr><nav class="sidebar-chapters" aria-label="Documentation navigation"><details class="sidebar-group" open><summary>Start here<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="index.html">Overview</a>
+<a href="getting-started.html">Getting started</a>
+<a href="quick-guide.html">Quick guide</a>
+<a href="architecture.html">Architecture</a></div></details>
+<details class="sidebar-group" open><summary>Rendering hardware interface<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="backend-modules.html">Backend modules</a>
+<a href="rhi.html">Resources and memory</a>
+<a href="resource-recipes.html">Resource recipes</a>
+<a href="gpu-allocator.html">GPU allocator</a>
+<a href="commands.html">Commands and submission</a>
+<a href="external-interop.html">External devices and resources</a>
+<a href="shaders.html">Shaders</a>
+<a href="pipelines.html">Pipeline states</a>
+<a href="presentation.html">Presentation</a>
+<a href="diagnostics.html">Diagnostics</a></div></details>
+<details class="sidebar-group"><summary>CUDA interoperability<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="cuda-graphics.html">How CUDA works with graphics</a>
+<a href="cuda-interop.html">Precompiled CUDA operands</a>
+<a href="cuda-sequences.html">CUDA sequences</a>
+<a href="cuda-external-calls.html">External CUDA calls</a>
+<a href="cuda-texture-buffers.html">CUDA texture buffers</a>
+<a href="cuda-backend-plan.html">CUDA implementation record</a></div></details>
+<details class="sidebar-group" open><summary>Reference and testing<svg class="icon icon-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="sidebar-links"><a href="api-reference.html">API reference</a>
+<a href="rhi-feature-guide.html">RHI feature guide</a>
+<a href="capability-recipes.html" aria-current="page">Capability recipes</a>
+<a href="gpu-examples.html">Complete GPU examples</a>
+<a href="validation.html">GPU validation setup</a>
+<a href="validation-tests.html">Validation test suites</a>
+<a href="unreal-rhi-audit.html">Unreal RHI comparison</a>
+<a href="unreal-rhi-parity-plan.html">Unreal RHI parity review</a>
+<a href="simplification-review.html">Backend and graph review</a>
+<a href="documentation.html">Maintain this documentation</a></div></details></nav></div></aside>
+  <main id="main-content" tabindex="-1">
+    <article class="prose" data-doc-article>
+<header class="page-header"><h1>Capability recipes</h1><p>Check device capabilities before running the corresponding graphics or compute recipe.</p></header>
+
+<section id="objectives"><h2>How to use these examples</h2>
+<p>Learn to select a resource, admit the exact feature it needs and order its GPU use. First read <a href="rhi.html">resource ownership and data layout</a>, <a href="commands.html">command recording and synchronization</a>, and <a href="getting-started.html">backend initialization</a>.</p>
+<p>The mental model is allocation → view/binding → recorded use → submission → completion → reuse. A <a class="term" data-term="capability" href="../glossary.html#term-capability">capability</a> admits an operation; it does not establish a resource's state, memory residency or queue ownership. Creation can still fail for invalid descriptors or exhausted memory.</p>
+<figure><img src="Assets/rt-ml-capability-admission.svg" alt="Capability recipes ownership and execution flow"><figcaption>Representations and references preserve access and lifetime; commands and fences establish order.</figcaption></figure>
+<p>Short snippets are literal excerpts from compiled GoogleTest workloads. They use ASSERT_TRUE/EXPECT_EQ to make failures visible. Adapt those checks to your application's status handling. Variables and helpers are initialized in each linked complete example; snippets are not separate standalone programs. The complete examples show allocation, binding, execution, readback assertions and cleanup.</p>
+<pre><code class="language-shell">cmake --build build --config Debug --target ArdaBackendTests
+ctest --test-dir build -C Debug -R ArdaBackend --output-on-failure</code></pre>
+<p>Use the platform's actual executable directory for direct --gtest_filter runs. Shader artifacts and fixtures are deployed by the test build. Missing validation skips dependent GPU tests; see <a href="validation.html">validation setup and failure diagnosis</a>. A capability skip is not evidence that the skipped operation ran.</p></section><section id="feature-raytracingpipeline"><h2>Dispatch ray-tracing stages</h2><p>Infrastructure, hardware traversal and pipeline shaders are separate facts. Respect identifier/record/table alignments and recursion/dispatch limits. A zero payload limit means the backend exposes no queryable bound, not that zero-byte payloads are the only valid choice.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool RayTracingInfrastructure = Features-&gt;Supports(&quot;ray-tracing.infrastructure&quot;);
+const bool RayTracingPipelineShaders = Features-&gt;Supports(&quot;ray-tracing.pipeline&quot;);
+const bool RayShaderIdentifierSize = Features-&gt;Supports(&quot;ray-tracing.shader-identifier-bytes&quot;);
+const bool RayShaderRecordAlignment = Features-&gt;Supports(&quot;ray-tracing.shader-record-alignment&quot;);
+const bool RayShaderTableAlignment = Features-&gt;Supports(&quot;ray-tracing.shader-table-alignment&quot;);
+const bool MaximumRayRecursionDepth = Features-&gt;Supports(&quot;ray-tracing.recursion-depth&quot;);
+const bool MaximumRayPayloadSize = Features-&gt;Supports(&quot;ray-tracing.max-payload-bytes&quot;);
+const bool MaximumRayDispatchInvocations = Features-&gt;Supports(&quot;ray-tracing.max-dispatch-invocations&quot;);</code></pre><pre><code class="language-cpp">auto RayGeneration = CreateExtendedShader(*Device,
+    BackendName,
+    &quot;ArdaRayTracingTest&quot;,
+    &quot;RayGen&quot;,
+    EArdaRHIShaderStage::RayGeneration);
+ASSERT_TRUE(RayGeneration) &lt;&lt; RayGeneration.mStatus.mMessage.c_str();
+FArdaRHIBindingLayoutDesc LayoutDesc;
+LayoutDesc.mVisibility = EArdaRHIShaderStage::AllRayTracing;
+LayoutDesc.mItems.push_back({0, 1, EArdaRHIBindingType::StructuredBufferUAV});
+TArdaRHIResult&lt;FArdaRHIBindingLayoutRef&gt; Layout;
+if (bLocalDescriptors)
+{
+	if (!Device-&gt;GetFeatures()-&gt;Supports(&quot;descriptor.direct-resource-heap-indexing&quot;))
+	{
+		GTEST_SKIP() &lt;&lt; &quot;Local direct-heap descriptors are unavailable.&quot;;
+	}
+	FArdaRHIBindlessLayoutDesc Bindless;
+	Bindless.mVisibility = LayoutDesc.mVisibility;
+	Bindless.mMaxCapacity = 1;
+	Bindless.mbDirectHeapIndexing = true;
+	Bindless.mRegisterSpaces = LayoutDesc.mItems;
+	Layout = Device-&gt;CreateBindlessLayout(Bindless);
+}
+else
+{
+	Layout = Device-&gt;CreateBindingLayout(LayoutDesc);
+}
+ASSERT_TRUE(Layout) &lt;&lt; Layout.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifyRayTracingPipelineCapabilityAndExecution">Complete usage and output checks: VerifyRayTracingPipelineCapabilityAndExecution</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-accelerationstructure"><h2>Build, update and compact acceleration structures</h2><p>Select BLAS or TLAS support explicitly, then inspect update and compaction flags before choosing those operations. The example queries requirements, builds, validates state and exercises allowed lifecycle operations. Graphics AS storage is not a CUDA traversal handle.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool HardwareRayTracing = Features-&gt;Supports(&quot;ray-tracing.hardware&quot;);
+const bool AccelerationStructures = Features-&gt;Supports(&quot;ray-tracing.acceleration-structure&quot;);
+const bool BottomLevelAccelerationStructures = Features-&gt;Supports(&quot;ray-tracing.bottom-level-acceleration-structure&quot;);
+const bool TopLevelAccelerationStructures = Features-&gt;Supports(&quot;ray-tracing.top-level-acceleration-structure&quot;);
+const bool AccelerationStructureBuildUpdate = Features-&gt;Supports(&quot;ray-tracing.acceleration-structure-update&quot;);
+const bool AccelerationStructureCompaction = Features-&gt;Supports(&quot;ray-tracing.acceleration-structure-compaction&quot;);
+const bool IndirectTopLevelBuild = Features-&gt;Supports(&quot;ray-tracing.indirect-top-level-build&quot;);
+const bool RayTracingTier = Features-&gt;Supports(&quot;ray-tracing.tier&quot;);
+const bool AccelerationStructureAlignment = Features-&gt;Supports(&quot;ray-tracing.acceleration-structure-alignment&quot;);</code></pre><pre><code class="language-cpp">const float Vertices[9] = {-1.f, -1.f, 0.f, 0.f, 1.f, 0.f, 1.f, -1.f, 0.f};
+FArdaRHIBufferDesc VertexDesc;
+VertexDesc.mByteSize = sizeof(Vertices);
+VertexDesc.mUsage = EArdaRHIBufferUsage::Vertex | EArdaRHIBufferUsage::AccelStructBuildInput;
+VertexDesc.mCpuAccess = EArdaRHICpuAccess::Write;
+VertexDesc.mInitialState = EArdaRHIResourceState::AccelStructBuildInput;
+VertexDesc.mDebugName = &quot;AS parity vertices&quot;;
+auto VertexBuffer = Device-&gt;CreateBuffer(VertexDesc);
+ASSERT_TRUE(VertexBuffer) &lt;&lt; VertexBuffer.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifyAccelerationStructureLifecycleAndStateParity">Complete usage and output checks: VerifyAccelerationStructureLifecycleAndStateParity</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-inlinerayquery"><h2>Trace rays from an ordinary compute shader</h2><p>Inline ray queries traverse a built TLAS without dispatching a ray-generation pipeline. Select the inline shader branch in the complete scene example. It still requires hardware traversal, valid instances and ordered AS construction.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool InlineRayQueries = Features-&gt;Supports(&quot;ray-tracing.inline-query&quot;);</code></pre><pre><code class="language-cpp">// Keep the world-space hit/miss oracle fixed while exercising an asymmetric
+// affine matrix at the Eigen-to-native TLAS instance boundary. Incorrect
+// column-major serialization leaves the triangle away from the hit ray.
+FArdaAffineTransform3f ObjectToWorld = FArdaAffineTransform3f::Identity();
+ObjectToWorld.matrix() &lt;&lt; 2.f, 0.25f, 0.5f, 7.f, -0.5f, 1.5f, 0.25f, -3.f, 0.125f, -0.25f, 0.75f, 2.f, 0.f, 0.f,
+    0.f, 1.f;
+const FArdaAffineTransform3f WorldToObject = ObjectToWorld.inverse();
+const FArdaVector3f WorldVertices[] = {{-1.f, -1.f, 0.f}, {0.f, 1.f, 0.f}, {1.f, -1.f, 0.f}};
+float Vertices[9];
+for (size_t Index = 0; Index &lt; 3; ++Index)
+{
+	const FArdaVector3f Position = WorldToObject * WorldVertices[Index];
+	std::memcpy(Vertices + Index * 3, Position.data(), sizeof(float) * 3);
+}
+FArdaRHIBufferDesc VertexDesc;
+VertexDesc.mByteSize = sizeof(Vertices);
+VertexDesc.mUsage = EArdaRHIBufferUsage::Vertex | EArdaRHIBufferUsage::AccelStructBuildInput;
+VertexDesc.mCpuAccess = EArdaRHICpuAccess::Write;
+VertexDesc.mInitialState = EArdaRHIResourceState::AccelStructBuildInput;
+VertexDesc.mDebugName = &quot;Known-result ray-scene vertices&quot;;
+auto VertexBuffer = Device-&gt;CreateBuffer(VertexDesc);
+ASSERT_TRUE(VertexBuffer) &lt;&lt; VertexBuffer.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifyRayTracingSceneHitGroupsLocalArgumentsAndIndirect">Complete usage and output checks: VerifyRayTracingSceneHitGroupsLocalArgumentsAndIndirect</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-raytracingscene"><h2>Use hit groups, local arguments and indirect rays</h2><p>The scene assigns distinct records to hit groups, supplies local arguments and verifies indirect dispatch output. Persistent shader tables and local descriptor arguments require explicit record/commit semantics and GPU lifetime retention.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool IndirectRayDispatch = Features-&gt;Supports(&quot;ray-tracing.indirect-dispatch&quot;);
+const bool LocalShaderTableArguments = Features-&gt;Supports(&quot;ray-tracing.local-shader-table-arguments&quot;);
+const bool PersistentShaderTables = Features-&gt;Supports(&quot;ray-tracing.persistent-shader-tables&quot;);</code></pre><pre><code class="language-cpp">// Keep the world-space hit/miss oracle fixed while exercising an asymmetric
+// affine matrix at the Eigen-to-native TLAS instance boundary. Incorrect
+// column-major serialization leaves the triangle away from the hit ray.
+FArdaAffineTransform3f ObjectToWorld = FArdaAffineTransform3f::Identity();
+ObjectToWorld.matrix() &lt;&lt; 2.f, 0.25f, 0.5f, 7.f, -0.5f, 1.5f, 0.25f, -3.f, 0.125f, -0.25f, 0.75f, 2.f, 0.f, 0.f,
+    0.f, 1.f;
+const FArdaAffineTransform3f WorldToObject = ObjectToWorld.inverse();
+const FArdaVector3f WorldVertices[] = {{-1.f, -1.f, 0.f}, {0.f, 1.f, 0.f}, {1.f, -1.f, 0.f}};
+float Vertices[9];
+for (size_t Index = 0; Index &lt; 3; ++Index)
+{
+	const FArdaVector3f Position = WorldToObject * WorldVertices[Index];
+	std::memcpy(Vertices + Index * 3, Position.data(), sizeof(float) * 3);
+}
+FArdaRHIBufferDesc VertexDesc;
+VertexDesc.mByteSize = sizeof(Vertices);
+VertexDesc.mUsage = EArdaRHIBufferUsage::Vertex | EArdaRHIBufferUsage::AccelStructBuildInput;
+VertexDesc.mCpuAccess = EArdaRHICpuAccess::Write;
+VertexDesc.mInitialState = EArdaRHIResourceState::AccelStructBuildInput;
+VertexDesc.mDebugName = &quot;Known-result ray-scene vertices&quot;;
+auto VertexBuffer = Device-&gt;CreateBuffer(VertexDesc);
+ASSERT_TRUE(VertexBuffer) &lt;&lt; VertexBuffer.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifyRayTracingSceneHitGroupsLocalArgumentsAndIndirect">Complete usage and output checks: VerifyRayTracingSceneHitGroupsLocalArgumentsAndIndirect</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-opacitymicromap"><h2>Build Vulkan opacity micromaps</h2><p>Micromap support is independent of ordinary ray tracing and is currently implemented by Vulkan only. Formats, usage counts and subdivision levels must agree with the geometry. Build ordering and compaction queries are checked by the example.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool OpacityMicromaps = Features-&gt;Supports(&quot;ray-tracing.opacity-micromap&quot;);</code></pre><pre><code class="language-cpp">FArdaRHIBufferDesc InputDesc;
+InputDesc.mByteSize = 256;
+InputDesc.mUsage = EArdaRHIBufferUsage::OpacityMicromapBuildInput;
+InputDesc.mCpuAccess = EArdaRHICpuAccess::Write;
+InputDesc.mInitialState = EArdaRHIResourceState::OpacityMicromapBuildInput;
+InputDesc.mDebugName = &quot;Opacity micromap encoded data&quot;;
+auto Input = Device-&gt;CreateBuffer(InputDesc);
+ASSERT_TRUE(Input) &lt;&lt; Input.mStatus.mMessage.c_str();
+InputDesc.mDebugName = &quot;Opacity micromap triangle descriptors&quot;;
+auto Triangles = Device-&gt;CreateBuffer(InputDesc);
+ASSERT_TRUE(Triangles) &lt;&lt; Triangles.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifyVulkanOpacityMicromapLifecycleAndStateParity">Complete usage and output checks: VerifyVulkanOpacityMicromapLifecycleAndStateParity</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-bindless"><h2>Address descriptors by array index</h2><p>Bindless tables describe shader-visible indices rather than arbitrary native handles. Capacity, register spaces and descriptor types must agree with the shader. The example writes a table, dispatches through it and verifies the selected resource's data.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool BindlessDescriptors = Features-&gt;Supports(&quot;descriptor.bindless&quot;);
+const bool DescriptorHeap = Features-&gt;Supports(&quot;descriptor.heap&quot;);
+const bool MaximumResourceDescriptors = Features-&gt;Supports(&quot;descriptor.resource-capacity&quot;);
+const bool MaximumSamplerDescriptors = Features-&gt;Supports(&quot;descriptor.sampler-capacity&quot;);</code></pre><pre><code class="language-cpp">FArdaRHIBufferDesc OutputDesc;
+OutputDesc.mDebugName = &quot;Bindless descriptor table output&quot;;
+OutputDesc.mByteSize = sizeof(uint32_t);
+OutputDesc.mStructureStride = sizeof(uint32_t);
+OutputDesc.mUsage = EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::UnorderedAccess;
+OutputDesc.mInitialState = EArdaRHIResourceState::Common;
+auto Output = Device-&gt;CreateBuffer(OutputDesc);
+ASSERT_TRUE(Output);</code></pre><p><a href="gpu-examples.html#VerifyBindlessDescriptorTable">Complete usage and output checks: VerifyBindlessDescriptorTable</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-runtimedescriptors"><h2>Update descriptors without rewriting recorded work</h2><p>Runtime arrays, partially bound arrays, variable counts and update-after-bind are separate capabilities. The implementation preserves recorded descriptor versions; do not interpret these flags as permission to overwrite data still used by a GPU submission.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool RuntimeDescriptorArrays = Features-&gt;Supports(&quot;descriptor.runtime-arrays&quot;);
+const bool UnboundedDescriptorArrays = Features-&gt;Supports(&quot;descriptor.unbounded-arrays&quot;);
+const bool PartiallyBoundDescriptors = Features-&gt;Supports(&quot;descriptor.partially-bound&quot;);
+const bool DescriptorUpdateAfterBind = Features-&gt;Supports(&quot;descriptor.update-after-bind&quot;);
+const bool UpdateUnusedDescriptorsWhilePending = Features-&gt;Supports(&quot;descriptor.update-unused-while-pending&quot;);</code></pre><pre><code class="language-cpp">void VerifyRuntimeDescriptorVersions(const char* BackendName)
+{
+	using namespace arda;
+	ShutdownBackend();
+	FArdaExtendedDiagnosticCallback Diagnostics;
+	FArdaExtendedBackendCleanup Cleanup;
+	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
+	Configuration.mBackendName = BackendName;
+	Configuration.mbEnableValidation = arda::ArdaTestValidationEnabled;
+	Configuration.mMessageCallback = &amp;Diagnostics;
+	Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
+	ASSERT_TRUE(ConfigureBackend(Configuration));
+	ARDA_REQUIRE_BACKEND() &lt;&lt; GetBackendError().c_str();
+	auto Device = GetDevice();
+	ASSERT_TRUE(Device);
+	const auto Features = Device-&gt;GetFeatures();
+	FArdaRHIBindlessLayoutDesc Desc;
+	Desc.mVisibility = EArdaRHIShaderStage::Compute;
+	Desc.mMaxCapacity = 4;
+	Desc.mbUnbounded = Features-&gt;Supports(&quot;descriptor.unbounded-arrays&quot;);
+	Desc.mbUpdateAfterBind = Features-&gt;Supports(&quot;descriptor.update-after-bind&quot;);
+	Desc.mbVariableDescriptorCount = Features-&gt;Supports(&quot;descriptor.variable-count&quot;);
+	Desc.mRegisterSpaces.push_back({0, 1, EArdaRHIBindingType::StructuredBufferUAV});
+	auto Layout = Device-&gt;CreateBindlessLayout(Desc);
+	ASSERT_TRUE(Layout);
+	auto Table = Device-&gt;CreateDescriptorTable(Layout.mValue);
+	ASSERT_TRUE(Table);
+	FArdaRHIBufferDesc OutputDesc;
+	OutputDesc.mByteSize = sizeof(uint32_t);
+	OutputDesc.mStructureStride = sizeof(uint32_t);
+	OutputDesc.mUsage = EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::UnorderedAccess;
+	eastl::vector&lt;FArdaRHIBufferRef&gt; Outputs;
+	for (uint32_t Index = 0; Index &lt; 3; ++Index)
+	{
+		auto Output = Device-&gt;CreateBuffer(OutputDesc);
+		ASSERT_TRUE(Output);
+		Outputs.push_back(Output.mValue);
+	}
+	const auto Write = [&amp;](uint32_t Slot, uint32_t Output)
+	{
+		FArdaRHIBindingItem Item;
+		Item.mType = EArdaRHIBindingType::StructuredBufferUAV;
+		Item.mArrayElement = Slot;
+		Item.mResource = FArdaRHIResourceRef(Outputs[Output].Get());
+		return Device-&gt;WriteDescriptorTable(Table.mValue, Item);
+	};
+	ASSERT_TRUE(Write(0, 0));
+	ASSERT_TRUE(Write(2, 1)); // slots 1 and 3 deliberately remain unbound
+	auto Shader = CreateExtendedShader(*Device,
+	    BackendName,
+	    &quot;ArdaRuntimeDescriptors&quot;,
+	    &quot;RuntimeDescriptorsCS&quot;,
+	    EArdaRHIShaderStage::Compute);
+	ASSERT_TRUE(Shader);
+	FArdaRHIComputePipelineDesc PipelineDesc;
+	PipelineDesc.mComputeShader = Shader.mValue;
+	PipelineDesc.mBindingLayouts = {Layout.mValue};
+	auto Pipeline = Device-&gt;CreateComputePipeline(PipelineDesc);
+	ASSERT_TRUE(Pipeline) &lt;&lt; Pipeline.mStatus.mMessage.c_str();
+	auto Commands = Device-&gt;CreateCommandList(EArdaRHIQueueType::Graphics);
+	ASSERT_TRUE(Commands);
+	ASSERT_TRUE(Commands.mValue-&gt;Open());
+	for (const auto&amp; Output : Outputs)
+	{
+		ASSERT_TRUE(Commands.mValue-&gt;ClearBufferUInt(*Output, 0));
+		ASSERT_TRUE(Commands.mValue-&gt;SetBufferState(*Output, EArdaRHIResourceState::UnorderedAccess));
+	}
+	FArdaRHIComputeState State;
+	State.mPipeline = Pipeline.mValue;
+	State.mBindings = {FArdaRHIBindingSetRef(Table.mValue.Get())};
+	ASSERT_TRUE(Commands.mValue-&gt;SetComputeState(State));
+	Commands.mValue-&gt;Dispatch(2, 1, 1);
+	ASSERT_TRUE(Commands.mValue-&gt;Close());
+	auto Submission = Device-&gt;ExecuteCommandList(Commands.mValue);
+	ASSERT_TRUE(Submission);</code></pre><p><a href="gpu-examples.html#VerifyRuntimeDescriptorVersions">Complete usage and output checks: VerifyRuntimeDescriptorVersions</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-expandeddescriptors"><h2>Use resource collections</h2><p>Collections preserve stable indices while resources change. The test compares shader output before and after an indexed update and checks retention. This feature does not automatically make a collection itself CUDA-addressable.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool VariableDescriptorCount = Features-&gt;Supports(&quot;descriptor.variable-count&quot;);
+const bool ResourceCollections = Features-&gt;Supports(&quot;resource.collections&quot;);</code></pre><pre><code class="language-cpp">FArdaRHIBindlessLayoutDesc Bindless;
+Bindless.mVisibility = EArdaRHIShaderStage::All;
+Bindless.mbUnbounded = true;
+Bindless.mbUpdateAfterBind = true;
+Bindless.mbVariableDescriptorCount = true;
+Bindless.mLayoutType = EArdaRHIBindlessLayoutType::MutableSrvUavCbv;
+Bindless.mRegisterSpaces.push_back({0, 1, EArdaRHIBindingType::RawBufferSRV});
+Bindless.mDebugName = &quot;Expanded unbounded descriptors&quot;;
+auto Layout = Device-&gt;CreateBindlessLayout(Bindless);
+ASSERT_TRUE(Layout) &lt;&lt; Layout.mStatus.mMessage.c_str();
+auto Table = Device-&gt;CreateDescriptorTable(Layout.mValue);
+ASSERT_TRUE(Table) &lt;&lt; Table.mStatus.mMessage.c_str();
+EXPECT_GT(Table.mValue-&gt;GetCapacity(), 0u);
+ASSERT_TRUE(Device-&gt;ResizeDescriptorTable(Table.mValue, 8));
+EXPECT_EQ(Table.mValue-&gt;GetCapacity(), 8u);</code></pre><p><a href="gpu-examples.html#VerifyExpandedDescriptorsAndResourceCollections">Complete usage and output checks: VerifyExpandedDescriptorsAndResourceCollections</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-directresourceheap"><h2>Index the resource descriptor heap</h2><p>Set direct-heap indexing in the bindless layout and compile a shader for that binding model. The queried flag covers resource descriptors only; sampler heap access has its own capability and layout.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool DirectResourceHeapIndexing = Features-&gt;Supports(&quot;descriptor.direct-resource-heap-indexing&quot;);</code></pre><pre><code class="language-cpp">FArdaRHIBufferDesc OutputDesc;
+OutputDesc.mDebugName = &quot;Bindless descriptor table output&quot;;
+OutputDesc.mByteSize = sizeof(uint32_t);
+OutputDesc.mStructureStride = sizeof(uint32_t);
+OutputDesc.mUsage = EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::UnorderedAccess;
+OutputDesc.mInitialState = EArdaRHIResourceState::Common;
+auto Output = Device-&gt;CreateBuffer(OutputDesc);
+ASSERT_TRUE(Output);</code></pre><p><a href="gpu-examples.html#VerifyBindlessDescriptorTable">Complete usage and output checks: VerifyBindlessDescriptorTable</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-directresourceandsamplerheaps"><h2>Index resource and sampler heaps together</h2><p>Both direct-indexing flags must hold for a shader using both heaps. Keep sampler and resource index spaces distinct. The example binds both tables and checks texture sampling through the selected indices.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool DirectSamplerHeapIndexing = Features-&gt;Supports(&quot;descriptor.direct-sampler-heap-indexing&quot;);</code></pre><pre><code class="language-cpp">FArdaRHITextureDesc TextureDesc;
+TextureDesc.mDebugName = &quot;Direct-heap sampled texture&quot;;
+TextureDesc.mWidth = 1;
+TextureDesc.mHeight = 1;
+TextureDesc.mFormat = EArdaRHIFormat::RGBA8UNorm;
+TextureDesc.mUsage = EArdaRHITextureUsage::ShaderResource | EArdaRHITextureUsage::RenderTarget;
+TextureDesc.mInitialState = EArdaRHIResourceState::RenderTarget;
+auto Texture = Device-&gt;CreateTexture(TextureDesc);
+ASSERT_TRUE(Texture) &lt;&lt; Texture.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifyDirectResourceAndSamplerHeapIndexing">Complete usage and output checks: VerifyDirectResourceAndSamplerHeapIndexing</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-descriptorbuffer"><h2>Use native descriptor-buffer storage</h2><p>The Vulkan descriptor-buffer path is distinct from a conventional descriptor set and from direct resource/sampler heap indexing. The conformance dispatch also runs the combined resource/sampler example with descriptor-buffer selection enabled.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool DescriptorBuffer = Features-&gt;Supports(&quot;descriptor.buffer&quot;);</code></pre><pre><code class="language-cpp">FArdaRHIBufferDesc OutputDesc;
+OutputDesc.mDebugName = &quot;Bindless descriptor table output&quot;;
+OutputDesc.mByteSize = sizeof(uint32_t);
+OutputDesc.mStructureStride = sizeof(uint32_t);
+OutputDesc.mUsage = EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::UnorderedAccess;
+OutputDesc.mInitialState = EArdaRHIResourceState::Common;
+auto Output = Device-&gt;CreateBuffer(OutputDesc);
+ASSERT_TRUE(Output);</code></pre><p><a href="gpu-examples.html#VerifyBindlessDescriptorTable">Complete usage and output checks: VerifyBindlessDescriptorTable</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-queuebreadth"><h2>Order work across queue families</h2><p>Queue availability, dedicated families and GPU waits are independent facts. Submit the producer first and pass its returned submission value to QueueWait before recording dependent execution. Vulkan queue-family transitions are required when ownership actually changes.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool GraphicsQueue = Features-&gt;Supports(&quot;queue.graphics&quot;);
+const bool ComputeQueue = Features-&gt;Supports(&quot;queue.compute&quot;);
+const bool CopyQueue = Features-&gt;Supports(&quot;queue.copy&quot;);
+const bool DedicatedComputeQueueFamily = Features-&gt;Supports(&quot;queue.dedicated-compute&quot;);
+const bool DedicatedCopyQueueFamily = Features-&gt;Supports(&quot;queue.dedicated-copy&quot;);
+const bool GpuQueueWaits = Features-&gt;Supports(&quot;queue.gpu-waits&quot;);
+const bool TimelineSynchronization = Features-&gt;Supports(&quot;synchronization.timeline-semaphore&quot;);
+const bool QueueFamilyOwnershipTransfer = Features-&gt;Supports(&quot;queue.family-ownership-transfer&quot;);
+const bool GraphicsQueueFamilyIndex = Device-&gt;GetQueueFamily(arda::EArdaRHIQueueType::Graphics) != arda::ArdaRHIInvalidQueueFamily;
+const bool ComputeQueueFamilyIndex = Device-&gt;GetQueueFamily(arda::EArdaRHIQueueType::Compute) != arda::ArdaRHIInvalidQueueFamily;
+const bool CopyQueueFamilyIndex = Device-&gt;GetQueueFamily(arda::EArdaRHIQueueType::Copy) != arda::ArdaRHIInvalidQueueFamily;</code></pre><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool bD3D12 = std::strcmp(BackendName, &quot;native-d3d12&quot;) == 0;
+if (bD3D12)
+{
+	FArdaRHIFeatureRequirements Requirements;
+	Requirements.Require(&quot;synchronization.timeline-semaphore&quot;);
+	Requirements.Require(&quot;queue.gpu-waits&quot;);
+	const auto Admission = Device-&gt;RequireFeatures(Requirements);
+	ASSERT_TRUE(Admission) &lt;&lt; Admission.mMessage.c_str();
+}
+if (Features-&gt;Supports(&quot;queue.copy&quot;))
+{
+	FArdaRHIBufferDesc BufferDesc;
+	BufferDesc.mUsage = EArdaRHIBufferUsage::None;
+	BufferDesc.mByteSize = sizeof(uint32_t);
+	BufferDesc.mInitialState = EArdaRHIResourceState::Common;
+	BufferDesc.mDebugName = &quot;Queue breadth source&quot;;
+	auto Source = Device-&gt;CreateBuffer(BufferDesc);
+	BufferDesc.mDebugName = &quot;Queue breadth destination&quot;;
+	auto Destination = Device-&gt;CreateBuffer(BufferDesc);
+	ASSERT_TRUE(Source);
+	ASSERT_TRUE(Destination);</code></pre><p><a href="gpu-examples.html#VerifyQueueBreadth">Complete usage and output checks: VerifyQueueBreadth</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-sparseresidency"><h2>Map reserved buffers and textures</h2><p>Reserved resources separate virtual address range from physical tile mappings. Query tile shape, packed mips and the sparse-binding queue before mapping. Unmapped regions and alias reuse need explicit lifetime policy; a budget query alone does not allocate or evict data.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool SparseBindingQueue = Features-&gt;Supports(&quot;queue.sparse-binding&quot;);
+const bool SparseBinding = Features-&gt;Supports(&quot;resource.sparse-binding&quot;);
+const bool ReservedBuffers = Features-&gt;Supports(&quot;resource.reserved-buffer&quot;);
+const bool ReservedTexture2D = Features-&gt;Supports(&quot;resource.reserved-texture-2d&quot;);
+const bool ReservedTexture3D = Features-&gt;Supports(&quot;resource.reserved-texture-3d&quot;);
+const bool AliasedSparseMappings = Features-&gt;Supports(&quot;resource.aliased-sparse-mapping&quot;);
+const bool SparseTileSize = Features-&gt;Supports(&quot;resource.sparse-tile-bytes&quot;);</code></pre><pre><code class="language-cpp">FArdaRHIBufferDesc BufferDesc;
+BufferDesc.mByteSize = Features-&gt;GetValueOr(&quot;resource.sparse-tile-bytes&quot;, 0) * 2;
+BufferDesc.mUsage = EArdaRHIBufferUsage::Raw | EArdaRHIBufferUsage::ShaderResource;
+BufferDesc.mbTiled = true;
+BufferDesc.mDebugName = &quot;Sparse parity buffer&quot;;
+auto Buffer = Device-&gt;CreateBuffer(BufferDesc);
+ASSERT_TRUE(Buffer) &lt;&lt; Buffer.mStatus.mMessage.c_str();
+auto BufferMemory = Device-&gt;GetBufferMemoryRequirements(Buffer.mValue);
+ASSERT_TRUE(BufferMemory);
+FArdaRHIHeapDesc HeapDesc;
+HeapDesc.mCapacity = eastl::max&lt;uint64_t&gt;(BufferMemory.mValue.mAlignment, Features-&gt;GetValueOr(&quot;resource.sparse-tile-bytes&quot;, 0) * 2);
+HeapDesc.mMemoryTypeBits = BufferMemory.mValue.mMemoryTypeBits;
+HeapDesc.mDebugName = &quot;Sparse parity heap&quot;;
+auto Heap = Device-&gt;CreateHeap(HeapDesc);
+ASSERT_TRUE(Heap) &lt;&lt; Heap.mStatus.mMessage.c_str();
+const uint64_t BufferTileBytes = BufferMemory.mValue.mAlignment;
+FArdaRHIBufferTileMapping BufferMapping;
+BufferMapping.mByteSize = BufferTileBytes;
+BufferMapping.mHeap = Heap.mValue;
+ASSERT_TRUE(Device-&gt;UpdateBufferTileMappings(Buffer.mValue, {BufferMapping}, EArdaRHIQueueType::Graphics));
+BufferMapping.mbCommit = false;
+BufferMapping.mHeap = {};
+ASSERT_TRUE(Device-&gt;UpdateBufferTileMappings(Buffer.mValue, {BufferMapping}, EArdaRHIQueueType::Graphics));
+ASSERT_TRUE(Device-&gt;CommitReservedResource(FArdaRHIResourceRef(Buffer.mValue.Get()),
+    BufferTileBytes,
+    EArdaRHIQueueType::Graphics));
+const uint32_t SparseExpected = 0x51A25EEDu;
+auto SparseCommands = Device-&gt;CreateCommandList(EArdaRHIQueueType::Graphics);
+ASSERT_TRUE(SparseCommands);
+ASSERT_TRUE(SparseCommands.mValue-&gt;Open());
+ASSERT_TRUE(SparseCommands.mValue-&gt;WriteBuffer(*Buffer.mValue, &amp;SparseExpected, sizeof(SparseExpected), 0));
+eastl::vector&lt;uint8_t&gt; SparseReadback;
+ASSERT_TRUE(
+    SparseCommands.mValue-&gt;CopyBufferDeviceToHost(*Buffer.mValue, SparseReadback, 0, sizeof(SparseExpected)));
+ExpectBufferState(*SparseCommands.mValue, *Buffer.mValue, EArdaRHIResourceState::CopySource);
+ASSERT_TRUE(SparseCommands.mValue-&gt;Close());
+ASSERT_TRUE(Device-&gt;ExecuteCommandList(SparseCommands.mValue));
+ASSERT_EQ(SparseReadback.size(), sizeof(SparseExpected));
+uint32_t SparseActual = 0;
+std::memcpy(&amp;SparseActual, SparseReadback.data(), sizeof(SparseActual));
+EXPECT_EQ(SparseActual, SparseExpected);
+ASSERT_TRUE(
+    Device-&gt;CommitReservedResource(FArdaRHIResourceRef(Buffer.mValue.Get()), 0, EArdaRHIQueueType::Graphics));</code></pre><p><a href="gpu-examples.html#VerifySparseResidencyAndStreamingBudget">Complete usage and output checks: VerifySparseResidencyAndStreamingBudget</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-streamingbudget"><h2>Observe and reserve a streaming budget</h2><p>Read local/nonlocal usage and budget, then request a reservation only when supported. Budget telemetry is a planning input, not a guarantee that every later allocation will succeed. Keep headroom and handle allocation failure.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool StreamingBudget = Features-&gt;Supports(&quot;memory.streaming-budget&quot;);
+const bool StreamingBudgetReservation = Features-&gt;Supports(&quot;memory.budget-reservation&quot;);</code></pre><pre><code class="language-cpp">auto Device = GetDevice();
+	ASSERT_TRUE(Device);
+	const auto Features = Device-&gt;GetFeatures();
+	ASSERT_TRUE(Features-&gt;Supports(&quot;memory.streaming-budget&quot;));
+	const auto Budget = Device-&gt;QueryStreamingBudget(true);
+	ASSERT_TRUE(Budget) &lt;&lt; Budget.mStatus.mMessage.c_str();
+	EXPECT_GT(Budget.mValue.mBudgetBytes, 0u);
+	EXPECT_TRUE(Budget.mValue.mbLocalMemory);
+	if (Features-&gt;Supports(&quot;memory.budget-reservation&quot;))
+	{
+		ASSERT_TRUE(Device-&gt;SetStreamingBudgetReservation(Budget.mValue.mCurrentReservationBytes, true));
+	}
+	EXPECT_EQ(Diagnostics.GetErrorCount(), 0u);
+}</code></pre><p><a href="gpu-examples.html#VerifyStreamingBudgetExecution">Complete usage and output checks: VerifyStreamingBudgetExecution</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-subgroup"><h2>Use subgroup arithmetic</h2><p>Use the subgroup capability and size bounds when selecting a shader variant; a subgroup size is not necessarily the number of threads in a group. The ArdaSubgroup/SubgroupCS shader is executed with a CPU-checked result.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool SubgroupOperations = Features-&gt;Supports(&quot;shader.wave-operations&quot;);
+const bool MinimumSubgroupSize = Features-&gt;Supports(&quot;shader.subgroup-min-size&quot;);
+const bool MaximumSubgroupSize = Features-&gt;Supports(&quot;shader.subgroup-max-size&quot;);</code></pre><pre><code class="language-cpp">void VerifyComputeArithmetic(const char* BackendName, const char* Artifact, const char* Entry)
+{
+	using namespace arda;
+	ShutdownBackend();
+	FArdaExtendedDiagnosticCallback Diagnostics;
+	FArdaExtendedBackendCleanup Cleanup;
+	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
+	Configuration.mBackendName = BackendName;
+	Configuration.mbEnableValidation = arda::ArdaTestValidationEnabled;
+	Configuration.mMessageCallback = &amp;Diagnostics;
+	Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
+	ASSERT_TRUE(ConfigureBackend(Configuration));
+	ARDA_REQUIRE_BACKEND() &lt;&lt; GetBackendError().c_str();
+	auto Device = GetDevice();
+	ASSERT_TRUE(Device);
+	const bool bSubgroup = std::strcmp(Entry, &quot;SubgroupCS&quot;) == 0;
+	const bool bFloat16 = std::strcmp(Entry, &quot;Float16CS&quot;) == 0;
+	auto Shader = CreateExtendedShader(*Device, BackendName, Artifact, Entry, EArdaRHIShaderStage::Compute);
+	ASSERT_TRUE(Shader);
+	FArdaRHIBufferDesc Desc;
+	Desc.mByteSize = bSubgroup ? 128 * sizeof(uint32_t) : 4 * sizeof(uint32_t);
+	Desc.mStructureStride = sizeof(uint32_t);
+	Desc.mUsage = EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::UnorderedAccess;
+	auto Output = Device-&gt;CreateBuffer(Desc);
+	ASSERT_TRUE(Output);
+	FArdaRHIBindingLayoutDesc LayoutDesc;
+	LayoutDesc.mVisibility = EArdaRHIShaderStage::Compute;
+	LayoutDesc.mItems.push_back({0, 1, EArdaRHIBindingType::StructuredBufferUAV});
+	auto Layout = Device-&gt;CreateBindingLayout(LayoutDesc);
+	ASSERT_TRUE(Layout);
+	FArdaRHIBindingSetDesc Bindings;
+	Bindings.mLayout = Layout.mValue;
+	FArdaRHIBindingItem Item;
+	Item.mType = EArdaRHIBindingType::StructuredBufferUAV;
+	Item.mResource = FArdaRHIResourceRef(Output.mValue.Get());
+	Bindings.mItems.push_back(Item);
+	auto Set = Device-&gt;CreateBindingSet(Bindings);
+	ASSERT_TRUE(Set);
+	FArdaRHIComputePipelineDesc PipelineDesc;
+	PipelineDesc.mComputeShader = Shader.mValue;
+	PipelineDesc.mBindingLayouts = {Layout.mValue};
+	auto Pipeline = Device-&gt;CreateComputePipeline(PipelineDesc);
+	ASSERT_TRUE(Pipeline) &lt;&lt; Pipeline.mStatus.mMessage.c_str();
+	auto Commands = Device-&gt;CreateCommandList(EArdaRHIQueueType::Compute);
+	ASSERT_TRUE(Commands);
+	ASSERT_TRUE(Commands.mValue-&gt;Open());
+	const uint32_t Data[] = {bFloat16 ? 0x3fc00000u : 0xff030201u, bFloat16 ? 0x40200000u : 0x04030201u, 0, 0};
+	ASSERT_TRUE(Commands.mValue-&gt;WriteBuffer(*Output.mValue, Data, sizeof(Data)));
+	ASSERT_TRUE(Commands.mValue-&gt;SetBufferState(*Output.mValue, EArdaRHIResourceState::UnorderedAccess));
+	FArdaRHIComputeState State;
+	State.mPipeline = Pipeline.mValue;
+	State.mBindings = {Set.mValue};
+	ASSERT_TRUE(Commands.mValue-&gt;SetComputeState(State));
+	Commands.mValue-&gt;Dispatch(1, 1, 1);
+	eastl::vector&lt;uint8_t&gt; Bytes;
+	ASSERT_TRUE(Commands.mValue-&gt;CopyBufferDeviceToHost(*Output.mValue, Bytes, 0, Desc.mByteSize));
+	ASSERT_TRUE(Commands.mValue-&gt;Close());
+	ASSERT_TRUE(Device-&gt;ExecuteCommandList(Commands.mValue));
+	ASSERT_TRUE(Device-&gt;WaitForIdle());
+	eastl::vector&lt;uint32_t&gt; Values(Desc.mByteSize / sizeof(uint32_t));
+	ASSERT_EQ(Bytes.size(), Desc.mByteSize);
+	std::memcpy(Values.data(), Bytes.data(), Bytes.size());
+	if (bSubgroup)
+	{
+		const auto Features = Device-&gt;GetFeatures();
+		for (uint32_t Thread = 0; Thread &lt; 64; ++Thread)
+		{
+			const uint32_t Width = Values[Thread * 2 + 1];
+			ASSERT_GE(Width, Features-&gt;GetValueOr(&quot;shader.subgroup-min-size&quot;, 0));
+			ASSERT_LE(Width, Features-&gt;GetValueOr(&quot;shader.subgroup-max-size&quot;, 0));
+			const uint32_t First = (Thread / Width) * Width;
+			const uint32_t Count = eastl::min(Width, 64u - First);
+			EXPECT_EQ(Values[Thread * 2], Count * (2 * First + Count + 1) / 2);
+		}
+	}
+	else if (bFloat16)
+	{
+		EXPECT_EQ(Values[2], 0x40700000u); // native half 1.5 * 2.5 = 3.75
+	}
+	else
+	{
+		EXPECT_EQ(Values[2], 1041u); // unsigned [1,2,3,255] . [1,2,3,4] + 7
+		EXPECT_EQ(Values[3], 7u);    // signed [1,2,3,-1] . [1,2,3,4] - 3
+	}
+	EXPECT_EQ(Diagnostics.GetErrorCount(), 0u);
+}</code></pre><p><a href="gpu-examples.html#VerifyComputeArithmetic">Complete usage and output checks: VerifyComputeArithmetic</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-float16"><h2>Select native half-precision arithmetic</h2><p>The native float16 flag describes shader arithmetic, not only half-format image storage. The ArdaFloat16/Float16CS workload checks executable arithmetic. Use a full-precision shader alternative when the flag is false.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool NativeFloat16 = Features-&gt;Supports(&quot;shader.float16&quot;);</code></pre><pre><code class="language-cpp">void VerifyComputeArithmetic(const char* BackendName, const char* Artifact, const char* Entry)
+{
+	using namespace arda;
+	ShutdownBackend();
+	FArdaExtendedDiagnosticCallback Diagnostics;
+	FArdaExtendedBackendCleanup Cleanup;
+	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
+	Configuration.mBackendName = BackendName;
+	Configuration.mbEnableValidation = arda::ArdaTestValidationEnabled;
+	Configuration.mMessageCallback = &amp;Diagnostics;
+	Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
+	ASSERT_TRUE(ConfigureBackend(Configuration));
+	ARDA_REQUIRE_BACKEND() &lt;&lt; GetBackendError().c_str();
+	auto Device = GetDevice();
+	ASSERT_TRUE(Device);
+	const bool bSubgroup = std::strcmp(Entry, &quot;SubgroupCS&quot;) == 0;
+	const bool bFloat16 = std::strcmp(Entry, &quot;Float16CS&quot;) == 0;
+	auto Shader = CreateExtendedShader(*Device, BackendName, Artifact, Entry, EArdaRHIShaderStage::Compute);
+	ASSERT_TRUE(Shader);
+	FArdaRHIBufferDesc Desc;
+	Desc.mByteSize = bSubgroup ? 128 * sizeof(uint32_t) : 4 * sizeof(uint32_t);
+	Desc.mStructureStride = sizeof(uint32_t);
+	Desc.mUsage = EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::UnorderedAccess;
+	auto Output = Device-&gt;CreateBuffer(Desc);
+	ASSERT_TRUE(Output);
+	FArdaRHIBindingLayoutDesc LayoutDesc;
+	LayoutDesc.mVisibility = EArdaRHIShaderStage::Compute;
+	LayoutDesc.mItems.push_back({0, 1, EArdaRHIBindingType::StructuredBufferUAV});
+	auto Layout = Device-&gt;CreateBindingLayout(LayoutDesc);
+	ASSERT_TRUE(Layout);
+	FArdaRHIBindingSetDesc Bindings;
+	Bindings.mLayout = Layout.mValue;
+	FArdaRHIBindingItem Item;
+	Item.mType = EArdaRHIBindingType::StructuredBufferUAV;
+	Item.mResource = FArdaRHIResourceRef(Output.mValue.Get());
+	Bindings.mItems.push_back(Item);
+	auto Set = Device-&gt;CreateBindingSet(Bindings);
+	ASSERT_TRUE(Set);
+	FArdaRHIComputePipelineDesc PipelineDesc;
+	PipelineDesc.mComputeShader = Shader.mValue;
+	PipelineDesc.mBindingLayouts = {Layout.mValue};
+	auto Pipeline = Device-&gt;CreateComputePipeline(PipelineDesc);
+	ASSERT_TRUE(Pipeline) &lt;&lt; Pipeline.mStatus.mMessage.c_str();
+	auto Commands = Device-&gt;CreateCommandList(EArdaRHIQueueType::Compute);
+	ASSERT_TRUE(Commands);
+	ASSERT_TRUE(Commands.mValue-&gt;Open());
+	const uint32_t Data[] = {bFloat16 ? 0x3fc00000u : 0xff030201u, bFloat16 ? 0x40200000u : 0x04030201u, 0, 0};
+	ASSERT_TRUE(Commands.mValue-&gt;WriteBuffer(*Output.mValue, Data, sizeof(Data)));
+	ASSERT_TRUE(Commands.mValue-&gt;SetBufferState(*Output.mValue, EArdaRHIResourceState::UnorderedAccess));
+	FArdaRHIComputeState State;
+	State.mPipeline = Pipeline.mValue;
+	State.mBindings = {Set.mValue};
+	ASSERT_TRUE(Commands.mValue-&gt;SetComputeState(State));
+	Commands.mValue-&gt;Dispatch(1, 1, 1);
+	eastl::vector&lt;uint8_t&gt; Bytes;
+	ASSERT_TRUE(Commands.mValue-&gt;CopyBufferDeviceToHost(*Output.mValue, Bytes, 0, Desc.mByteSize));
+	ASSERT_TRUE(Commands.mValue-&gt;Close());
+	ASSERT_TRUE(Device-&gt;ExecuteCommandList(Commands.mValue));
+	ASSERT_TRUE(Device-&gt;WaitForIdle());
+	eastl::vector&lt;uint32_t&gt; Values(Desc.mByteSize / sizeof(uint32_t));
+	ASSERT_EQ(Bytes.size(), Desc.mByteSize);
+	std::memcpy(Values.data(), Bytes.data(), Bytes.size());
+	if (bSubgroup)
+	{
+		const auto Features = Device-&gt;GetFeatures();
+		for (uint32_t Thread = 0; Thread &lt; 64; ++Thread)
+		{
+			const uint32_t Width = Values[Thread * 2 + 1];
+			ASSERT_GE(Width, Features-&gt;GetValueOr(&quot;shader.subgroup-min-size&quot;, 0));
+			ASSERT_LE(Width, Features-&gt;GetValueOr(&quot;shader.subgroup-max-size&quot;, 0));
+			const uint32_t First = (Thread / Width) * Width;
+			const uint32_t Count = eastl::min(Width, 64u - First);
+			EXPECT_EQ(Values[Thread * 2], Count * (2 * First + Count + 1) / 2);
+		}
+	}
+	else if (bFloat16)
+	{
+		EXPECT_EQ(Values[2], 0x40700000u); // native half 1.5 * 2.5 = 3.75
+	}
+	else
+	{
+		EXPECT_EQ(Values[2], 1041u); // unsigned [1,2,3,255] . [1,2,3,4] + 7
+		EXPECT_EQ(Values[3], 7u);    // signed [1,2,3,-1] . [1,2,3,4] - 3
+	}
+	EXPECT_EQ(Diagnostics.GetErrorCount(), 0u);
+}</code></pre><p><a href="gpu-examples.html#VerifyComputeArithmetic">Complete usage and output checks: VerifyComputeArithmetic</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-int8"><h2>Select packed integer dot products</h2><p>The native int8 flag covers packed signed/unsigned 8-bit dot products with a 32-bit accumulator. It does not advertise arbitrary 8-bit scalar instructions. The ArdaInt8/Int8CS workload checks the packed result against a CPU oracle.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool NativeInt8 = Features-&gt;Supports(&quot;shader.integer-dot-product&quot;);</code></pre><pre><code class="language-cpp">void VerifyComputeArithmetic(const char* BackendName, const char* Artifact, const char* Entry)
+{
+	using namespace arda;
+	ShutdownBackend();
+	FArdaExtendedDiagnosticCallback Diagnostics;
+	FArdaExtendedBackendCleanup Cleanup;
+	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
+	Configuration.mBackendName = BackendName;
+	Configuration.mbEnableValidation = arda::ArdaTestValidationEnabled;
+	Configuration.mMessageCallback = &amp;Diagnostics;
+	Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
+	ASSERT_TRUE(ConfigureBackend(Configuration));
+	ARDA_REQUIRE_BACKEND() &lt;&lt; GetBackendError().c_str();
+	auto Device = GetDevice();
+	ASSERT_TRUE(Device);
+	const bool bSubgroup = std::strcmp(Entry, &quot;SubgroupCS&quot;) == 0;
+	const bool bFloat16 = std::strcmp(Entry, &quot;Float16CS&quot;) == 0;
+	auto Shader = CreateExtendedShader(*Device, BackendName, Artifact, Entry, EArdaRHIShaderStage::Compute);
+	ASSERT_TRUE(Shader);
+	FArdaRHIBufferDesc Desc;
+	Desc.mByteSize = bSubgroup ? 128 * sizeof(uint32_t) : 4 * sizeof(uint32_t);
+	Desc.mStructureStride = sizeof(uint32_t);
+	Desc.mUsage = EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::UnorderedAccess;
+	auto Output = Device-&gt;CreateBuffer(Desc);
+	ASSERT_TRUE(Output);
+	FArdaRHIBindingLayoutDesc LayoutDesc;
+	LayoutDesc.mVisibility = EArdaRHIShaderStage::Compute;
+	LayoutDesc.mItems.push_back({0, 1, EArdaRHIBindingType::StructuredBufferUAV});
+	auto Layout = Device-&gt;CreateBindingLayout(LayoutDesc);
+	ASSERT_TRUE(Layout);
+	FArdaRHIBindingSetDesc Bindings;
+	Bindings.mLayout = Layout.mValue;
+	FArdaRHIBindingItem Item;
+	Item.mType = EArdaRHIBindingType::StructuredBufferUAV;
+	Item.mResource = FArdaRHIResourceRef(Output.mValue.Get());
+	Bindings.mItems.push_back(Item);
+	auto Set = Device-&gt;CreateBindingSet(Bindings);
+	ASSERT_TRUE(Set);
+	FArdaRHIComputePipelineDesc PipelineDesc;
+	PipelineDesc.mComputeShader = Shader.mValue;
+	PipelineDesc.mBindingLayouts = {Layout.mValue};
+	auto Pipeline = Device-&gt;CreateComputePipeline(PipelineDesc);
+	ASSERT_TRUE(Pipeline) &lt;&lt; Pipeline.mStatus.mMessage.c_str();
+	auto Commands = Device-&gt;CreateCommandList(EArdaRHIQueueType::Compute);
+	ASSERT_TRUE(Commands);
+	ASSERT_TRUE(Commands.mValue-&gt;Open());
+	const uint32_t Data[] = {bFloat16 ? 0x3fc00000u : 0xff030201u, bFloat16 ? 0x40200000u : 0x04030201u, 0, 0};
+	ASSERT_TRUE(Commands.mValue-&gt;WriteBuffer(*Output.mValue, Data, sizeof(Data)));
+	ASSERT_TRUE(Commands.mValue-&gt;SetBufferState(*Output.mValue, EArdaRHIResourceState::UnorderedAccess));
+	FArdaRHIComputeState State;
+	State.mPipeline = Pipeline.mValue;
+	State.mBindings = {Set.mValue};
+	ASSERT_TRUE(Commands.mValue-&gt;SetComputeState(State));
+	Commands.mValue-&gt;Dispatch(1, 1, 1);
+	eastl::vector&lt;uint8_t&gt; Bytes;
+	ASSERT_TRUE(Commands.mValue-&gt;CopyBufferDeviceToHost(*Output.mValue, Bytes, 0, Desc.mByteSize));
+	ASSERT_TRUE(Commands.mValue-&gt;Close());
+	ASSERT_TRUE(Device-&gt;ExecuteCommandList(Commands.mValue));
+	ASSERT_TRUE(Device-&gt;WaitForIdle());
+	eastl::vector&lt;uint32_t&gt; Values(Desc.mByteSize / sizeof(uint32_t));
+	ASSERT_EQ(Bytes.size(), Desc.mByteSize);
+	std::memcpy(Values.data(), Bytes.data(), Bytes.size());
+	if (bSubgroup)
+	{
+		const auto Features = Device-&gt;GetFeatures();
+		for (uint32_t Thread = 0; Thread &lt; 64; ++Thread)
+		{
+			const uint32_t Width = Values[Thread * 2 + 1];
+			ASSERT_GE(Width, Features-&gt;GetValueOr(&quot;shader.subgroup-min-size&quot;, 0));
+			ASSERT_LE(Width, Features-&gt;GetValueOr(&quot;shader.subgroup-max-size&quot;, 0));
+			const uint32_t First = (Thread / Width) * Width;
+			const uint32_t Count = eastl::min(Width, 64u - First);
+			EXPECT_EQ(Values[Thread * 2], Count * (2 * First + Count + 1) / 2);
+		}
+	}
+	else if (bFloat16)
+	{
+		EXPECT_EQ(Values[2], 0x40700000u); // native half 1.5 * 2.5 = 3.75
+	}
+	else
+	{
+		EXPECT_EQ(Values[2], 1041u); // unsigned [1,2,3,255] . [1,2,3,4] + 7
+		EXPECT_EQ(Values[3], 7u);    // signed [1,2,3,-1] . [1,2,3,4] - 3
+	}
+	EXPECT_EQ(Diagnostics.GetErrorCount(), 0u);
+}</code></pre><p><a href="gpu-examples.html#VerifyComputeArithmetic">Complete usage and output checks: VerifyComputeArithmetic</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-instancebuffer"><h2>Build a TLAS from instance data</h2><p>The instance-buffer branch creates native-compatible instance records before building the TLAS. Distinguish GPU-provided instance data from indirect ray dispatch; they have different argument layouts and capability gates.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool BufferDeviceAddress = Features-&gt;Supports(&quot;resource.buffer-device-address&quot;);</code></pre><pre><code class="language-cpp">// Keep the world-space hit/miss oracle fixed while exercising an asymmetric
+// affine matrix at the Eigen-to-native TLAS instance boundary. Incorrect
+// column-major serialization leaves the triangle away from the hit ray.
+FArdaAffineTransform3f ObjectToWorld = FArdaAffineTransform3f::Identity();
+ObjectToWorld.matrix() &lt;&lt; 2.f, 0.25f, 0.5f, 7.f, -0.5f, 1.5f, 0.25f, -3.f, 0.125f, -0.25f, 0.75f, 2.f, 0.f, 0.f,
+    0.f, 1.f;
+const FArdaAffineTransform3f WorldToObject = ObjectToWorld.inverse();
+const FArdaVector3f WorldVertices[] = {{-1.f, -1.f, 0.f}, {0.f, 1.f, 0.f}, {1.f, -1.f, 0.f}};
+float Vertices[9];
+for (size_t Index = 0; Index &lt; 3; ++Index)
+{
+	const FArdaVector3f Position = WorldToObject * WorldVertices[Index];
+	std::memcpy(Vertices + Index * 3, Position.data(), sizeof(float) * 3);
+}
+FArdaRHIBufferDesc VertexDesc;
+VertexDesc.mByteSize = sizeof(Vertices);
+VertexDesc.mUsage = EArdaRHIBufferUsage::Vertex | EArdaRHIBufferUsage::AccelStructBuildInput;
+VertexDesc.mCpuAccess = EArdaRHICpuAccess::Write;
+VertexDesc.mInitialState = EArdaRHIResourceState::AccelStructBuildInput;
+VertexDesc.mDebugName = &quot;Known-result ray-scene vertices&quot;;
+auto VertexBuffer = Device-&gt;CreateBuffer(VertexDesc);
+ASSERT_TRUE(VertexBuffer) &lt;&lt; VertexBuffer.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifyRayTracingSceneHitGroupsLocalArgumentsAndIndirect">Complete usage and output checks: VerifyRayTracingSceneHitGroupsLocalArgumentsAndIndirect</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-meshshader"><h2>Rasterize mesh-shader output</h2><p>Admit a meshlet pipeline only when the mesh tier qualifies. Attachment formats and sample count still obey ordinary raster compatibility. The workload verifies actual pixels, including the optional mesh-bundle path.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool MeshShaders = Features-&gt;Supports(&quot;shader.mesh&quot;);
+const bool TaskShaders = Features-&gt;Supports(&quot;shader.task&quot;);
+const bool MeshShaderTier = Features-&gt;Supports(&quot;shader.mesh-tier&quot;);</code></pre><pre><code class="language-cpp">FArdaRHIMeshletPipelineDesc PipelineDesc;
+PipelineDesc.mDebugName = &quot;Mesh pipeline conformance&quot;;
+PipelineDesc.mMeshShader = MeshShader.mValue;
+PipelineDesc.mPixelShader = PixelShader.mValue;
+PipelineDesc.mColorFormats.push_back(EArdaRHIFormat::RGBA8UNorm);
+PipelineDesc.mRasterState.mCullMode = EArdaRHICullMode::None;
+PipelineDesc.mDepthStencilState.mbDepthTest = false;
+PipelineDesc.mDepthStencilState.mbDepthWrite = false;
+FArdaRHIDescriptorTableRef ColorTable;
+FArdaRHIBufferRef Colors;
+if (bBundle)
+{
+	FArdaRHIBindlessLayoutDesc LayoutDesc;
+	LayoutDesc.mVisibility = EArdaRHIShaderStage::Pixel;
+	LayoutDesc.mMaxCapacity = 1;
+	LayoutDesc.mRegisterSpaces.push_back({0, 1, EArdaRHIBindingType::StructuredBufferSRV});
+	auto Layout = Device-&gt;CreateBindlessLayout(LayoutDesc);
+	ASSERT_TRUE(Layout);
+	PipelineDesc.mBindingLayouts.push_back(Layout.mValue);
+	auto Table = Device-&gt;CreateDescriptorTable(Layout.mValue);
+	ASSERT_TRUE(Table);
+	ColorTable = Table.mValue;
+	FArdaRHIBufferDesc BufferDesc;
+	BufferDesc.mByteSize = sizeof(float) * 4;
+	BufferDesc.mStructureStride = sizeof(float) * 4;
+	BufferDesc.mUsage = EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::ShaderResource;
+	auto Buffer = Device-&gt;CreateBuffer(BufferDesc);
+	ASSERT_TRUE(Buffer);
+	Colors = Buffer.mValue;
+	FArdaRHIBindingItem Item;
+	Item.mType = EArdaRHIBindingType::StructuredBufferSRV;
+	Item.mResource = FArdaRHIResourceRef(Colors.Get());
+	ASSERT_TRUE(Device-&gt;WriteDescriptorTable(ColorTable, Item));
+}
+auto Pipeline = Device-&gt;CreateMeshletPipeline(PipelineDesc);
+if (!Device-&gt;GetFeatures()-&gt;Supports(&quot;shader.mesh&quot;))
+{
+	EXPECT_FALSE(Pipeline);
+	EXPECT_EQ(Pipeline.mStatus.mCode, EArdaRHIResult::Unsupported);
+	return;
+}
+ASSERT_TRUE(Pipeline) &lt;&lt; Pipeline.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifyMeshPipelineCapabilityAndExecution">Complete usage and output checks: VerifyMeshPipelineCapabilityAndExecution</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-workgraph"><h2>Dispatch a D3D12 work graph</h2><p>The checked-in native work-graph implementation is D3D12 compute-node execution. Vulkan and unsupported D3D12 tiers return Unsupported. Entry-record layout comes from the compiled node library; a shader bundle can provide an application-chosen alternative.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool WorkGraphs = Features-&gt;Supports(&quot;work-graph.dispatch&quot;);
+const bool WorkGraphTier = Features-&gt;Supports(&quot;work-graph.tier&quot;);</code></pre><pre><code class="language-cpp">auto Shader = CreateExtendedShader(*Device,
+    &quot;native-d3d12&quot;,
+    &quot;ArdaWorkGraphTest&quot;,
+    &quot;WorkGraphMain&quot;,
+    EArdaRHIShaderStage::WorkGraph);
+ASSERT_TRUE(Shader) &lt;&lt; Shader.mStatus.mMessage.c_str();
+FArdaRHIBindingLayoutDesc LayoutDesc;
+LayoutDesc.mVisibility = EArdaRHIShaderStage::WorkGraph;
+LayoutDesc.mItems.push_back({0, 1, EArdaRHIBindingType::StructuredBufferUAV});
+auto Layout = Device-&gt;CreateBindingLayout(LayoutDesc);
+ASSERT_TRUE(Layout) &lt;&lt; Layout.mStatus.mMessage.c_str();
+FArdaRHIWorkGraphPipelineDesc PipelineDesc;
+PipelineDesc.mProgramName = &quot;ArdaWorkGraphProgram&quot;;
+PipelineDesc.mEntryPoint = &quot;WorkGraphMain&quot;;
+PipelineDesc.mShaders.push_back(Shader.mValue);
+PipelineDesc.mGlobalBindingLayouts.push_back(Layout.mValue);
+PipelineDesc.mMaxInputRecords = 4;
+PipelineDesc.mDebugName = &quot;Native D3D12 work graph&quot;;
+auto Pipeline = Device-&gt;CreateWorkGraphPipeline(PipelineDesc);
+ASSERT_TRUE(Pipeline) &lt;&lt; Pipeline.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifyD3D12WorkGraphExecution">Complete usage and output checks: VerifyD3D12WorkGraphExecution</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-samplerfeedback"><h2>Decode native sampler feedback</h2><p>The D3D12 path pairs a feedback map with a texture and supports the qualified tier's addressing/view restrictions. Run both minimum-mip and mip-region-used variants. Vulkan currently reports this feature unavailable.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool SamplerFeedback = Features-&gt;Supports(&quot;sampler.feedback&quot;);
+const bool SamplerFeedbackTier = Features-&gt;Supports(&quot;sampler.feedback-tier&quot;);</code></pre><pre><code class="language-cpp">FArdaRHITextureDesc PairedDesc;
+PairedDesc.mDebugName = &quot;Sampler feedback paired texture&quot;;
+PairedDesc.mWidth = 512;
+PairedDesc.mHeight = 512;
+PairedDesc.mMipLevels = 10;
+PairedDesc.mFormat = EArdaRHIFormat::RGBA8UNorm;
+PairedDesc.mUsage = EArdaRHITextureUsage::ShaderResource;
+PairedDesc.mbTiled = false;
+PairedDesc.mInitialState = EArdaRHIResourceState::Common;
+auto Paired = Device-&gt;CreateTexture(PairedDesc);
+ASSERT_TRUE(Paired) &lt;&lt; Paired.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifySamplerFeedbackStateParity">Complete usage and output checks: VerifySamplerFeedbackStateParity</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-shaderbundle"><h2>Dispatch a shader bundle</h2><p>A bundle batches explicitly declared dispatch records. It is useful without native work graphs and uses its own support query. The sample checks execution and output rather than only successful creation.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool ShaderBundleDispatch = Features-&gt;Supports(&quot;shader.bundle-dispatch&quot;);</code></pre><pre><code class="language-cpp">auto Shader = CreateExtendedComputeShader(*Device, BackendName);
+ASSERT_TRUE(Shader) &lt;&lt; Shader.mStatus.mMessage.c_str();
+FArdaRHIBindingLayoutDesc LayoutDesc;
+LayoutDesc.mVisibility = EArdaRHIShaderStage::Compute;
+LayoutDesc.mItems.push_back({0, 1, EArdaRHIBindingType::StructuredBufferUAV});
+auto Layout = Device-&gt;CreateBindingLayout(LayoutDesc);
+ASSERT_TRUE(Layout) &lt;&lt; Layout.mStatus.mMessage.c_str();
+FArdaRHIComputePipelineDesc PipelineDesc;
+PipelineDesc.mComputeShader = Shader.mValue;
+PipelineDesc.mBindingLayouts.push_back(Layout.mValue);
+auto Pipeline = Device-&gt;CreateComputePipeline(PipelineDesc);
+ASSERT_TRUE(Pipeline) &lt;&lt; Pipeline.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifyShaderBundleExecution">Complete usage and output checks: VerifyShaderBundleExecution</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-custompresent"><h2>Integrate a custom presentation callback</h2><p>The callback can consume the acquired back buffer and choose whether native Present is needed. Its callback storage and image references must outlive use. Both native APIs have Windows examples; resize and repeated present are validated.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool CustomPresent = Features-&gt;Supports(&quot;presentation.custom-present&quot;);</code></pre><pre><code class="language-cpp">void VerifyD3D12CustomPresentExecution()
+{
+	using namespace arda;
+
+	ShutdownBackend();
+	FArdaExtendedBackendCleanup Cleanup;
+	FArdaWin32TestSurface Surface;
+	ASSERT_TRUE(Surface.IsValid());
+
+	FArdaExtendedDiagnosticCallback Diagnostics;
+	IArdaBackendModule* Module = FindBackendModule(&quot;native-d3d12&quot;);
+	ASSERT_NE(Module, nullptr);
+	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
+	Configuration.mBackendName = Module-&gt;GetDescriptor().mName;
+	Configuration.mbEnableValidation = arda::ArdaTestValidationEnabled;
+	Configuration.mMessageCallback = &amp;Diagnostics;
+	Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
+	ASSERT_TRUE(ConfigureBackend(Configuration));
+
+	eastl::unique_ptr&lt;IArdaSwapChain&gt; SwapChain;
+	const EArdaInitializeResult Result = InitializeBackendForPresentation(Surface, 16, 16, SwapChain);
+	if (Result == EArdaInitializeResult::ValidationUnavailable)
+	{
+		GTEST_SKIP() &lt;&lt; GetBackendError().c_str();
+	}
+	ASSERT_EQ(Result, EArdaInitializeResult::Success) &lt;&lt; GetBackendError().c_str();
+	ASSERT_TRUE(SwapChain);
+	ASSERT_EQ(SwapChain-&gt;GetWidth(), 16u);
+	ASSERT_EQ(SwapChain-&gt;GetHeight(), 16u);
+
+	FArdaRHIDeviceRef Device = GetDevice();
+	ASSERT_TRUE(Device);
+	const FArdaRHIStatus Support = Device-&gt;QueryCustomPresentSupport();
+	ASSERT_TRUE(Support) &lt;&lt; Support.mMessage.c_str();
+
+	auto Tracker = eastl::make_shared&lt;FArdaCustomPresentTracker&gt;();
+	SwapChain-&gt;SetCustomPresent(Tracker);
+	ASSERT_EQ(SwapChain-&gt;GetCustomPresent().get(), Tracker.get());
+	EXPECT_EQ(Tracker-&gt;mResizeCount, 1u);
+	EXPECT_EQ(Tracker-&gt;mWidth, 16u);
+	EXPECT_EQ(Tracker-&gt;mHeight, 16u);
+
+	FArdaRHIFramebufferRef Framebuffer;
+	ASSERT_TRUE(SwapChain-&gt;AcquireFrame(Framebuffer));
+	ASSERT_TRUE(Framebuffer);
+	SwapChain-&gt;PrepareSubmit();
+	ASSERT_TRUE(SwapChain-&gt;Present()) &lt;&lt; SwapChain-&gt;GetError().c_str();
+	EXPECT_EQ(Tracker-&gt;mPresentCount, 1u);
+	EXPECT_EQ(Tracker-&gt;mPostPresentCount, 1u);
+	EXPECT_TRUE(static_cast&lt;bool&gt;(Tracker-&gt;mBackBuffer));
+
+	Framebuffer = nullptr;
+	ASSERT_TRUE(SwapChain-&gt;Resize(24, 20)) &lt;&lt; SwapChain-&gt;GetError().c_str();
+	EXPECT_EQ(Tracker-&gt;mResizeCount, 2u);
+	EXPECT_EQ(Tracker-&gt;mWidth, 24u);
+	EXPECT_EQ(Tracker-&gt;mHeight, 20u);
+	ASSERT_TRUE(SwapChain-&gt;AcquireFrame(Framebuffer));
+	ASSERT_TRUE(SwapChain-&gt;Present()) &lt;&lt; SwapChain-&gt;GetError().c_str();
+	EXPECT_EQ(Tracker-&gt;mPresentCount, 2u);
+	EXPECT_EQ(Tracker-&gt;mPostPresentCount, 2u);
+
+	SwapChain-&gt;SetCustomPresent({});
+	EXPECT_FALSE(SwapChain-&gt;GetCustomPresent());
+	SwapChain-&gt;WaitForIdle();
+	SwapChain.reset();
+	ShutdownBackend();
+	EXPECT_EQ(Diagnostics.GetErrorCount(), 0u);
+}</code></pre><p><a href="gpu-examples.html#VerifyD3D12CustomPresentExecution">Complete usage and output checks: VerifyD3D12CustomPresentExecution</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-contract"><h2>Unsupported raster policy</h2><p>These portable flags currently remain false: no executable variable-rate or conservative-raster path is advertised. Query the flag and select an ordinary raster pipeline. A true flag without a workload is deliberately a conformance failure.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool ConservativeRasterization = Features-&gt;Supports(&quot;rendering.conservative-rasterization&quot;);
+const bool VariableRateShading = Features-&gt;Supports(&quot;rendering.variable-rate-shading&quot;);</code></pre><pre><code class="language-cpp">if (!ConservativeRasterization || !VariableRateShading) {
+    // Use the ordinary raster pipeline.
+}</code></pre><p><a href="gpu-examples.html#VerifyCapabilityInvariants">Complete usage and output checks: VerifyCapabilityInvariants</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-heapaliasing"><h2>Reuse explicit GPU memory</h2><p>Virtual resources are created before their memory is bound. Size and alignment come from native memory requirements, not guessed format sizes. An alias barrier changes which overlapping resource is valid; queue/fence ordering must ensure the previous user's lifetime has ended.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool VirtualResources = Features-&gt;Supports(&quot;resource.virtual&quot;);
+const bool ExplicitHeaps = Features-&gt;Supports(&quot;memory.explicit-heap&quot;);
+const bool HeapCapacityAlignment = Features-&gt;Supports(&quot;memory.heap-capacity-alignment&quot;);
+const bool AliasingBarriers = Features-&gt;Supports(&quot;synchronization.aliasing-barrier&quot;);</code></pre><pre><code class="language-cpp">FArdaRHIBufferDesc BufferDesc;
+BufferDesc.mDebugName = &quot;Explicit heap alias A&quot;;
+BufferDesc.mByteSize = 256;
+BufferDesc.mStructureStride = sizeof(uint32_t);
+BufferDesc.mUsage = EArdaRHIBufferUsage::Structured | EArdaRHIBufferUsage::ShaderResource |
+    EArdaRHIBufferUsage::UnorderedAccess;
+BufferDesc.mInitialState = EArdaRHIResourceState::Common;
+BufferDesc.mbVirtual = true;
+auto First = Device-&gt;CreateBuffer(BufferDesc);
+BufferDesc.mDebugName = &quot;Explicit heap alias B&quot;;
+auto Second = Device-&gt;CreateBuffer(BufferDesc);
+ASSERT_TRUE(First);
+ASSERT_TRUE(Second);
+auto FirstRequirements = Device-&gt;GetBufferMemoryRequirements(First.mValue);
+auto SecondRequirements = Device-&gt;GetBufferMemoryRequirements(Second.mValue);
+ASSERT_TRUE(FirstRequirements);
+ASSERT_TRUE(SecondRequirements);
+EXPECT_GT(FirstRequirements.mValue.mSize, 0u);
+EXPECT_GT(FirstRequirements.mValue.mAlignment, 0u);
+EXPECT_EQ(FirstRequirements.mValue.mSize, SecondRequirements.mValue.mSize);
+EXPECT_EQ(FirstRequirements.mValue.mAlignment, SecondRequirements.mValue.mAlignment);</code></pre><p><a href="gpu-examples.html#VerifyExplicitHeapAliasing">Complete usage and output checks: VerifyExplicitHeapAliasing</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-extendedcommands"><h2>Copy, stage, transition and dispatch indirectly</h2><p>Copies preserve image subresource identity and native pitch. Explicit/split transitions require paired begin/end semantics, and indirect buffers must contain the API's argument layout. The workload uploads known bytes, records the operations and validates state and readback.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool StagingTextures = Features-&gt;Supports(&quot;texture.staging&quot;);
+const bool TextureCopies = Features-&gt;Supports(&quot;texture.copy&quot;);
+const bool ExplicitTransitions = Features-&gt;Supports(&quot;synchronization.explicit-transition&quot;);
+const bool SplitTransitions = Features-&gt;Supports(&quot;synchronization.split-transition&quot;);
+const bool IndirectCommands = Features-&gt;Supports(&quot;command.indirect&quot;);</code></pre><pre><code class="language-cpp">FArdaRHITextureDesc TextureDesc;
+TextureDesc.mDebugName = &quot;Extended copy source&quot;;
+TextureDesc.mWidth = 4;
+TextureDesc.mHeight = 4;
+TextureDesc.mFormat = EArdaRHIFormat::RGBA8UNorm;
+TextureDesc.mUsage = EArdaRHITextureUsage::ShaderResource | EArdaRHITextureUsage::UnorderedAccess;
+TextureDesc.mInitialState = EArdaRHIResourceState::Common;
+auto Source = Device-&gt;CreateTexture(TextureDesc);
+TextureDesc.mDebugName = &quot;Extended copy destination&quot;;
+auto Destination = Device-&gt;CreateTexture(TextureDesc);
+ASSERT_TRUE(Source);
+ASSERT_TRUE(Destination);</code></pre><p><a href="gpu-examples.html#VerifyExtendedCommands">Complete usage and output checks: VerifyExtendedCommands</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-geometryshader"><h2>Generate geometry before rasterization</h2><p>Require geometry shaders and supply mGeometryShader in the graphics pipeline. The executable probe renders a full-screen triangle: its geometry stage changes the vertex color from red to green, and every readback pixel must be green. A successful vertex/pixel pipeline alone does not qualify this feature.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool GeometryShaders = Features-&gt;Supports(&quot;shader.geometry&quot;);</code></pre><pre><code class="language-cpp">auto Vertex = CreateExtendedShader(*Device,
+    BackendName,
+    &quot;ArdaRasterStageVS&quot;,
+    &quot;RasterStageVS&quot;,
+    EArdaRHIShaderStage::Vertex);
+auto Pixel = CreateExtendedShader(*Device,
+    BackendName,
+    &quot;ArdaRasterStagePS&quot;,
+    &quot;RasterStagePS&quot;,
+    EArdaRHIShaderStage::Pixel);
+ASSERT_TRUE(Vertex) &lt;&lt; Vertex.mStatus.mMessage.c_str();
+ASSERT_TRUE(Pixel) &lt;&lt; Pixel.mStatus.mMessage.c_str();
+FArdaRHIGraphicsPipelineDesc PipelineDesc;
+PipelineDesc.mDebugName =
+    bTessellation ? &quot;Hull/domain capability conformance&quot; : &quot;Geometry capability conformance&quot;;
+PipelineDesc.mVertexShader = Vertex.mValue;
+PipelineDesc.mPixelShader = Pixel.mValue;
+PipelineDesc.mColorFormats = {EArdaRHIFormat::RGBA8UNorm};
+PipelineDesc.mRasterState.mCullMode = EArdaRHICullMode::None;
+PipelineDesc.mDepthStencilState.mbDepthTest = false;
+PipelineDesc.mDepthStencilState.mbDepthWrite = false;
+if (bTessellation)
+{
+	auto Hull = CreateExtendedShader(*Device,
+	    BackendName,
+	    &quot;ArdaRasterStageHS&quot;,
+	    &quot;RasterStageHS&quot;,
+	    EArdaRHIShaderStage::Hull);
+	auto Domain = CreateExtendedShader(*Device,
+	    BackendName,
+	    &quot;ArdaRasterStageDS&quot;,
+	    &quot;RasterStageDS&quot;,
+	    EArdaRHIShaderStage::Domain);
+	ASSERT_TRUE(Hull) &lt;&lt; Hull.mStatus.mMessage.c_str();
+	ASSERT_TRUE(Domain) &lt;&lt; Domain.mStatus.mMessage.c_str();
+	PipelineDesc.mHullShader = Hull.mValue;
+	PipelineDesc.mDomainShader = Domain.mValue;
+	PipelineDesc.mTopology = EArdaRHIPrimitiveTopology::PatchList;
+	PipelineDesc.mPatchControlPoints = 3;
+}
+else if (!bIndirectFirstInstance)
+{
+	auto Geometry = CreateExtendedShader(*Device,
+	    BackendName,
+	    &quot;ArdaRasterStageGS&quot;,
+	    &quot;RasterStageGS&quot;,
+	    EArdaRHIShaderStage::Geometry);
+	ASSERT_TRUE(Geometry) &lt;&lt; Geometry.mStatus.mMessage.c_str();
+	PipelineDesc.mGeometryShader = Geometry.mValue;
+}
+auto Pipeline = Device-&gt;CreateGraphicsPipeline(PipelineDesc);
+ASSERT_TRUE(Pipeline) &lt;&lt; Pipeline.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifyRasterStageCapabilityAndExecution">Complete usage and output checks: VerifyRasterStageCapabilityAndExecution</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-tessellationshaders"><h2>Evaluate tessellated patches</h2><p>Require tessellation shaders, provide both hull and domain stages, and use PatchList topology with matching mPatchControlPoints. The probe tessellates a three-control-point patch; its hull stage supplies green and its domain stage adds blue. Every readback pixel must be cyan, proving the selected stages execute.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool TessellationShaders = Features-&gt;Supports(&quot;shader.tessellation&quot;);</code></pre><pre><code class="language-cpp">auto Vertex = CreateExtendedShader(*Device,
+    BackendName,
+    &quot;ArdaRasterStageVS&quot;,
+    &quot;RasterStageVS&quot;,
+    EArdaRHIShaderStage::Vertex);
+auto Pixel = CreateExtendedShader(*Device,
+    BackendName,
+    &quot;ArdaRasterStagePS&quot;,
+    &quot;RasterStagePS&quot;,
+    EArdaRHIShaderStage::Pixel);
+ASSERT_TRUE(Vertex) &lt;&lt; Vertex.mStatus.mMessage.c_str();
+ASSERT_TRUE(Pixel) &lt;&lt; Pixel.mStatus.mMessage.c_str();
+FArdaRHIGraphicsPipelineDesc PipelineDesc;
+PipelineDesc.mDebugName =
+    bTessellation ? &quot;Hull/domain capability conformance&quot; : &quot;Geometry capability conformance&quot;;
+PipelineDesc.mVertexShader = Vertex.mValue;
+PipelineDesc.mPixelShader = Pixel.mValue;
+PipelineDesc.mColorFormats = {EArdaRHIFormat::RGBA8UNorm};
+PipelineDesc.mRasterState.mCullMode = EArdaRHICullMode::None;
+PipelineDesc.mDepthStencilState.mbDepthTest = false;
+PipelineDesc.mDepthStencilState.mbDepthWrite = false;
+if (bTessellation)
+{
+	auto Hull = CreateExtendedShader(*Device,
+	    BackendName,
+	    &quot;ArdaRasterStageHS&quot;,
+	    &quot;RasterStageHS&quot;,
+	    EArdaRHIShaderStage::Hull);
+	auto Domain = CreateExtendedShader(*Device,
+	    BackendName,
+	    &quot;ArdaRasterStageDS&quot;,
+	    &quot;RasterStageDS&quot;,
+	    EArdaRHIShaderStage::Domain);
+	ASSERT_TRUE(Hull) &lt;&lt; Hull.mStatus.mMessage.c_str();
+	ASSERT_TRUE(Domain) &lt;&lt; Domain.mStatus.mMessage.c_str();
+	PipelineDesc.mHullShader = Hull.mValue;
+	PipelineDesc.mDomainShader = Domain.mValue;
+	PipelineDesc.mTopology = EArdaRHIPrimitiveTopology::PatchList;
+	PipelineDesc.mPatchControlPoints = 3;
+}
+else if (!bIndirectFirstInstance)
+{
+	auto Geometry = CreateExtendedShader(*Device,
+	    BackendName,
+	    &quot;ArdaRasterStageGS&quot;,
+	    &quot;RasterStageGS&quot;,
+	    EArdaRHIShaderStage::Geometry);
+	ASSERT_TRUE(Geometry) &lt;&lt; Geometry.mStatus.mMessage.c_str();
+	PipelineDesc.mGeometryShader = Geometry.mValue;
+}
+auto Pipeline = Device-&gt;CreateGraphicsPipeline(PipelineDesc);
+ASSERT_TRUE(Pipeline) &lt;&lt; Pipeline.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifyRasterStageCapabilityAndExecution">Complete usage and output checks: VerifyRasterStageCapabilityAndExecution</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-vertexstorage"><h2>Write storage from a vertex shader</h2><p>Require mbVertexShaderStoresAndAtomics before using vertex-stage UAV stores or atomics. The probe exposes a structured buffer UAV only to the vertex shader, draws three vertices, and reads back both the atomic invocation counter and each written record. Storage capability does not remove resource-state or completion requirements.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool VertexShaderStoresAndAtomics = Features-&gt;Supports(&quot;shader.vertex-stores-and-atomics&quot;);</code></pre><pre><code class="language-cpp">auto Vertex = CreateExtendedShader(*Device,
+    BackendName,
+    bPixelStage ? &quot;ArdaRasterStageVS&quot; : &quot;ArdaRasterStorageVS&quot;,
+    bPixelStage ? &quot;RasterStageVS&quot; : &quot;RasterStorageVS&quot;,
+    EArdaRHIShaderStage::Vertex);
+auto Pixel = CreateExtendedShader(*Device,
+    BackendName,
+    bPixelStage ? &quot;ArdaRasterStoragePS&quot; : &quot;ArdaRasterStagePS&quot;,
+    bPixelStage ? &quot;RasterStoragePS&quot; : &quot;RasterStagePS&quot;,
+    EArdaRHIShaderStage::Pixel);
+ASSERT_TRUE(Vertex) &lt;&lt; Vertex.mStatus.mMessage.c_str();
+ASSERT_TRUE(Pixel) &lt;&lt; Pixel.mStatus.mMessage.c_str();
+FArdaRHIBindingLayoutDesc LayoutDesc;
+LayoutDesc.mVisibility = bPixelStage ? EArdaRHIShaderStage::Pixel : EArdaRHIShaderStage::Vertex;
+LayoutDesc.mItems.push_back({0, 1, EArdaRHIBindingType::StructuredBufferUAV});
+auto Layout = Device-&gt;CreateBindingLayout(LayoutDesc);
+ASSERT_TRUE(Layout) &lt;&lt; Layout.mStatus.mMessage.c_str();
+FArdaRHIGraphicsPipelineDesc PipelineDesc;
+PipelineDesc.mVertexShader = Vertex.mValue;
+PipelineDesc.mPixelShader = Pixel.mValue;
+PipelineDesc.mBindingLayouts = {Layout.mValue};
+PipelineDesc.mColorFormats = {EArdaRHIFormat::RGBA8UNorm};
+PipelineDesc.mRasterState.mCullMode = EArdaRHICullMode::None;
+PipelineDesc.mDepthStencilState.mbDepthTest = false;
+PipelineDesc.mDepthStencilState.mbDepthWrite = false;
+auto Pipeline = Device-&gt;CreateGraphicsPipeline(PipelineDesc);
+ASSERT_TRUE(Pipeline) &lt;&lt; Pipeline.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifyRasterStorageAndAtomics">Complete usage and output checks: VerifyRasterStorageAndAtomics</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-fragmentstorage"><h2>Write storage from a pixel shader</h2><p>Require mbFragmentShaderStoresAndAtomics before using pixel-stage UAV stores or atomics. The probe exposes a structured buffer UAV only to the pixel shader and draws into a four-by-four attachment. Readback checks all sixteen pixel records and an atomic invocation counter; a rendered attachment alone does not prove the storage writes executed.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool FragmentShaderStoresAndAtomics = Features-&gt;Supports(&quot;shader.fragment-stores-and-atomics&quot;);</code></pre><pre><code class="language-cpp">auto Vertex = CreateExtendedShader(*Device,
+    BackendName,
+    bPixelStage ? &quot;ArdaRasterStageVS&quot; : &quot;ArdaRasterStorageVS&quot;,
+    bPixelStage ? &quot;RasterStageVS&quot; : &quot;RasterStorageVS&quot;,
+    EArdaRHIShaderStage::Vertex);
+auto Pixel = CreateExtendedShader(*Device,
+    BackendName,
+    bPixelStage ? &quot;ArdaRasterStoragePS&quot; : &quot;ArdaRasterStagePS&quot;,
+    bPixelStage ? &quot;RasterStoragePS&quot; : &quot;RasterStagePS&quot;,
+    EArdaRHIShaderStage::Pixel);
+ASSERT_TRUE(Vertex) &lt;&lt; Vertex.mStatus.mMessage.c_str();
+ASSERT_TRUE(Pixel) &lt;&lt; Pixel.mStatus.mMessage.c_str();
+FArdaRHIBindingLayoutDesc LayoutDesc;
+LayoutDesc.mVisibility = bPixelStage ? EArdaRHIShaderStage::Pixel : EArdaRHIShaderStage::Vertex;
+LayoutDesc.mItems.push_back({0, 1, EArdaRHIBindingType::StructuredBufferUAV});
+auto Layout = Device-&gt;CreateBindingLayout(LayoutDesc);
+ASSERT_TRUE(Layout) &lt;&lt; Layout.mStatus.mMessage.c_str();
+FArdaRHIGraphicsPipelineDesc PipelineDesc;
+PipelineDesc.mVertexShader = Vertex.mValue;
+PipelineDesc.mPixelShader = Pixel.mValue;
+PipelineDesc.mBindingLayouts = {Layout.mValue};
+PipelineDesc.mColorFormats = {EArdaRHIFormat::RGBA8UNorm};
+PipelineDesc.mRasterState.mCullMode = EArdaRHICullMode::None;
+PipelineDesc.mDepthStencilState.mbDepthTest = false;
+PipelineDesc.mDepthStencilState.mbDepthWrite = false;
+auto Pipeline = Device-&gt;CreateGraphicsPipeline(PipelineDesc);
+ASSERT_TRUE(Pipeline) &lt;&lt; Pipeline.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifyRasterStorageAndAtomics">Complete usage and output checks: VerifyRasterStorageAndAtomics</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-resolve"><h2>Resolve multisampling and select planes</h2><p>Resolve requires compatible formats and sample counts; copying bytes is not an MSAA resolve. Plane selection matters for depth/stencil views. The example validates both resolved pixels and the independently tracked native/facade states.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool TextureResolve = Features-&gt;Supports(&quot;texture.resolve&quot;);</code></pre><pre><code class="language-cpp">FArdaRHITextureDesc SourceDesc;
+SourceDesc.mDebugName = &quot;Extended MSAA resolve source&quot;;
+SourceDesc.mWidth = 4;
+SourceDesc.mHeight = 4;
+SourceDesc.mSampleCount = 2;
+SourceDesc.mFormat = EArdaRHIFormat::RGBA8UNorm;
+SourceDesc.mUsage = EArdaRHITextureUsage::RenderTarget;
+SourceDesc.mInitialState = EArdaRHIResourceState::Common;
+auto Source = Device-&gt;CreateTexture(SourceDesc);
+ASSERT_TRUE(Source) &lt;&lt; Source.mStatus.mMessage.c_str();
+FArdaRHITextureDesc DestinationDesc = SourceDesc;
+DestinationDesc.mDebugName = &quot;Extended resolve destination&quot;;
+DestinationDesc.mSampleCount = 1;
+DestinationDesc.mUsage = EArdaRHITextureUsage::ShaderResource;
+auto Destination = Device-&gt;CreateTexture(DestinationDesc);
+ASSERT_TRUE(Destination);</code></pre><p><a href="gpu-examples.html#VerifyResolveAndPlaneTracking">Complete usage and output checks: VerifyResolveAndPlaneTracking</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-indirectfirstinstance"><h2>Draw indirect instances with a nonzero first instance</h2><p>Require mbIndirectFirstInstance when GPU indirect argument records may contain nonzero firstInstance values. The conformance branch uploads a draw record with firstInstance seven, records DrawIndirect and checks the rendered pixels. Capability admission does not inspect arbitrary GPU-written argument contents; the producer must honor this contract.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool IndirectFirstInstance = Features-&gt;Supports(&quot;command.indirect-first-instance&quot;);</code></pre><pre><code class="language-cpp">auto Vertex = CreateExtendedShader(*Device,
+    BackendName,
+    &quot;ArdaRasterStageVS&quot;,
+    &quot;RasterStageVS&quot;,
+    EArdaRHIShaderStage::Vertex);
+auto Pixel = CreateExtendedShader(*Device,
+    BackendName,
+    &quot;ArdaRasterStagePS&quot;,
+    &quot;RasterStagePS&quot;,
+    EArdaRHIShaderStage::Pixel);
+ASSERT_TRUE(Vertex) &lt;&lt; Vertex.mStatus.mMessage.c_str();
+ASSERT_TRUE(Pixel) &lt;&lt; Pixel.mStatus.mMessage.c_str();
+FArdaRHIGraphicsPipelineDesc PipelineDesc;
+PipelineDesc.mDebugName =
+    bTessellation ? &quot;Hull/domain capability conformance&quot; : &quot;Geometry capability conformance&quot;;
+PipelineDesc.mVertexShader = Vertex.mValue;
+PipelineDesc.mPixelShader = Pixel.mValue;
+PipelineDesc.mColorFormats = {EArdaRHIFormat::RGBA8UNorm};
+PipelineDesc.mRasterState.mCullMode = EArdaRHICullMode::None;
+PipelineDesc.mDepthStencilState.mbDepthTest = false;
+PipelineDesc.mDepthStencilState.mbDepthWrite = false;
+if (bTessellation)
+{
+	auto Hull = CreateExtendedShader(*Device,
+	    BackendName,
+	    &quot;ArdaRasterStageHS&quot;,
+	    &quot;RasterStageHS&quot;,
+	    EArdaRHIShaderStage::Hull);
+	auto Domain = CreateExtendedShader(*Device,
+	    BackendName,
+	    &quot;ArdaRasterStageDS&quot;,
+	    &quot;RasterStageDS&quot;,
+	    EArdaRHIShaderStage::Domain);
+	ASSERT_TRUE(Hull) &lt;&lt; Hull.mStatus.mMessage.c_str();
+	ASSERT_TRUE(Domain) &lt;&lt; Domain.mStatus.mMessage.c_str();
+	PipelineDesc.mHullShader = Hull.mValue;
+	PipelineDesc.mDomainShader = Domain.mValue;
+	PipelineDesc.mTopology = EArdaRHIPrimitiveTopology::PatchList;
+	PipelineDesc.mPatchControlPoints = 3;
+}
+else if (!bIndirectFirstInstance)
+{
+	auto Geometry = CreateExtendedShader(*Device,
+	    BackendName,
+	    &quot;ArdaRasterStageGS&quot;,
+	    &quot;RasterStageGS&quot;,
+	    EArdaRHIShaderStage::Geometry);
+	ASSERT_TRUE(Geometry) &lt;&lt; Geometry.mStatus.mMessage.c_str();
+	PipelineDesc.mGeometryShader = Geometry.mValue;
+}
+auto Pipeline = Device-&gt;CreateGraphicsPipeline(PipelineDesc);
+ASSERT_TRUE(Pipeline) &lt;&lt; Pipeline.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifyRasterStageCapabilityAndExecution">Complete usage and output checks: VerifyRasterStageCapabilityAndExecution</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-resourceadmission"><h2>Admit resources using native limits and format facts</h2><p>Read mLimits before choosing resource dimensions and binding ranges. A zero limit is unreported. When mbFormatSupportReported is true, QueryFormatSupport supplies independent texture, filtering, storage, attachment, vertex and sample-count facts; unsupported formats report no native format. The probe creates a supported texture and verifies that oversized requests are rejected before native allocation.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool FormatSupport = Features-&gt;Supports(&quot;format.support-reported&quot;);
+const bool ResourceLimits = Device-&gt;GetLimits().mMaxTexture1D || Device-&gt;GetLimits().mMaxTexture2D || Device-&gt;GetLimits().mMaxTexture3D || Device-&gt;GetLimits().mMaxTextureCube || Device-&gt;GetLimits().mMaxTextureArrayLayers || Device-&gt;GetLimits().mMaxColorAttachments || Device-&gt;GetLimits().mMaxViewports || Device-&gt;GetLimits().mMaxVertexAttributes || Device-&gt;GetLimits().mMaxVertexBindings || Device-&gt;GetLimits().mMaxVertexStride || Device-&gt;GetLimits().mMaxComputeWorkGroupInvocations || Device-&gt;GetLimits().mMaxBufferSize || Device-&gt;GetLimits().mMaxUniformBufferRange || Device-&gt;GetLimits().mMaxStorageBufferRange || Device-&gt;GetLimits().mMinUniformBufferOffsetAlignment || Device-&gt;GetLimits().mMinStorageBufferOffsetAlignment;</code></pre><p>The same test compares each <code>GetLimits()</code> value with its corresponding named feature.</p><pre><code class="language-cpp">void VerifyResourceAdmissionFacts(const char* BackendName)
+{
+	using namespace arda;
+	ShutdownBackend();
+	FArdaExtendedDiagnosticCallback Diagnostics;
+	FArdaExtendedBackendCleanup Cleanup;
+	auto Configuration = arda::MakeArdaTestBackendConfiguration();
+	Configuration.mBackendName = BackendName;
+	Configuration.mbEnableValidation = arda::ArdaTestValidationEnabled;
+	Configuration.mMessageCallback = &amp;Diagnostics;
+	Configuration.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
+	ASSERT_TRUE(ConfigureBackend(Configuration));
+	ARDA_REQUIRE_BACKEND();
+	const auto Device = GetDevice();
+	ASSERT_TRUE(Device);
+	const auto Features = Device-&gt;GetFeatures();
+	const auto&amp; Limits = Device-&gt;GetLimits();
+	ASSERT_TRUE(Features-&gt;Supports(&quot;format.support-reported&quot;));
+	for (const auto&amp; Fact : GetResourceLimitFacts(Limits))
+	{
+		const auto* Value = Features-&gt;Find(Fact.mName);
+		ASSERT_NE(Value, nullptr) &lt;&lt; Fact.mName;
+		EXPECT_EQ(*Value, Fact.mValue) &lt;&lt; Fact.mName;
+	}
+	EXPECT_GT(Limits.mMaxTexture1D, 0u);
+	EXPECT_GT(Limits.mMaxTexture2D, 0u);
+	EXPECT_GT(Limits.mMaxTexture3D, 0u);
+	EXPECT_GT(Limits.mMaxTextureCube, 0u);
+	EXPECT_GT(Limits.mMaxTextureArrayLayers, 0u);
+	EXPECT_GT(Limits.mMaxColorAttachments, 0u);
+	EXPECT_GT(Limits.mMaxViewports, 0u);
+	EXPECT_GT(Limits.mMaxVertexAttributes, 0u);
+	EXPECT_GT(Limits.mMaxVertexBindings, 0u);
+	EXPECT_GT(Limits.mMaxVertexStride, 0u);
+	EXPECT_GT(Limits.mMaxComputeWorkGroupInvocations, 0u);
+	EXPECT_GT(Limits.mMaxUniformBufferRange, 0u);
+	// D3D12 bounds storage views by element count and stride, so it reports no universal byte limit.
+	if (std::string(BackendName) == &quot;native-vulkan&quot;)
+	{
+		EXPECT_GT(Limits.mMaxStorageBufferRange, 0u);
+	}
+	EXPECT_GT(Limits.mMinUniformBufferOffsetAlignment, 0u);
+	EXPECT_GT(Limits.mMinStorageBufferOffsetAlignment, 0u);
+	for (uint32_t Axis = 0; Axis &lt; 3; ++Axis)
+	{
+		EXPECT_GT(Limits.mMaxComputeWorkGroupCount[Axis], 0u);
+		EXPECT_GT(Limits.mMaxComputeWorkGroupSize[Axis], 0u);
+	}
+	EXPECT_GT(Limits.mMaxViewportDimensions[0], 0u);
+	EXPECT_GT(Limits.mMaxViewportDimensions[1], 0u);
+	EXPECT_LT(Limits.mViewportBounds[0], Limits.mViewportBounds[1]);
+	for (const auto Format : {EArdaRHIFormat::Unknown, EArdaRHIFormat::Count, static_cast&lt;EArdaRHIFormat&gt;(255)})
+	{
+		const auto Support = Device-&gt;QueryFormatSupport(Format);
+		EXPECT_EQ(Support.mNativeFormat, 0u);
+		EXPECT_EQ(Support.mSampleCounts, 0u);
+		EXPECT_FALSE(Support.mbTexture1D || Support.mbTexture2D || Support.mbTexture3D || Support.mbTextureCube ||
+		    Support.mbShaderResource || Support.mbFilterable || Support.mbStorage || Support.mbStorageLoad ||
+		    Support.mbStorageStore || Support.mbColorAttachment || Support.mbDepthStencilAttachment ||
+		    Support.mbBlendable || Support.mbVertexBuffer || Support.mbBufferShaderResource ||
+		    Support.mbBufferStorage);
+	}
+	const auto Color = Device-&gt;QueryFormatSupport(EArdaRHIFormat::RGBA8UNorm);
+	ASSERT_NE(Color.mNativeFormat, 0u);
+	EXPECT_TRUE(Color.mbTexture2D &amp;&amp; Color.mbShaderResource &amp;&amp; Color.mbFilterable &amp;&amp; Color.mbColorAttachment);
+	EXPECT_NE(Color.mSampleCounts &amp; 1, 0u);
+	FArdaRHITextureDesc TextureDesc;
+	TextureDesc.mUsage = EArdaRHITextureUsage::ShaderResource;
+	TextureDesc.mWidth = TextureDesc.mHeight = 4;
+	TextureDesc.mFormat = EArdaRHIFormat::RGBA8UNorm;
+	ASSERT_TRUE(Device-&gt;CreateTexture(TextureDesc));
+	if (Limits.mMaxTexture2D != UINT32_MAX)
+	{
+		TextureDesc.mWidth = Limits.mMaxTexture2D + 1;
+		EXPECT_EQ(Device-&gt;CreateTexture(TextureDesc).mStatus.mCode, EArdaRHIResult::Unsupported);
+	}
+	if (Limits.mMaxBufferSize &amp;&amp; Limits.mMaxBufferSize != UINT64_MAX)
+	{
+		FArdaRHIBufferDesc BufferDesc;
+		BufferDesc.mUsage = EArdaRHIBufferUsage::None;
+		BufferDesc.mByteSize = Limits.mMaxBufferSize + 1;
+		EXPECT_EQ(Device-&gt;CreateBuffer(BufferDesc).mStatus.mCode, EArdaRHIResult::Unsupported);
+	}
+	EXPECT_EQ(Diagnostics.GetErrorCount(), 0u);
+}</code></pre><p><a href="gpu-examples.html#VerifyResourceAdmissionFacts">Complete usage and output checks: VerifyResourceAdmissionFacts</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-queries"><h2>Measure and observe submitted work</h2><p>Event/fence objects track completion; timer queries measure elapsed GPU time. Polling an unsignaled/reset object differs from waiting for submitted work. Reset only after the corresponding completion and keep queue provenance clear.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool Queries = Features-&gt;Supports(&quot;query.gpu&quot;);</code></pre><pre><code class="language-cpp">auto Device = GetDevice();
+ASSERT_TRUE(Device);
+ASSERT_TRUE(Device-&gt;GetFeatures()-&gt;Supports(&quot;query.gpu&quot;));
+auto Event = Device-&gt;CreateEventQuery();
+auto Timer = Device-&gt;CreateTimerQuery();
+auto Fence = Device-&gt;CreateGpuFence();
+ASSERT_TRUE(Event) &lt;&lt; Event.mStatus.mMessage.c_str();
+ASSERT_TRUE(Timer) &lt;&lt; Timer.mStatus.mMessage.c_str();
+ASSERT_TRUE(Fence) &lt;&lt; Fence.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifyQueryExecution">Complete usage and output checks: VerifyQueryExecution</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-queuetimestamps"><h2>Poll per-queue GPU execution times</h2><p>SupportsTimestamps checks the selected queue, including native copy-queue limitations. PollTimerQuery never waits; GetTimerQuerySeconds reads a completed generation. Reuse queries only after completion. Vulkan transfer-only queues require enabled host query reset; unsupported timing never requires moving work to another queue.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool GraphicsTimestamps = Features-&gt;Supports(&quot;queue.graphics.timestamp-bits&quot;);
+const bool ComputeTimestamps = Features-&gt;Supports(&quot;queue.compute.timestamp-bits&quot;);
+const bool CopyTimestamps = Features-&gt;Supports(&quot;queue.copy.timestamp-bits&quot;);</code></pre><pre><code class="language-cpp">void VerifyPerQueueTimerExecution(const char* BackendName)
+{
+	using namespace arda;
+	ShutdownBackend();
+	FArdaExtendedDiagnosticCallback Diagnostics;
+	FArdaExtendedBackendCleanup Cleanup;
+	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
+	Configuration.mBackendName = BackendName;
+	Configuration.mbEnableValidation = arda::ArdaTestValidationEnabled;
+	Configuration.mMessageCallback = &amp;Diagnostics;
+	ASSERT_TRUE(ConfigureBackend(Configuration));
+	ARDA_REQUIRE_BACKEND() &lt;&lt; GetBackendError().c_str();
+	auto Device = GetDevice();
+	ASSERT_TRUE(Device);
+	auto Timer = Device-&gt;CreateTimerQuery();
+	ASSERT_TRUE(Timer) &lt;&lt; Timer.mStatus.mMessage.c_str();
+	const auto Features = Device-&gt;GetFeatures();
+	FArdaRHIBufferDesc Desc;
+	Desc.mUsage = EArdaRHIBufferUsage::None;
+	Desc.mByteSize = 2 * 1024 * 1024;
+	Desc.mInitialState = EArdaRHIResourceState::Common;
+	Desc.mbKeepInitialState = true;
+	auto Buffer = Device-&gt;CreateBuffer(Desc);
+	ASSERT_TRUE(Buffer) &lt;&lt; Buffer.mStatus.mMessage.c_str();
+	std::vector&lt;uint8_t&gt; Bytes(static_cast&lt;size_t&gt;(Desc.mByteSize), 0x6b);
+	// Reuse one query across native heap/family types and return to graphics afterward.
+	for (auto Queue : {EArdaRHIQueueType::Graphics,
+	         EArdaRHIQueueType::Compute,
+	         EArdaRHIQueueType::Copy,
+	         EArdaRHIQueueType::Graphics})
+	{
+		if (!Device-&gt;IsQueueSupported(Queue))
+		{
+			continue;
+		}
+		SCOPED_TRACE(static_cast&lt;unsigned&gt;(Queue));
+		auto Commands = Device-&gt;CreateCommandList(Queue);
+		ASSERT_TRUE(Commands) &lt;&lt; Commands.mStatus.mMessage.c_str();
+		EXPECT_EQ(Commands.mValue-&gt;BeginTimerQuery(*Timer.mValue).mCode, EArdaRHIResult::InvalidState);
+		ASSERT_TRUE(Commands.mValue-&gt;Open());
+		if (Device-&gt;GetTimestampValidBits(Queue) == 0)
+		{
+			EXPECT_EQ(Commands.mValue-&gt;BeginTimerQuery(*Timer.mValue).mCode, EArdaRHIResult::Unsupported);
+			ASSERT_TRUE(Commands.mValue-&gt;Close());
+			continue;
+		}
+		EXPECT_GT(Device-&gt;GetTimestampValidBits(Queue), 0u);
+		EXPECT_LE(Device-&gt;GetTimestampValidBits(Queue), 64u);
+		for (unsigned Generation = 0; Generation &lt; 2; ++Generation)
+		{
+			if (Generation)
+			{
+				ASSERT_TRUE(Commands.mValue-&gt;Open());
+			}
+			ASSERT_TRUE(Commands.mValue-&gt;BeginTimerQuery(*Timer.mValue));
+			EXPECT_EQ(Device-&gt;ResetTimerQuery(Timer.mValue).mCode, EArdaRHIResult::InvalidState);
+			ASSERT_TRUE(Commands.mValue-&gt;WriteBuffer(*Buffer.mValue, Bytes.data(), Bytes.size()));
+			ASSERT_TRUE(Commands.mValue-&gt;EndTimerQuery(*Timer.mValue));
+			ASSERT_TRUE(Commands.mValue-&gt;Close());
+			EXPECT_EQ(Commands.mValue-&gt;EndTimerQuery(*Timer.mValue).mCode, EArdaRHIResult::InvalidState);
+			// Native results from an earlier generation are never visible before this submission.
+			auto BeforeSubmit = Device-&gt;PollTimerQuery(Timer.mValue);
+			ASSERT_TRUE(BeforeSubmit);
+			EXPECT_FALSE(BeforeSubmit.mValue);
+			EXPECT_EQ(Device-&gt;GetTimerQuerySeconds(Timer.mValue).mStatus.mCode, EArdaRHIResult::InvalidState);
+			auto Submitted = Device-&gt;ExecuteCommandList(Commands.mValue);
+			ASSERT_TRUE(Submitted) &lt;&lt; Submitted.mStatus.mMessage.c_str();
+			auto Ready = Device-&gt;PollTimerQuery(Timer.mValue);
+			ASSERT_TRUE(Ready) &lt;&lt; Ready.mStatus.mMessage.c_str();
+			// If the current submission is still pending after polling, its timer cannot be complete.
+			auto SubmissionReady = Device-&gt;PollSubmission(Submitted.mValue);
+			ASSERT_TRUE(SubmissionReady);
+			if (!SubmissionReady.mValue)
+			{
+				EXPECT_FALSE(Ready.mValue);
+			}
+			ASSERT_TRUE(Device-&gt;WaitForSubmission(Submitted.mValue));
+			Ready = Device-&gt;PollTimerQuery(Timer.mValue);
+			ASSERT_TRUE(Ready);
+			EXPECT_TRUE(Ready.mValue);
+			auto Seconds = Device-&gt;GetTimerQuerySeconds(Timer.mValue);
+			ASSERT_TRUE(Seconds) &lt;&lt; Seconds.mStatus.mMessage.c_str();
+			EXPECT_TRUE(std::isfinite(Seconds.mValue));
+			EXPECT_GT(Seconds.mValue, 0.f);
+			EXPECT_FLOAT_EQ(Device-&gt;GetTimerQuerySeconds(Timer.mValue).mValue, Seconds.mValue);
+			ASSERT_TRUE(Device-&gt;ResetTimerQuery(Timer.mValue));
+			EXPECT_FALSE(Device-&gt;PollTimerQuery(Timer.mValue).mValue);
+		}
+	}
+	if (Features-&gt;Supports(&quot;queue.graphics.timestamp-bits&quot;))
+	{
+		auto Old = Device-&gt;CreateCommandList(EArdaRHIQueueType::Graphics);
+		ASSERT_TRUE(Old);
+		ASSERT_TRUE(Old.mValue-&gt;Open());
+		ASSERT_TRUE(Old.mValue-&gt;BeginTimerQuery(*Timer.mValue));
+		ASSERT_TRUE(Old.mValue-&gt;EndTimerQuery(*Timer.mValue));
+		ASSERT_TRUE(Old.mValue-&gt;Close());
+		auto Prior = Device-&gt;ExecuteCommandList(Old.mValue);
+		ASSERT_TRUE(Prior);
+		ASSERT_TRUE(Device-&gt;WaitForSubmission(Prior.mValue));
+		ASSERT_TRUE(Device-&gt;ResetTimerQuery(Timer.mValue));</code></pre><p><a href="gpu-examples.html#VerifyPerQueueTimerExecution">Complete usage and output checks: VerifyPerQueueTimerExecution</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-shaderlibrary"><h2>Execute an entry point from a library</h2><p>A library is a retained bytecode container. Resolve an entry point and stage, build a matching pipeline and dispatch. Shader artifacts remain backend-specific even when the public creation API is shared.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool ShaderLibraries = Features-&gt;Supports(&quot;shader.library&quot;);</code></pre><pre><code class="language-cpp">auto Device = GetDevice();
+ASSERT_TRUE(Device);
+ASSERT_TRUE(Device-&gt;GetFeatures()-&gt;Supports(&quot;shader.library&quot;));
+const eastl::string FileName = eastl::string(&quot;ArdaShaderStructTest&quot;) + GetShaderArtifactExtension(BackendName);
+const std::vector&lt;uint8_t&gt; Bytecode = LoadExtendedShaderArtifact(FileName.c_str());
+ASSERT_FALSE(Bytecode.empty());
+auto Library = Device-&gt;CreateShaderLibrary(Bytecode.data(), Bytecode.size(), &quot;Capability shader library&quot;);
+ASSERT_TRUE(Library) &lt;&lt; Library.mStatus.mMessage.c_str();
+auto Shader = Device-&gt;GetShaderFromLibrary(Library.mValue,
+    &quot;ShaderStructTestCS&quot;,
+    EArdaRHIShaderStage::Compute,
+    &quot;Capability shader-library compute shader&quot;);
+ASSERT_TRUE(Shader) &lt;&lt; Shader.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifyShaderLibraryExecution">Complete usage and output checks: VerifyShaderLibraryExecution</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section>
+<section id="feature-pipelinecache"><h2>Persist native pipeline compilation</h2><p>Use a writable per-backend cache directory. The conformance workload executes a shader, checks that a cache file exists and repeats startup from it. Persistence accelerates compatible pipeline creation; it does not replace deployable shader artifacts.</p><p>Read the named feature snapshot with <a href="api-reference.html#api-arda-iardarhidevice-getfeatures-00625a53"><code>GetFeatures</code></a> and select the abilities used by your workload. The executable conformance matrix uses the following predicates.</p><pre><code class="language-cpp">const auto Features = Device-&gt;GetFeatures();
+const bool PipelineCachePersistence = Features-&gt;Supports(&quot;pipeline.cache-persistence&quot;);</code></pre><pre><code class="language-cpp">auto Device = GetDevice();
+ASSERT_TRUE(Device);
+ASSERT_TRUE(Device-&gt;GetFeatures()-&gt;Supports(&quot;shader.library&quot;));
+const eastl::string FileName = eastl::string(&quot;ArdaShaderStructTest&quot;) + GetShaderArtifactExtension(BackendName);
+const std::vector&lt;uint8_t&gt; Bytecode = LoadExtendedShaderArtifact(FileName.c_str());
+ASSERT_FALSE(Bytecode.empty());
+auto Library = Device-&gt;CreateShaderLibrary(Bytecode.data(), Bytecode.size(), &quot;Capability shader library&quot;);
+ASSERT_TRUE(Library) &lt;&lt; Library.mStatus.mMessage.c_str();
+auto Shader = Device-&gt;GetShaderFromLibrary(Library.mValue,
+    &quot;ShaderStructTestCS&quot;,
+    EArdaRHIShaderStage::Compute,
+    &quot;Capability shader-library compute shader&quot;);
+ASSERT_TRUE(Shader) &lt;&lt; Shader.mStatus.mMessage.c_str();</code></pre><p><a href="gpu-examples.html#VerifyShaderLibraryExecution">Complete usage and output checks: VerifyShaderLibraryExecution</a>. For each named predicate, run <code>ArdaBackendTests --gtest_filter=*AdvertisedCapabilityConforms/*_NAME</code>, replacing NAME with the predicate name above. The test chooses the corresponding native branch and workload parameters.</p></section><section id="summary"><h2>Checkpoints and further reading</h2><p>Before submitting work, identify the exact capability, allocation usage, binding layout and producer/consumer states. Keep referenced objects alive through GPU completion. Select an explicit alternative when admission fails; do not reinterpret an opaque handle or suppress an unrelated validation error.</p><ol><li>Why can a supported resource creation still fail?</li><li>Which fence proves that aliased memory can be reused?</li><li>Why does a texture view not imply CUDA surface support?</li><li>How do you distinguish an unavailable feature from a malformed descriptor?</li></ol><p>Continue with <a href="rhi-feature-guide.html">feature mechanisms and native differences</a>, <a href="cuda-interop.html">CUDA operands and graphics alternatives</a>, <a href="diagnostics.html">diagnostics</a>, and the <a href="api-reference.html">canonical API reference</a>.</p></section>
+    </article>
+    <nav class="page-nav" aria-label="Document navigation"><a href="rhi-feature-guide.html" rel="prev"><span class="page-nav-label"><svg class="icon icon-previous" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Previous</span><span class="page-nav-title">RHI feature guide</span></a><a href="gpu-examples.html" rel="next"><span class="page-nav-label">Next<svg class="icon icon-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span><span class="page-nav-title">Complete GPU examples</span></a></nav>
+  </main>
+  <aside class="page-outline" aria-label="Page outline"><nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#objectives">How to use these examples</a></li><li><a href="#feature-raytracingpipeline">Dispatch ray-tracing stages</a></li><li><a href="#feature-accelerationstructure">Build, update and compact acceleration structures</a></li><li><a href="#feature-inlinerayquery">Trace rays from an ordinary compute shader</a></li><li><a href="#feature-raytracingscene">Use hit groups, local arguments and indirect rays</a></li><li><a href="#feature-opacitymicromap">Build Vulkan opacity micromaps</a></li><li><a href="#feature-bindless">Address descriptors by array index</a></li><li><a href="#feature-runtimedescriptors">Update descriptors without rewriting recorded work</a></li><li><a href="#feature-expandeddescriptors">Use resource collections</a></li><li><a href="#feature-directresourceheap">Index the resource descriptor heap</a></li><li><a href="#feature-directresourceandsamplerheaps">Index resource and sampler heaps together</a></li><li><a href="#feature-descriptorbuffer">Use native descriptor-buffer storage</a></li><li><a href="#feature-queuebreadth">Order work across queue families</a></li><li><a href="#feature-sparseresidency">Map reserved buffers and textures</a></li><li><a href="#feature-streamingbudget">Observe and reserve a streaming budget</a></li><li><a href="#feature-subgroup">Use subgroup arithmetic</a></li><li><a href="#feature-float16">Select native half-precision arithmetic</a></li><li><a href="#feature-int8">Select packed integer dot products</a></li><li><a href="#feature-instancebuffer">Build a TLAS from instance data</a></li><li><a href="#feature-meshshader">Rasterize mesh-shader output</a></li><li><a href="#feature-workgraph">Dispatch a D3D12 work graph</a></li><li><a href="#feature-samplerfeedback">Decode native sampler feedback</a></li><li><a href="#feature-shaderbundle">Dispatch a shader bundle</a></li><li><a href="#feature-custompresent">Integrate a custom presentation callback</a></li><li><a href="#feature-contract">Unsupported raster policy</a></li><li><a href="#feature-heapaliasing">Reuse explicit GPU memory</a></li><li><a href="#feature-extendedcommands">Copy, stage, transition and dispatch indirectly</a></li><li><a href="#feature-geometryshader">Generate geometry before rasterization</a></li><li><a href="#feature-tessellationshaders">Evaluate tessellated patches</a></li><li><a href="#feature-vertexstorage">Write storage from a vertex shader</a></li><li><a href="#feature-fragmentstorage">Write storage from a pixel shader</a></li><li><a href="#feature-resolve">Resolve multisampling and select planes</a></li><li><a href="#feature-indirectfirstinstance">Draw indirect instances with a nonzero first instance</a></li><li><a href="#feature-resourceadmission">Admit resources using native limits and format facts</a></li><li><a href="#feature-queries">Measure and observe submitted work</a></li><li><a href="#feature-queuetimestamps">Poll per-queue GPU execution times</a></li><li><a href="#feature-shaderlibrary">Execute an entry point from a library</a></li><li><a href="#feature-pipelinecache">Persist native pipeline compilation</a></li><li><a href="#summary">Checkpoints</a></li></ul></nav></aside>
+</div>
+<footer class="site-footer"><div class="site-footer__inner"><a class="site-brand" href="../index.html">Ardashir</a><div class="footer-group"><p>Documentation</p><a href="../index.html">Overview</a><a href="../ArdaRDG/getting-started.html">Getting started</a><a href="../Essays/arda-graph-and-inductor.html">Engineering essays</a></div><div class="footer-group"><p>Modules</p><a href="index.html">GPU backend</a><a href="../ArdaRDG/index.html">Dependency graph</a><a href="../ArdaNativeCompute/index.html">Native compute</a><a href="../index.html#module-ardagraph">ArdaGraph</a><a href="../index.html#module-ardatests">ArdaTests</a><a href="../ArdaTrace/index.html">ArdaTrace</a><a href="../ArdaScene/index.html">ArdaScene</a></div><div class="footer-group"><p>Reference</p><a href="api-reference.html">GPU backend</a><a href="../ArdaRDG/api-reference.html">Dependency graph</a><a href="../ArdaNativeCompute/api-reference.html">Native compute</a><a href="../glossary.html">Glossary</a></div></div></footer>
+<dialog class="doc-search" aria-label="Search documentation"><form method="dialog">
+  <div class="search-field"><svg class="icon icon-search" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Search documentation" placeholder="Search documentation" autocomplete="off"><button type="submit" aria-label="Close search"><svg class="icon icon-close" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+  <div class="search-results" aria-live="polite"></div>
+</form></dialog>
+</body>
+</html>

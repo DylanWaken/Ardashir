@@ -25,15 +25,11 @@ namespace arda
 		[[nodiscard]] static TArdaRHIResult<eastl::unique_ptr<FArdaDependencyGraph>> Deserialize(
 		    const eastl::string& Data,
 		    FArdaRHIDeviceRef Device = {});
-		/** Save the graph archive and stage available kernel libraries beside it. */
+		/** Save the graph archive atomically to Path. */
 		[[nodiscard]] static FArdaRHIStatus Save(const FArdaDependencyGraph& Graph, const std::filesystem::path& Path);
 		/** Read Path using backend FileOperations and restore its closed construction. */
 		[[nodiscard]] static TArdaRHIResult<eastl::unique_ptr<FArdaDependencyGraph>> Load(
 		    const std::filesystem::path& Path,
 		    FArdaRHIDeviceRef Device = {});
-
-	private:
-		static TArdaRHIResult<eastl::string> Serialize(const FArdaDependencyGraph& Graph,
-		    eastl::vector<eastl::string>* ReferencedLibraries);
 	};
 }

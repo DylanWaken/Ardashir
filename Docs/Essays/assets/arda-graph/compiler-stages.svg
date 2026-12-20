@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 460" role="img" aria-labelledby="title desc">
+<title id="title">Two transformations with different outputs</title><desc id="desc">Preprocessing creates a graph with explicit effects and dependencies. Compilation consumes the preprocessed graph and creates a separate execution plan. Standalone calls operate on private copies.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="#22d3ee"/></marker>  <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+<rect width="1000" height="460" fill="#0d0f12"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="1000" height="460" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="999" height="459" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M988 458 H998 V448" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M988 2 H998 V12 M2 448 V458 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#f2f5f9} .small{font-size:17px}.label{font-size:19px}.title{font-size:26px;font-weight:600}.muted{fill:#8f9cad}</style>
+<text x="36" y="44" class="title">Two transformations with different outputs</text>
+<rect x="40" y="90" width="265" height="100" rx="2" fill="#101f29" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="172.5" y="122.0" class="label" text-anchor="middle">Authored graph</text>
+<text x="172.5" y="146.0" class="small" text-anchor="middle">Upload · Transform · Readback</text>
+<text x="172.5" y="170.0" class="small" text-anchor="middle">optional Debug</text>
+<rect x="370" y="90" width="265" height="100" rx="2" fill="#0f221b" stroke="#34d399" stroke-width="1.5"/>
+<text x="502.5" y="122.0" class="label" text-anchor="middle">Preprocessed graph</text>
+<text x="502.5" y="146.0" class="small" text-anchor="middle">edges · stage assembly</text>
+<text x="502.5" y="170.0" class="small" text-anchor="middle">live / culled annotations</text>
+<rect x="700" y="90" width="265" height="100" rx="2" fill="#201d0e" stroke="#f5e600" stroke-width="1.5"/>
+<text x="832.5" y="122.0" class="label" text-anchor="middle">Compiled plan</text>
+<text x="832.5" y="146.0" class="small" text-anchor="middle">order · memory · queues</text>
+<text x="832.5" y="170.0" class="small" text-anchor="middle">dispatches · fences</text>
+<path d="M315 140L360 140" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M645 140L690 140" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="40" y="234" class="small">Standalone Preprocess returns a graph. Standalone Compile returns a plan.</text>
+<rect x="40" y="280" width="265" height="70" rx="2" fill="#161b24" stroke="#3a4658" stroke-width="1.5"/>
+<text x="172.5" y="321.0" class="label" text-anchor="middle">Original authored graph</text>
+<rect x="700" y="280" width="265" height="70" rx="2" fill="#161b24" stroke="#3a4658" stroke-width="1.5"/>
+<text x="832.5" y="321.0" class="label" text-anchor="middle">Retained compile snapshot</text>
+<text x="352" y="322" class="small">private copies preserve the input</text>
+<text x="36" y="433" class="small muted">Graph.CompileAndWait() orchestrates preprocessing, compilation and persistent-revision selection.</text>
+</svg>

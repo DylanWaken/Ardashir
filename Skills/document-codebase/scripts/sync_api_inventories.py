@@ -798,8 +798,7 @@ def main() -> int:
         backend_declarations,
         evaluate_api(backend_base, "ArdaBackendApi"),
         [source for source, _namespace, _component in backend_source_specs
-            if (source == BACKEND_FACADE_HEADER or source.startswith(COMPLETE_BACKEND_SOURCE_ROOTS)
-                or source in NATIVE_COMPUTE_FACADE_HEADERS)],
+            if (source == BACKEND_FACADE_HEADER or source.startswith(COMPLETE_BACKEND_SOURCE_ROOTS))],
     )
     # Rich header contracts supersede older authored boilerplate while preserving
     # canonical IDs and related links. Generic one-line comments do not replace prose.
@@ -868,16 +867,14 @@ def main() -> int:
         preserve_symbol_ids(native_symbols, evaluate_api(native_current, "ArdaNativeComputeApi"))
     native_inventory = {
         "module": {"id": "arda-native-compute", "name": "ArdaNativeCompute", "namespace": "arda",
-            "summary": "Select and record native GPU kernels or equivalent shader implementations."},
-        "generatedFrom": "The ArdaBackend native compute facade and public CUDA and NVAPI headers in ArdaBackendImpls",
+            "summary": "Modular dynamic Runtime Extensions, Kernel/Operator Extensions, and Single-Source-of-Truth compute operands."},
+        "generatedFrom": "ArdaNativeCompute public headers and CUDA host interop headers in ArdaBackendImpls",
         "headerProvenance": [header for header, _, _ in native_specs],
         "components": [
-            {"id": "core", "name": "Registration, selection, and recording", "page": "api-reference.html",
-                "summary": "Define an operation once and prepare a route for a device and command queue."},
-            {"id": "cuda", "name": "CUDA and CUDA in Graphics providers", "page": "api-reference.html",
-                "summary": "Share a kernel source across CUDA launch modes and prepare it for a graphics or compute queue."},
-            {"id": "nvapi", "name": "NVAPI provider", "page": "api-reference.html",
-                "summary": "Register D3D12 compute shaders that call NVIDIA shader extension intrinsics."},
+            {"id": "core", "name": "Runtime & Kernel Registries, Operands, and Execution", "page": "api-reference.html",
+                "summary": "Dynamically load Runtime Extensions and Kernel Extensions, register Single-Source-of-Truth operands, and prepare or batch plans."},
+            {"id": "cuda", "name": "CUDA Host Interop & Types", "page": "api-reference.html",
+                "summary": "CUDA device capabilities, stream/module interop types, and pure-C host interop ABI consumed by the dynamic CUDA Runtime Extension."},
         ],
         "symbols": native_symbols,
     }

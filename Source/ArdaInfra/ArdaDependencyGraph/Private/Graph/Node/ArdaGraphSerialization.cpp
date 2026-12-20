@@ -38,7 +38,7 @@ namespace arda
 	namespace
 	{
 		constexpr uint64_t ArdaGraphArchiveMagic = 0x4850415247414452ull;
-		constexpr uint32_t ArdaGraphArchiveVersion = 6;
+		constexpr uint32_t ArdaGraphArchiveVersion = 7;
 
 		FArdaRHIStatus ArchiveInvalid(const char* Message)
 		{
@@ -48,12 +48,6 @@ namespace arda
 	}
 
 	TArdaRHIResult<eastl::string> FArdaGraphSerialization::Serialize(const FArdaDependencyGraph& Graph)
-	{
-		return Serialize(Graph, nullptr);
-	}
-
-	TArdaRHIResult<eastl::string> FArdaGraphSerialization::Serialize(const FArdaDependencyGraph& Graph,
-	    eastl::vector<eastl::string>* ReferencedLibraries)
 	{
 		if (auto Status = CheckArdaGraphRecordingReentry(Graph.mRevisions.get()); !Status)
 		{
@@ -109,20 +103,6 @@ namespace arda
 		{
 			const auto& Bytes = PortableDefinitions.at(Name);
 			Archive.Write(Bytes);
-			if (ReferencedLibraries)
-			{
-				const auto Reference = FArdaRuntimeNodeDefinition::Deserialize(Bytes);
-				if (!Reference)
-				{
-					return {{}, Reference.mStatus};
-				}
-				const auto& Library = Reference.mValue.mKernel.mLibrary;
-				if (eastl::find(ReferencedLibraries->begin(), ReferencedLibraries->end(), Library) ==
-				    ReferencedLibraries->end())
-				{
-					ReferencedLibraries->push_back(Library);
-				}
-			}
 		}
 		if (auto Status = WriteArdaGraphExternalValues(Archive, Source); !Status)
 		{
@@ -793,19 +773,10 @@ namespace arda
 
 	FArdaRHIStatus FArdaGraphSerialization::Save(const FArdaDependencyGraph& Graph, const std::filesystem::path& Path)
 	{
-		eastl::vector<eastl::string> ReferencedLibraries;
-		const auto Data = Serialize(Graph, &ReferencedLibraries);
+		const auto Data = Serialize(Graph);
 		if (!Data)
 		{
 			return Data.mStatus;
-		}
-		const auto Directory = std::filesystem::absolute(Path).parent_path();
-		for (const auto& Library : ReferencedLibraries)
-		{
-			if (auto Status = StageArdaNativeKernelLibrary(Library, Directory); !Status)
-			{
-				return Status;
-			}
 		}
 		return fileops::AtomicWrite(Path, Data.mValue)
 		    ? FArdaRHIStatus{}
@@ -824,7 +795,6 @@ namespace arda
 			    FArdaRHIStatus::Error(EArdaRHIResult::InvalidState,
 			        "Graph archive is unreadable or exceeds the size limit.")};
 		}
-		AddArdaNativeKernelDirectory(std::filesystem::absolute(Path).parent_path());
 		return Deserialize(Data, eastl::move(Device));
 	}
 }

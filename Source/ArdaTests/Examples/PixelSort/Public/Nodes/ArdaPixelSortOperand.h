@@ -9,9 +9,9 @@ namespace arda
 	inline constexpr char ArdaPixelSortOperandId[] = "PixelSort.Radix";
 
 	FArdaRHIStatus EnsurePixelSortOperandRegistered();
-	FArdaRHIStatus LoadPixelSortPlugin(const std::filesystem::path& PluginPath);
+	FArdaRHIStatus LoadPixelSortPlugin(const std::filesystem::path& KernelExtensionPath);
 	FArdaRHIStatus CheckPixelSortNativeSupport(const IArdaRHIDevice* Device);
-	FArdaNativeInvocation MakePixelSortInvocation(FArdaRHITextureRef Input,
+	FArdaComputeInvocation MakePixelSortInvocation(FArdaRHITextureRef Input,
 	    FArdaRHITextureRef Output,
 	    FArdaPixelSortShaderConstants Constants);
 }

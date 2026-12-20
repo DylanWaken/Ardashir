@@ -8,13 +8,13 @@ namespace arda
 	{
 	public:
 		static FArdaDependencyNodeMetadata GetMetadata();
-		static TArdaRHIResult<EArdaNativeExecutionMode> SelectNativeExecutionMode(
-		    const FArdaNativeComputeContext& Context,
-		    eastl::string& ProviderId);
+		static TArdaRHIResult<EArdaComputeExecutionMode> SelectNativeExecutionMode(
+		    const FArdaComputeContext& Context,
+		    eastl::string& RuntimeId);
 		static FArdaRHIStatus DeclareResources(FArdaDependencyResourceContext& C, FArdaParameters& P);
 		static eastl::string GetCanonicalKey(const FArdaParameters& Parameters);
 		static FArdaRHIStatus Validate(const FArdaParameters& Parameters);
-		static TArdaRHIResult<FArdaNativeComputePlan> PrepareNative(FArdaDependencyExecutionContext& Context,
+		static TArdaRHIResult<FArdaComputePlan> PrepareNative(FArdaDependencyExecutionContext& Context,
 		    const FArdaParameters& Parameters,
 		    const FArdaState& State,
 		    FArdaInstanceState& Instance);

@@ -2,30 +2,6 @@ set(ARDA_BACKEND_PUBLIC_DIR
     "${PROJECT_SOURCE_DIR}/Source/ArdaInfra/ArdaBackend/Public")
 
 add_subdirectory(Cuda)
-add_subdirectory(NVAPI)
-add_dependencies(ArdaNativeComputePublicHeaders
-    ArdaNativeComputeCudaPublicHeaders ArdaNativeComputeNvapiPublicHeaders)
-
-add_library(ArdaNativeComputeCiG INTERFACE)
-add_library(Ardashir::ArdaNativeComputeCiG ALIAS ArdaNativeComputeCiG)
-target_link_libraries(ArdaNativeComputeCiG INTERFACE Ardashir::ArdaNativeComputeCuda)
-
-if(ARDASHIR_NATIVE_COMPUTE_CUDA OR ARDASHIR_NATIVE_COMPUTE_CIG)
-    list(APPEND ARDASHIR_NATIVE_COMPUTE_MODULE_TARGETS Ardashir::ArdaNativeComputeCuda)
-endif()
-if(ARDASHIR_NATIVE_COMPUTE_CUDA)
-    list(APPEND ARDASHIR_NATIVE_COMPUTE_REGISTRATION_FUNCTIONS RegisterArdaCudaNativeComputeProvider)
-endif()
-if(ARDASHIR_NATIVE_COMPUTE_CIG)
-    list(APPEND ARDASHIR_NATIVE_COMPUTE_REGISTRATION_FUNCTIONS RegisterArdaCiGNativeComputeProvider)
-endif()
-if(ARDASHIR_NATIVE_COMPUTE_NVAPI)
-    list(APPEND ARDASHIR_NATIVE_COMPUTE_MODULE_TARGETS Ardashir::ArdaNativeComputeNvapi)
-    list(APPEND ARDASHIR_NATIVE_COMPUTE_REGISTRATION_FUNCTIONS RegisterArdaNvapiNativeComputeProvider)
-endif()
-set(ARDASHIR_NATIVE_COMPUTE_MODULE_TARGETS "${ARDASHIR_NATIVE_COMPUTE_MODULE_TARGETS}" PARENT_SCOPE)
-set(ARDASHIR_NATIVE_COMPUTE_REGISTRATION_FUNCTIONS
-    "${ARDASHIR_NATIVE_COMPUTE_REGISTRATION_FUNCTIONS}" PARENT_SCOPE)
 
 set(ARDA_NATIVE_LINKED_TARGETS ${ARDASHIR_BACKEND_MODULE_TARGETS})
 set(ARDA_NATIVE_LINKED_FUNCTIONS ${ARDASHIR_BACKEND_REGISTRATION_FUNCTIONS})
@@ -65,7 +41,7 @@ if(ARDASHIR_BACKEND_VULKAN)
     target_include_directories(ArdaBackendVulkan PRIVATE
         "${ARDA_BACKEND_PUBLIC_DIR}")
     target_link_libraries(ArdaBackendVulkan
-        PRIVATE Ardashir::ArdaBackend ArdaBackendCuda Ardashir::VulkanHeaders ${CMAKE_DL_LIBS})
+        PRIVATE Ardashir::ArdaBackend Ardashir::ArdaBackendCuda Ardashir::VulkanHeaders ${CMAKE_DL_LIBS})
     set_target_properties(ArdaBackendVulkan PROPERTIES
         FOLDER "Ardashir/Backends")
     list(APPEND ARDA_NATIVE_LINKED_TARGETS Ardashir::ArdaBackendVulkan)
@@ -95,7 +71,7 @@ if(WIN32 AND ARDASHIR_BACKEND_D3D12)
         "${ARDASHIR_D3D12_AGILITY_INCLUDE_DIR}"
         "${ARDA_BACKEND_PUBLIC_DIR}")
     target_link_libraries(ArdaBackendD3D12
-        PRIVATE Ardashir::ArdaBackend ArdaBackendCuda d3d12 dxgi dxguid)
+        PRIVATE Ardashir::ArdaBackend Ardashir::ArdaBackendCuda d3d12 dxgi dxguid)
     set_target_properties(ArdaBackendD3D12 PROPERTIES
         FOLDER "Ardashir/Backends")
     list(APPEND ARDA_NATIVE_LINKED_TARGETS Ardashir::ArdaBackendD3D12)

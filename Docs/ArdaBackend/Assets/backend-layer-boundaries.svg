@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="720" viewBox="0 0 1100 720" role="img" aria-labelledby="title desc">
+  <title id="title">ArdaBackend layer boundaries</title>
+  <desc id="desc">Five horizontal layers show application and renderer policy, public ArdaBackend systems, the opaque public RHI, private wrappers, and native D3D12 or Vulkan APIs. Portable calls flow downward and capabilities, statuses, and diagnostics flow upward. Native types do not cross the public boundary.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d0f12"/>
+      <stop offset="1" stop-color="#12161d"/>
+    </linearGradient>
+    <marker id="down" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0 0 L10 4 L0 8 Z" fill="#22d3ee"/>
+    </marker>
+    <marker id="up" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0 0 L10 4 L0 8 Z" fill="#34d399"/>
+    </marker>
+    <style>
+      .title{font:700 28px system-ui,sans-serif;fill:#f2f5f9}
+      .subtitle{font:14px system-ui,sans-serif;fill:#9aa6b8}
+      .layer{rx:2;stroke-width:2}
+      .policy{fill:#101f29;stroke:#38bdf8}
+      .backend{fill:#1b1628;stroke:#a78bfa}
+      .rhi{fill:#0f221b;stroke:#34d399}
+      .private{fill:#201d0e;stroke:#f5e600}
+      .native{fill:#1b1628;stroke:#a78bfa}
+      .label{font:700 17px system-ui,sans-serif;fill:#f2f5f9}
+      .body{font:13px system-ui,sans-serif;fill:#c7d0dc}
+      .tag{font:700 11px system-ui,sans-serif;fill:#f2f5f9;letter-spacing:.8px}
+      .boundary{stroke:#f5e600;stroke-width:2.5;stroke-dasharray:9 7}
+      .call{fill:none;stroke:#22d3ee;stroke-width:2.5;marker-end:url(#down)}
+      .result{fill:none;stroke:#34d399;stroke-width:2.5;marker-end:url(#up)}
+    </style>
+    <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+  <rect width="1100" height="720" rx="0" fill="url(#background)"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="1100" height="720" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="1099" height="719" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M1088 718 H1098 V708" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M1088 2 H1098 V12 M2 708 V718 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+  <text x="40" y="45" class="title">ArdaBackend layer boundaries</text>
+  <text x="40" y="72" class="subtitle">Policy descends as portable descriptions and commands; capability, status, and diagnostics return upward.</text>
+
+  <rect x="90" y="104" width="820" height="88" class="layer policy"/>
+  <text x="120" y="132" class="tag">APPLICATION / RENDERER POLICY</text>
+  <text x="120" y="158" class="label">Algorithms, frame scheduling, platform lifecycle</text>
+  <text x="120" y="181" class="body">Chooses backend and validation; owns window adapter, renderer systems, render graph, and shutdown order.</text>
+
+  <rect x="90" y="218" width="820" height="88" class="layer backend"/>
+  <text x="120" y="246" class="tag">PUBLIC &#183; arda</text>
+  <text x="120" y="272" class="label">Process facade and authored graphics systems</text>
+  <text x="120" y="295" class="body">Configuration, context, shader registration/map, pipeline cache, window surface, and swap chain.</text>
+
+  <rect x="90" y="332" width="820" height="88" class="layer rhi"/>
+  <text x="120" y="360" class="tag">PUBLIC &#183; arda</text>
+  <text x="120" y="386" class="label">Opaque rendering hardware interface</text>
+  <text x="120" y="409" class="body">Descriptors, capabilities, status/results, resource interfaces, intrusive refs, command recording and submission.</text>
+
+  <line x1="40" y1="444" x2="940" y2="444" class="boundary"/>
+  <rect x="616" y="430" width="280" height="28" rx="2" fill="#201d0e" stroke="#f5e600"/>
+  <text x="756" y="449" text-anchor="middle" class="tag">PUBLIC SOURCE BOUNDARY</text>
+
+  <rect x="90" y="472" width="820" height="88" class="layer private"/>
+  <text x="120" y="500" class="tag">PRIVATE IMPLEMENTATION</text>
+  <text x="120" y="526" class="label">Arda wrappers and representation conversion</text>
+  <text x="120" y="549" class="body">Carries device identity, validates affinity, converts descriptors, wraps private objects, and pins backend lifetime.</text>
+
+  <rect x="90" y="586" width="820" height="88" class="layer native"/>
+  <text x="120" y="614" class="tag">NATIVE / IMPLEMENTATION LIBRARY</text>
+  <text x="120" y="640" class="label">DXGI + D3D12, Vulkan, or engine RHI</text>
+  <text x="120" y="663" class="body">Adapter selection, native device and queues, memory, surfaces, swap chains, handles, driver calls, and validation.</text>
+
+  <path d="M945 128 H985 V642 H930" class="call"/>
+  <text x="1002" y="210" transform="rotate(90 1002 210)" class="body">portable calls and data</text>
+  <path d="M1040 640 H1060 V132 H930" class="result"/>
+  <text x="1076" y="385" transform="rotate(-90 1076 385)" class="body">status, capability, diagnostics</text>
+</svg>

@@ -1,9 +1,9 @@
 # Offline model export
 
-This toolchain compiles supported static models into a version 3 `.ardagpu` model
-descriptor with kernel keys and parameter layouts, launch dimensions, buffer
-allocation sizes, tensor ports, an ordered dispatch/fill/copy program, and named
-state slots. A content-addressed `.ardakernels` sidecar stores the PTX. A separate
+This toolchain compiles supported static models into a self-contained version 4 `.ardagpu` model
+descriptor with embedded kernel descriptors (kernel IDs, required compute runtimes, ABI layouts,
+and PTX binaries), launch dimensions, buffer allocation sizes, tensor ports, an ordered
+dispatch/fill/copy program, and named state slots. A separate
 `.ardastate` checkpoint stores parameter and persistent-buffer values. Structural
 graph constants remain in the descriptor.
 Arda imports those commands into its ordinary dependency graph. The package contains
@@ -49,7 +49,7 @@ offline. CPU PyTorch is sufficient:
 .venv/model-export/Scripts/python -m pip install -e Tools/ModelExport
 ```
 
-The deployment files are the `.ardagpu` descriptor, its `.ardakernels` sidecars and
+The deployment files are the self-contained `.ardagpu` descriptor and
 the `.ardastate` checkpoint. `ArdaCudaReplay.py` is an independent validation tool.
 Its execution class uses Python's standard library and `nvcuda.dll`
 (or `libcuda.so.1`). The CLI uses NumPy for reference arrays and error measurements.
@@ -57,7 +57,7 @@ Its execution class uses Python's standard library and `nvcuda.dll`
 Compilation does not require the export machine to have a CUDA GPU. Numerical
 driver replay requires a compatible NVIDIA GPU and installed CUDA driver. Use the
 same virtual environment for export and validation; the C++ application only loads
-the resulting model descriptor, kernel sidecars and checkpoint.
+the resulting model descriptor and checkpoint (along with the dynamic CUDA Runtime Extension).
 
 ## Export a PyTorch module
 
@@ -176,13 +176,10 @@ image_filter.sm_80.json
 image_filter.sm_86.ardagpu
 image_filter.sm_86.ardastate
 image_filter.sm_86.json
-model-<content-hash>.ardakernels
 ```
 
 Verification adds per-target `.actual.npz` and `.actual.json` results. Deploy the
-selected `.ardagpu`, its `kernel_libraries` entries from the bundle manifest, and
-a compatible `.ardastate`. Keep the sidecars beside the descriptor so
-`FArdaGraphPackage::Load` can discover them. The exporter stages all requested
+selected `.ardagpu` and a compatible `.ardastate`. The exporter stages all requested
 variants before publishing the bundle.
 
 ## Load and replace model state
@@ -506,11 +503,12 @@ shares compatible native modules across kernel entries in the execution context.
 ## Binary transports
 
 All numbers are little endian. Strings and blobs are `u64 length` followed by bytes;
-vectors begin with `u64 count`. The descriptor header is `ARDAGPU\0`, `u32 version=3`,
-and name. The descriptor then stores vectors of buffers, tensors, portable kernel
-definitions, commands and state slots in that order. Kernel definitions reference
-an `.ardakernels` library by library ID, provider ID, kernel name and ABI signature.
-Versions 1 and 2 carry embedded CUDA module tables and remain readable.
+vectors begin with `u64 count`. The descriptor header is `ARDAGPU\0`, `u32 version=4`,
+and name. The descriptor then stores vectors of buffers, tensors, self-contained embedded
+kernel descriptors (kernel ID, ABI signature, required runtime IDs, parameter layout,
+and PTX binary), commands and state slots in that order. When loaded into C++, each
+embedded kernel is registered idempotently into `FArdaComputeKernelRegistry` and paired
+with the dynamically loaded CUDA Runtime Extension.
 `ArdaModelPackage.py` is the executable format specification, paired with the C++
 `FArdaGraphPackage` reader. Tensor dtype IDs match `EArdaRHIDataType`.
 

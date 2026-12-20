@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" role="img" aria-labelledby="title desc">
+<title id="title">Frame slots are reusable storage; tickets are receipts</title><desc id="desc">Frames 0 and 1 occupy two slots and return separate tickets. Frame 2 must retire frame 0 before reusing slot 0. IsComplete polls readiness; Wait drains readbacks and publishes CPU data.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="#22d3ee"/></marker>  <pattern id="hg-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#161c26" stroke-width="0.7"/></pattern>
+  </defs>
+<rect width="1000" height="520" fill="#0d0f12"/>
+  <g data-hg-chrome="1" pointer-events="none"><rect x="0" y="0" width="1000" height="520" fill="url(#hg-grid)"/><rect x="0.5" y="0.5" width="999" height="519" fill="none" stroke="#252c37" stroke-width="1"/><path d="M2 12 V2 H12 M988 518 H998 V508" fill="none" stroke="#f5e600" stroke-width="1.5"/><path d="M988 2 H998 V12 M2 508 V518 H12" fill="none" stroke="#394456" stroke-width="1.2"/></g>
+<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#f2f5f9} .small{font-size:17px}.label{font-size:19px}.title{font-size:26px;font-weight:600}.muted{fill:#8f9cad}</style>
+<text x="36" y="44" class="title">Frame slots are reusable storage; tickets are receipts</text>
+<text x="40" y="97" class="small">CPU submission order →</text>
+<rect x="40" y="120" width="260" height="65" rx="2" fill="#101f29" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="170.0" y="158.5" class="label" text-anchor="middle">F0 → slot 0</text>
+<rect x="370" y="120" width="260" height="65" rx="2" fill="#101f29" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="500.0" y="158.5" class="label" text-anchor="middle">F1 → slot 1</text>
+<rect x="700" y="120" width="260" height="65" rx="2" fill="#101f29" stroke="#22d3ee" stroke-width="1.5"/>
+<text x="830.0" y="158.5" class="label" text-anchor="middle">F2 → slot 0</text>
+<rect x="40" y="245" width="260" height="65" rx="2" fill="#0f221b" stroke="#34d399" stroke-width="1.5"/>
+<text x="170.0" y="283.5" class="label" text-anchor="middle">Ticket T0</text>
+<path d="M170 195L170 235" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="370" y="245" width="260" height="65" rx="2" fill="#0f221b" stroke="#34d399" stroke-width="1.5"/>
+<text x="500.0" y="283.5" class="label" text-anchor="middle">Ticket T1</text>
+<path d="M500 195L500 235" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="700" y="245" width="260" height="65" rx="2" fill="#0f221b" stroke="#34d399" stroke-width="1.5"/>
+<text x="830.0" y="283.5" class="label" text-anchor="middle">Ticket T2</text>
+<path d="M830 195L830 235" fill="none" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="690" y="222" class="small">first retire F0</text>
+<text x="40" y="360" class="label">T0 can remain a completed receipt after slot 0 is reused.</text>
+<rect x="40" y="395" width="420" height="65" rx="2" fill="#161b24" stroke="#3a4658" stroke-width="1.5"/>
+<text x="250.0" y="433.5" class="label" text-anchor="middle">IsComplete: query readiness</text>
+<rect x="540" y="395" width="420" height="65" rx="2" fill="#201d0e" stroke="#f5e600" stroke-width="1.5"/>
+<text x="750.0" y="433.5" class="label" text-anchor="middle">Wait: completion + drain results</text>
+<text x="36" y="493" class="small muted">Submit may block on occupied slots. Failed Submit can still return a valid ticket for already accepted GPU work.</text>
+</svg>
