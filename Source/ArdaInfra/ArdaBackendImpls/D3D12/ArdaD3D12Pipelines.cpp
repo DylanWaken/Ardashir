@@ -238,7 +238,7 @@ namespace arda::d3d12_detail
 			{
 				return Fail<FArdaProviderObjectRef>(eastl::move(Status));
 			}
-			ExtensionHandler = FindArdaComputePipelineExtension("native-d3d12", Extension.mId.c_str());
+			ExtensionHandler = FindD3D12ComputePipelineExtension(Extension.mId.c_str());
 			if (!ExtensionHandler)
 			{
 				return Fail<FArdaProviderObjectRef>(FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,

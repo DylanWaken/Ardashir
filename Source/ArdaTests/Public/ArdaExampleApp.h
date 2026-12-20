@@ -2,7 +2,7 @@
 
 #include "ArdaBackend.h"
 #include "RHI/Config/ArdaLog.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 #include "RHI/Scheduling/ArdaSwapChain.h"
 #include "RHI/Shaders/ArdaShaderCompiler.h"
 #include "RHI/Shaders/ArdaShaderDirectories.h"
@@ -303,11 +303,11 @@ namespace arda
 		}
 
 		eastl::vector<eastl::string> Backends;
-		for (const FArdaBackendModuleDescriptor& Module : EnumerateBackendModules())
+		for (const FArdaGraphicsRuntimeDesc& Runtime : GetArdaGraphicsRuntimeRegistry().GetRuntimeDescs())
 		{
-			if (!Module.mShaderArtifactExtension.empty())
+			if (!Runtime.mShaderArtifactExtension.empty())
 			{
-				Backends.push_back(Module.mName);
+				Backends.push_back(Runtime.mRuntimeId);
 			}
 		}
 		const FArdaShaderCompileResult Result = CompileRegisteredShaderArtifacts(OutputDirectory, Backends);

@@ -1,7 +1,7 @@
 #include "ArdaTestBackend.h"
 #include "ArdaTestRhiHelpers.h"
 #include "ArdaBackend.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 #include "RHI/Shaders/ArdaGlobalShaderMap.h"
 
 #include <gtest/gtest.h>
@@ -32,11 +32,25 @@ namespace arda
 		class FArdaVulkanAuditHooks
 		{
 		public:
+			static vk::detail::DispatchLoaderDynamic& ResolveDispatcher()
+			{
+				if (const auto Device = GetDevice())
+				{
+					if (auto* Dispatch = static_cast<vk::detail::DispatchLoaderDynamic*>(
+					        Device->QueryExtension("arda.vulkan.dispatch_loader.v1")))
+					{
+						return *Dispatch;
+					}
+				}
+				return VULKAN_HPP_DEFAULT_DISPATCHER;
+			}
+
 			FArdaVulkanAuditHooks()
-			    : mOriginal(VULKAN_HPP_DEFAULT_DISPATCHER)
+			    : mTarget(&ResolveDispatcher()),
+			      mOriginal(*mTarget)
 			{
 				mActive = this;
-				auto& D = VULKAN_HPP_DEFAULT_DISPATCHER;
+				auto& D = *mTarget;
 				D.vkBeginCommandBuffer = BeginCommandBuffer;
 				D.vkCreateFence = CreateFence;
 				D.vkDestroyFence = DestroyFence;
@@ -52,10 +66,11 @@ namespace arda
 
 			~FArdaVulkanAuditHooks()
 			{
-				VULKAN_HPP_DEFAULT_DISPATCHER = mOriginal;
+				*mTarget = mOriginal;
 				mActive = nullptr;
 			}
 
+			vk::detail::DispatchLoaderDynamic* mTarget = nullptr;
 			vk::detail::DispatchLoaderDynamic mOriginal;
 			bool mbFailCreateFence = false, mbFailBindSparse = false, mbFailWaitAfterCompletion = false;
 			bool mbFailWaitBeforeCompletion = false, mbFailCreateBuffer = false, mbCaptureNativeAllocations = false;

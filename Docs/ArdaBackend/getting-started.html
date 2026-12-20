@@ -188,9 +188,9 @@
 arda::FArdaBackendConfiguration config;
 config.mBackendName = "native-vulkan";
 
-// Or inspect the link-time module set before presenting a choice.
-for (const auto&amp; module : arda::EnumerateBackendModules())
-    Log(module.mName.c_str());</code></pre>
+// Or inspect the loaded Graphics Runtime Extensions before presenting a choice.
+for (const auto&amp; Runtime : arda::GetArdaGraphicsRuntimeRegistry().GetRuntimeDescs())
+    Log(Runtime.mRuntimeId.c_str());</code></pre>
 
           <p>The selected module declares its shader representation and artifact extension. The sample native modules consume DXIL or SPIR-V; another module may declare a backend-defined format and compiler service. Confirm deployment includes artifacts for the exact selected module.</p>
         </section>

@@ -1,7 +1,7 @@
 #include "ArdaBackend.h"
 #include "RHI/Shaders/ArdaShaderCompiler.h"
 
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 
 #include "RHI/Resources/ArdaHash.h"
 #include "FileOperations/ArdaFileOperations.h"
@@ -615,7 +615,8 @@ namespace arda
 				Job.mArguments.push_back("-E");
 				Job.mArguments.push_back(Type.GetEntryPoint());
 			}
-			IArdaBackendModule* BackendModule = FindBackendModule(Target.mBackendName.c_str());
+			const auto GraphicsRuntime =
+			    GetArdaGraphicsRuntimeRegistry().FindRuntime(Target.mBackendName.c_str());
 			for (const FArdaShaderDefine& Define : Job.mEnvironment.GetDefines())
 			{
 				const eastl::string Name = Define.mName;
@@ -643,7 +644,7 @@ namespace arda
 					AppendArguments(ModuleArguments.mArguments);
 				}
 			}
-			if (BackendModule)
+			if (GraphicsRuntime)
 			{
 				FArdaBackendShaderCompileInvocation Invocation;
 				Invocation.mSourcePath = Job.mSourcePath;
@@ -653,7 +654,7 @@ namespace arda
 				Invocation.mStage = Type.GetStage();
 				Invocation.mProfile = Job.mProfile;
 				Invocation.mArguments = Job.mArguments;
-				const arda::FArdaRHIStatus Status = BackendModule->ConfigureShaderCompileInvocation(Invocation);
+				const arda::FArdaRHIStatus Status = GraphicsRuntime->ConfigureShaderCompileInvocation(Invocation);
 				if (!Status)
 				{
 					return Fail(EArdaShaderCompileError::UnsupportedStage, Status.mMessage);
@@ -895,7 +896,8 @@ namespace arda
 			int ExitCode = 1;
 			bool bLaunched = false;
 			eastl::string ModuleDiagnostics;
-			IArdaBackendModule* BackendModule = FindBackendModule(Job.mTarget.mBackendName.c_str());
+			const auto GraphicsRuntime =
+			    GetArdaGraphicsRuntimeRegistry().FindRuntime(Job.mTarget.mBackendName.c_str());
 			EArdaBackendShaderCompileResult ModuleResult = EArdaBackendShaderCompileResult::NotHandled;
 			FArdaBackendShaderCompileInvocation Invocation;
 			Invocation.mSourcePath = Job.mSourcePath;
@@ -905,9 +907,9 @@ namespace arda
 			Invocation.mStage = Job.mType.GetStage();
 			Invocation.mProfile = Job.mProfile;
 			Invocation.mArguments = DirectArguments;
-			if (BackendModule)
+			if (GraphicsRuntime)
 			{
-				ModuleResult = BackendModule->InvokeShaderCompiler(Invocation, ModuleDiagnostics);
+				ModuleResult = GraphicsRuntime->InvokeShaderCompiler(Invocation, ModuleDiagnostics);
 			}
 			if (ModuleResult == EArdaBackendShaderCompileResult::NotHandled)
 			{

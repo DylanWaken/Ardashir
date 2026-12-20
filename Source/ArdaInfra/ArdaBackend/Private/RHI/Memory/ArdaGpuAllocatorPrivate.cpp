@@ -41,12 +41,12 @@ namespace arda
 			~FArdaLease();
 		};
 
-		explicit FArdaState(eastl::shared_ptr<IArdaRHIProviderDevice> Provider)
+		explicit FArdaState(eastl::shared_ptr<IArdaGraphicsRuntimeDevice> Provider)
 		    : mProvider(eastl::move(Provider))
 		{
 		}
 
-		eastl::shared_ptr<IArdaRHIProviderDevice> mProvider;
+		eastl::shared_ptr<IArdaGraphicsRuntimeDevice> mProvider;
 		mutable std::mutex mMutex;
 		FArdaGpuAllocatorOptions mOptions;
 		FArdaGpuAllocatorStats mStats;
@@ -582,11 +582,11 @@ namespace arda
 		}
 	}
 
-	FArdaGpuAllocator::FArdaGpuAllocator(eastl::shared_ptr<IArdaRHIProviderDevice> Provider)
+	FArdaGpuAllocator::FArdaGpuAllocator(eastl::shared_ptr<IArdaGraphicsRuntimeDevice> Provider)
 	    : mState(eastl::make_shared<FArdaState>(eastl::move(Provider)))
 	{
 		const eastl::weak_ptr<FArdaState> State = mState;
-		const eastl::weak_ptr<IArdaRHIProviderDevice> NativeProvider = mState->mProvider;
+		const eastl::weak_ptr<IArdaGraphicsRuntimeDevice> NativeProvider = mState->mProvider;
 		mState->mProvider->SetBufferAllocator(
 		    [State, NativeProvider](const FArdaRHIBufferDesc& Desc,
 		        EArdaRHIQueueType Queue) -> FArdaProviderObjectResult

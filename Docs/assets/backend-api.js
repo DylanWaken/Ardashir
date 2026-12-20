@@ -8,7 +8,7 @@ window.ArdaBackendApi = {
     "namespace": "arda / arda",
     "summary": "Public backend initialization, diagnostics, shader authoring, pipeline caching, presentation, and backend-neutral RHI API."
   },
-  "generatedFrom": "ArdaBackend public headers and provider compatibility headers (all 85 unique public headers)",
+  "generatedFrom": "ArdaBackend public headers and provider compatibility headers (all 86 unique public headers)",
   "headerProvenance": [
     "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
     "Source/ArdaInfra/ArdaBackend/Public/FileOperations/ArdaFileOperations.h",
@@ -22,6 +22,10 @@ window.ArdaBackendApi = {
     "Source/ArdaInfra/ArdaBackend/Public/RHI/Device/ArdaAdapter.h",
     "Source/ArdaInfra/ArdaBackend/Public/RHI/Device/ArdaRHIDevice.h",
     "Source/ArdaInfra/ArdaBackend/Public/RHI/Device/ArdaRHIDiagnostics.h",
+    "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtensionAbi.h",
     "Source/ArdaInfra/ArdaBackend/Public/RHI/Interop/ArdaExternalInterop.h",
     "Source/ArdaInfra/ArdaBackend/Public/RHI/Interop/ArdaHostInteropService.h",
     "Source/ArdaInfra/ArdaBackend/Public/RHI/Interop/ArdaNativeObject.h",
@@ -40,15 +44,12 @@ window.ArdaBackendApi = {
     "Source/ArdaInfra/ArdaBackend/Public/RHI/Pipelines/ArdaRHIProviderPipelineCache.h",
     "Source/ArdaInfra/ArdaBackend/Public/RHI/Pipelines/ArdaRHIRayTracingPipeline.h",
     "Source/ArdaInfra/ArdaBackend/Public/RHI/Pipelines/ArdaRHIWorkGraphPipeline.h",
-    "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
     "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaExternalDeviceProvider.h",
     "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaExternalResourceProvider.h",
     "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaProviderCommandTypes.h",
     "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaProviderObject.h",
     "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaProviderPipelineTypes.h",
     "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaProviderResourceTypes.h",
-    "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
     "Source/ArdaInfra/ArdaBackend/Public/RHI/Resources/ArdaComputeAccess.h",
     "Source/ArdaInfra/ArdaBackend/Public/RHI/Resources/ArdaRHIAccelerationStructures.h",
     "Source/ArdaInfra/ArdaBackend/Public/RHI/Resources/ArdaRHIBuffer.h",
@@ -992,7 +993,7 @@ window.ArdaBackendApi = {
       "related": [
         "arda::IArdaExternalDeviceProvider"
       ],
-      "sourceLine": 185
+      "sourceLine": 157
     },
     {
       "id": "api-arda-backend-unregisterexternaldeviceprovider-e66c81c0",
@@ -1015,7 +1016,7 @@ window.ArdaBackendApi = {
       "related": [
         "arda::IArdaExternalDeviceProvider"
       ],
-      "sourceLine": 192
+      "sourceLine": 164
     },
     {
       "id": "api-arda-backend-getexternaldeviceprovider-abb17321",
@@ -1036,7 +1037,7 @@ window.ArdaBackendApi = {
       "related": [
         "arda::IArdaExternalDeviceProvider"
       ],
-      "sourceLine": 199
+      "sourceLine": 171
     },
     {
       "id": "api-arda-backend-iardaexternalresourceprovider-4c32a8df",
@@ -1170,7 +1171,7 @@ window.ArdaBackendApi = {
       "related": [
         "arda::IArdaExternalResourceProvider"
       ],
-      "sourceLine": 211
+      "sourceLine": 183
     },
     {
       "id": "api-arda-backend-unregisterexternalresourceprovider-bd34fad8",
@@ -1193,7 +1194,7 @@ window.ArdaBackendApi = {
       "related": [
         "arda::IArdaExternalResourceProvider"
       ],
-      "sourceLine": 218
+      "sourceLine": 190
     },
     {
       "id": "api-arda-backend-getexternalresourceprovider-91d349a4",
@@ -1216,7 +1217,7 @@ window.ArdaBackendApi = {
       "related": [
         "arda::IArdaExternalResourceProvider"
       ],
-      "sourceLine": 226
+      "sourceLine": 198
     },
     {
       "id": "api-arda-backend-importexternaltexture-6d277d20",
@@ -25864,7 +25865,7 @@ window.ArdaBackendApi = {
       "related": [
         "arda"
       ],
-      "sourceLine": 66
+      "sourceLine": 78
     },
     {
       "id": "api-arda-rhi-tardarhiresult-mstatus-41140437",
@@ -25885,7 +25886,7 @@ window.ArdaBackendApi = {
       "related": [
         "arda::TArdaRHIResult"
       ],
-      "sourceLine": 71
+      "sourceLine": 83
     },
     {
       "id": "api-arda-rhi-tardarhiresult-mvalue-77f9d133",
@@ -25906,7 +25907,7 @@ window.ArdaBackendApi = {
       "related": [
         "arda::TArdaRHIResult"
       ],
-      "sourceLine": 69
+      "sourceLine": 81
     },
     {
       "id": "api-arda-rhi-tardarhiresult-operator-bool-ec6bca8b",
@@ -25927,7 +25928,7 @@ window.ArdaBackendApi = {
       "related": [
         "arda::TArdaRHIResult"
       ],
-      "sourceLine": 77
+      "sourceLine": 89
     },
     {
       "id": "api-arda-rhi-validate-ef3e9349",
@@ -32752,28 +32753,6 @@ window.ArdaBackendApi = {
       "sourceLine": 343
     },
     {
-      "id": "api-arda-backend-ardabackendproviderinterfaceversion-acd31b06",
-      "name": "ArdaBackendProviderInterfaceVersion",
-      "qualifiedName": "arda::ArdaBackendProviderInterfaceVersion",
-      "kind": "constant",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "inline constexpr uint32_t ArdaBackendProviderInterfaceVersion = 17",
-      "summary": "Identifies the C++ provider ABI contract expected by this ArdaBackend build.",
-      "details": "A linked module publishes the same value in its descriptor. Registration rejects descriptors compiled for a different interface revision so incompatible virtual contracts never become selectable.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-      "params": [],
-      "returns": "Not applicable.",
-      "ownership": "Value members own their state; references, pointers, device handles, and returned views retain the lifetime rules stated by the containing API.",
-      "errors": "A mismatched FArdaBackendModuleDescriptor::mInterfaceVersion causes RegisterBackendModule to reject the module.",
-      "threading": "Compile-time constant; safe to read from any thread.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 28
-    },
-    {
       "id": "api-arda-backend-eardashaderbinaryformat-8fc9c4ba",
       "name": "EArdaShaderBinaryFormat",
       "qualifiedName": "arda::EArdaShaderBinaryFormat",
@@ -32950,204 +32929,6 @@ window.ArdaBackendApi = {
       "sourceLine": 34
     },
     {
-      "id": "api-arda-backend-fardabackendmoduledescriptor-76f21395",
-      "name": "FArdaBackendModuleDescriptor",
-      "qualifiedName": "arda::FArdaBackendModuleDescriptor",
-      "kind": "struct",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "struct FArdaBackendModuleDescriptor",
-      "summary": "Describes one backend implementation registered in the process.",
-      "details": "The descriptor is copied into the registry. Its stable name is the configuration and external-interop routing key; declared capabilities and shader-target metadata define module-specific behavior.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-      "params": [],
-      "returns": "Not applicable.",
-      "ownership": "All strings and scalar values are copied by registration; the descriptor returned by the module must remain valid for the module lifetime.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 31
-    },
-    {
-      "id": "api-arda-backend-fardabackendmoduledescriptor-minterfaceversion-64419727",
-      "name": "mInterfaceVersion",
-      "qualifiedName": "arda::FArdaBackendModuleDescriptor::mInterfaceVersion",
-      "kind": "member variable",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "uint32_t mInterfaceVersion = ArdaBackendProviderInterfaceVersion",
-      "summary": "Declares arda::FArdaBackendModuleDescriptor::mInterfaceVersion in the current public backend API.",
-      "details": "The declaration participates in registered shader compilation, permutation selection, lazy global-shader loading, or persistent backend-native pipeline caching as specified by its source contract.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-      "params": [],
-      "returns": "Not applicable.",
-      "ownership": "Value members own their state; references, pointers, device handles, and returned views retain the lifetime rules stated by the containing API.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 34
-    },
-    {
-      "id": "api-arda-backend-fardabackendmoduledescriptor-mname-b1319a30",
-      "name": "mName",
-      "qualifiedName": "arda::FArdaBackendModuleDescriptor::mName",
-      "kind": "member variable",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "eastl::string mName",
-      "summary": "Declares arda::FArdaBackendModuleDescriptor::mName in the current public backend API.",
-      "details": "The declaration participates in registered shader compilation, permutation selection, lazy global-shader loading, or persistent backend-native pipeline caching as specified by its source contract.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-      "params": [],
-      "returns": "Not applicable.",
-      "ownership": "Value members own their state; references, pointers, device handles, and returned views retain the lifetime rules stated by the containing API.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 36
-    },
-    {
-      "id": "api-arda-backend-fardabackendmoduledescriptor-mdisplayname-04843750",
-      "name": "mDisplayName",
-      "qualifiedName": "arda::FArdaBackendModuleDescriptor::mDisplayName",
-      "kind": "member variable",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "eastl::string mDisplayName",
-      "summary": "Declares arda::FArdaBackendModuleDescriptor::mDisplayName in the current public backend API.",
-      "details": "The declaration participates in registered shader compilation, permutation selection, lazy global-shader loading, or persistent backend-native pipeline caching as specified by its source contract.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-      "params": [],
-      "returns": "Not applicable.",
-      "ownership": "Value members own their state; references, pointers, device handles, and returned views retain the lifetime rules stated by the containing API.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 38
-    },
-    {
-      "id": "api-arda-backend-fardabackendmoduledescriptor-mshaderbinaryformat-66e500e4",
-      "name": "mShaderBinaryFormat",
-      "qualifiedName": "arda::FArdaBackendModuleDescriptor::mShaderBinaryFormat",
-      "kind": "member variable",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "EArdaShaderBinaryFormat mShaderBinaryFormat = EArdaShaderBinaryFormat::BackendDefined",
-      "summary": "Declares arda::FArdaBackendModuleDescriptor::mShaderBinaryFormat in the current public backend API.",
-      "details": "The declaration participates in registered shader compilation, permutation selection, lazy global-shader loading, or persistent backend-native pipeline caching as specified by its source contract.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-      "params": [],
-      "returns": "Not applicable.",
-      "ownership": "Value members own their state; references, pointers, device handles, and returned views retain the lifetime rules stated by the containing API.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 40
-    },
-    {
-      "id": "api-arda-backend-fardabackendmoduledescriptor-mshaderartifactextension-8f5f59a6",
-      "name": "mShaderArtifactExtension",
-      "qualifiedName": "arda::FArdaBackendModuleDescriptor::mShaderArtifactExtension",
-      "kind": "member variable",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "eastl::string mShaderArtifactExtension",
-      "summary": "Declares arda::FArdaBackendModuleDescriptor::mShaderArtifactExtension in the current public backend API.",
-      "details": "The declaration participates in registered shader compilation, permutation selection, lazy global-shader loading, or persistent backend-native pipeline caching as specified by its source contract.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-      "params": [],
-      "returns": "Not applicable.",
-      "ownership": "Value members own their state; references, pointers, device handles, and returned views retain the lifetime rules stated by the containing API.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 42
-    },
-    {
-      "id": "api-arda-backend-fardabackendmoduledescriptor-mbsupportsowneddevice-6df12066",
-      "name": "mbSupportsOwnedDevice",
-      "qualifiedName": "arda::FArdaBackendModuleDescriptor::mbSupportsOwnedDevice",
-      "kind": "member variable",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "bool mbSupportsOwnedDevice = false",
-      "summary": "Declares arda::FArdaBackendModuleDescriptor::mbSupportsOwnedDevice in the current public backend API.",
-      "details": "The declaration participates in registered shader compilation, permutation selection, lazy global-shader loading, or persistent backend-native pipeline caching as specified by its source contract.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-      "params": [],
-      "returns": "Not applicable.",
-      "ownership": "Value members own their state; references, pointers, device handles, and returned views retain the lifetime rules stated by the containing API.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 46
-    },
-    {
-      "id": "api-arda-backend-fardabackendmoduledescriptor-mbsupportsexternaldevice-e097a41e",
-      "name": "mbSupportsExternalDevice",
-      "qualifiedName": "arda::FArdaBackendModuleDescriptor::mbSupportsExternalDevice",
-      "kind": "member variable",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "bool mbSupportsExternalDevice = false",
-      "summary": "Declares arda::FArdaBackendModuleDescriptor::mbSupportsExternalDevice in the current public backend API.",
-      "details": "The declaration participates in registered shader compilation, permutation selection, lazy global-shader loading, or persistent backend-native pipeline caching as specified by its source contract.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-      "params": [],
-      "returns": "Not applicable.",
-      "ownership": "Value members own their state; references, pointers, device handles, and returned views retain the lifetime rules stated by the containing API.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 48
-    },
-    {
-      "id": "api-arda-backend-fardabackendmoduledescriptor-mpriority-d9486d6e",
-      "name": "mPriority",
-      "qualifiedName": "arda::FArdaBackendModuleDescriptor::mPriority",
-      "kind": "member variable",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "int32_t mPriority = 0",
-      "summary": "Declares arda::FArdaBackendModuleDescriptor::mPriority in the current public backend API.",
-      "details": "The declaration participates in registered shader compilation, permutation selection, lazy global-shader loading, or persistent backend-native pipeline caching as specified by its source contract.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-      "params": [],
-      "returns": "Not applicable.",
-      "ownership": "Value members own their state; references, pointers, device handles, and returned views retain the lifetime rules stated by the containing API.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 50
-    },
-    {
       "id": "api-arda-backend-fardabackendshadercompileinvocation-ea095f1f",
       "name": "FArdaBackendShaderCompileInvocation",
       "qualifiedName": "arda::FArdaBackendShaderCompileInvocation",
@@ -33322,263 +33103,6 @@ window.ArdaBackendApi = {
         "arda"
       ],
       "sourceLine": 77
-    },
-    {
-      "id": "api-arda-backend-iardabackendmodule-83673c0b",
-      "name": "IArdaBackendModule",
-      "qualifiedName": "arda::IArdaBackendModule",
-      "kind": "class",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "class IArdaBackendModule",
-      "summary": "Contract implemented by every statically or dynamically linkable backend module.",
-      "details": "A module publishes identity and capabilities, creates a backend runtime and RHI provider, and participates in shader compilation. Registration is explicit and module lifetime must outlive every registry and active-runtime use.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-      "params": [],
-      "returns": "Not applicable.",
-      "ownership": "The process registry borrows the module; the library or host retains ownership.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 120
-    },
-    {
-      "id": "api-arda-backend-iardabackendmodule-iardabackendmodule-355fd5bd",
-      "name": "~IArdaBackendModule",
-      "qualifiedName": "arda::IArdaBackendModule::~IArdaBackendModule",
-      "kind": "destructor",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "virtual ~IArdaBackendModule() = default",
-      "summary": "Declares arda::IArdaBackendModule::~IArdaBackendModule in the current public backend API.",
-      "details": "The declaration participates in registered shader compilation, permutation selection, lazy global-shader loading, or persistent backend-native pipeline caching as specified by its source contract.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-      "params": [],
-      "returns": "Not applicable.",
-      "ownership": "Value members own their state; references, pointers, device handles, and returned views retain the lifetime rules stated by the containing API.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 124
-    },
-    {
-      "id": "api-arda-backend-iardabackendmodule-getdescriptor-bb85fcb3",
-      "name": "GetDescriptor",
-      "qualifiedName": "arda::IArdaBackendModule::GetDescriptor",
-      "kind": "method",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "[[nodiscard]] virtual const FArdaBackendModuleDescriptor& GetDescriptor() const noexcept = 0",
-      "summary": "Declares arda::IArdaBackendModule::GetDescriptor in the current public backend API.",
-      "details": "The declaration participates in registered shader compilation, permutation selection, lazy global-shader loading, or persistent backend-native pipeline caching as specified by its source contract.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-      "params": [],
-      "returns": "A stable borrowed descriptor for the module lifetime.",
-      "ownership": "Value members own their state; references, pointers, device handles, and returned views retain the lifetime rules stated by the containing API.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 127
-    },
-    {
-      "id": "api-arda-backend-iardabackendmodule-createdevice-2e7ce7b5",
-      "name": "CreateDevice",
-      "qualifiedName": "arda::IArdaBackendModule::CreateDevice",
-      "kind": "method",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "[[nodiscard]] virtual FArdaBackendDeviceCreateResult CreateDevice( const FArdaBackendConfiguration& Configuration, const FArdaAdapterId& Adapter, IArdaWindowSurface* WindowSurface, const IArdaExternalDeviceProvider* ExternalProvider) = 0",
-      "summary": "Declares arda::IArdaBackendModule::CreateDevice in the current public backend API.",
-      "details": "The declaration participates in registered shader compilation, permutation selection, lazy global-shader loading, or persistent backend-native pipeline caching as specified by its source contract.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-      "params": [
-        "const FArdaBackendConfiguration& Configuration",
-        "IArdaWindowSurface* WindowSurface",
-        "const IArdaExternalDeviceProvider* ExternalProvider"
-      ],
-      "returns": "An initialized backend runtime and RHI provider, or a failure result.",
-      "ownership": "Configuration, the optional surface, and the optional external provider are borrowed for the call; the result transfers runtime ownership and shares provider ownership.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 144
-    },
-    {
-      "id": "api-arda-backend-iardabackendmodule-configureshadercompileinvocation-09c421ed",
-      "name": "ConfigureShaderCompileInvocation",
-      "qualifiedName": "arda::IArdaBackendModule::ConfigureShaderCompileInvocation",
-      "kind": "method",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "[[nodiscard]] virtual arda::FArdaRHIStatus ConfigureShaderCompileInvocation( FArdaBackendShaderCompileInvocation& Invocation) const = 0",
-      "summary": "Declares arda::IArdaBackendModule::ConfigureShaderCompileInvocation in the current public backend API.",
-      "details": "The declaration participates in registered shader compilation, permutation selection, lazy global-shader loading, or persistent backend-native pipeline caching as specified by its source contract.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-      "params": [
-        "FArdaBackendShaderCompileInvocation& Invocation"
-      ],
-      "returns": "Backend-neutral status indicating whether the command can proceed.",
-      "ownership": "Mutates a core-owned invocation during the call; must not retain references into it.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 162
-    },
-    {
-      "id": "api-arda-backend-iardabackendmodule-invokeshadercompiler-4838d52d",
-      "name": "InvokeShaderCompiler",
-      "qualifiedName": "arda::IArdaBackendModule::InvokeShaderCompiler",
-      "kind": "method",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "[[nodiscard]] virtual EArdaBackendShaderCompileResult InvokeShaderCompiler( const FArdaBackendShaderCompileInvocation& Invocation, eastl::string& OutDiagnostics) const",
-      "summary": "Declares arda::IArdaBackendModule::InvokeShaderCompiler in the current public backend API.",
-      "details": "The declaration participates in registered shader compilation, permutation selection, lazy global-shader loading, or persistent backend-native pipeline caching as specified by its source contract.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-      "params": [
-        "const FArdaBackendShaderCompileInvocation& Invocation",
-        "eastl::string& OutDiagnostics"
-      ],
-      "returns": "NotHandled to request core fallback, Success after publishing output, or Failure with diagnostics.",
-      "ownership": "Invocation is borrowed for the call; diagnostics are copied into caller-owned storage.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 173
-    },
-    {
-      "id": "api-arda-backend-registerbackendmodule-4cba8a9b",
-      "name": "RegisterBackendModule",
-      "qualifiedName": "arda::RegisterBackendModule",
-      "kind": "function",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "[[nodiscard]] bool RegisterBackendModule(IArdaBackendModule& Module)",
-      "summary": "Declares arda::RegisterBackendModule in the current public backend API.",
-      "details": "The declaration participates in registered shader compilation, permutation selection, lazy global-shader loading, or persistent backend-native pipeline caching as specified by its source contract.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-      "params": [
-        "IArdaBackendModule& Module"
-      ],
-      "returns": "True when registered or already registered by identity.",
-      "ownership": "Registry stores a non-owning module pointer and copied descriptor.",
-      "errors": "Rejects empty names, interface-version mismatches, invalid capability metadata, and name collisions.",
-      "threading": "Thread-safe registry mutation; must not reenter from provider callbacks or mutate while the module is active.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 143
-    },
-    {
-      "id": "api-arda-backend-unregisterbackendmodule-d8db4f5f",
-      "name": "UnregisterBackendModule",
-      "qualifiedName": "arda::UnregisterBackendModule",
-      "kind": "function",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "[[nodiscard]] bool UnregisterBackendModule(IArdaBackendModule& Module)",
-      "summary": "Declares arda::UnregisterBackendModule in the current public backend API.",
-      "details": "The declaration participates in registered shader compilation, permutation selection, lazy global-shader loading, or persistent backend-native pipeline caching as specified by its source contract.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-      "params": [
-        "IArdaBackendModule& Module"
-      ],
-      "returns": "True when absent or removed; false when another object owns the name or the module is active.",
-      "ownership": "Value members own their state; references, pointers, device handles, and returned views retain the lifetime rules stated by the containing API.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 150
-    },
-    {
-      "id": "api-arda-backend-findbackendmodule-0923a14b",
-      "name": "FindBackendModule",
-      "qualifiedName": "arda::FindBackendModule",
-      "kind": "function",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "[[nodiscard]] IArdaBackendModule* FindBackendModule(const char* Name) noexcept",
-      "summary": "Declares arda::FindBackendModule in the current public backend API.",
-      "details": "The declaration participates in registered shader compilation, permutation selection, lazy global-shader loading, or persistent backend-native pipeline caching as specified by its source contract.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-      "params": [
-        "const char* Name"
-      ],
-      "returns": "A non-owning pointer to the named registered module, or null.",
-      "ownership": "Pointer remains valid only while the module stays registered and its library remains loaded.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 157
-    },
-    {
-      "id": "api-arda-backend-enumeratebackendmodules-d128b5cd",
-      "name": "EnumerateBackendModules",
-      "qualifiedName": "arda::EnumerateBackendModules",
-      "kind": "function",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "[[nodiscard]] eastl::vector<FArdaBackendModuleDescriptor> EnumerateBackendModules()",
-      "summary": "Declares arda::EnumerateBackendModules in the current public backend API.",
-      "details": "The declaration participates in registered shader compilation, permutation selection, lazy global-shader loading, or persistent backend-native pipeline caching as specified by its source contract.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-      "params": [],
-      "returns": "Copied descriptors in stable-name order.",
-      "ownership": "The returned vector and strings are caller-owned snapshots.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 169
-    },
-    {
-      "id": "api-arda-backend-getactivebackendmodule-8a76939c",
-      "name": "GetActiveBackendModule",
-      "qualifiedName": "arda::GetActiveBackendModule",
-      "kind": "function",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "[[nodiscard]] const IArdaBackendModule* GetActiveBackendModule() noexcept",
-      "summary": "Declares arda::GetActiveBackendModule in the current public backend API.",
-      "details": "The declaration participates in registered shader compilation, permutation selection, lazy global-shader loading, or persistent backend-native pipeline caching as specified by its source contract.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-      "params": [],
-      "returns": "The active non-owning module pointer after successful initialization, or null.",
-      "ownership": "Valid until shutdown and only while the backing module library remains loaded.",
-      "errors": "Invalid inputs, unavailable compilation, stale or missing artifacts, and backend persistence failures are reported through the declared status, result, diagnostic, or fallback behavior.",
-      "threading": "Process-wide compiler and registration operations serialize shared state; device and global-map operations require the synchronization and quiescence documented by their containing types.",
-      "related": [
-        "arda",
-        "arda"
-      ],
-      "sourceLine": 172
     },
     {
       "id": "api-arda-backend-fardabackendconfiguration-mbackendname-42640a67",
@@ -34307,29 +33831,7 @@ window.ArdaBackendApi = {
         "arda::IArdaBackendModule",
         "arda::FArdaBackendModuleDescriptor"
       ],
-      "sourceLine": 163
-    },
-    {
-      "id": "api-arda-backend-finddefaultbackendmodule-4efff03e",
-      "name": "FindDefaultBackendModule",
-      "qualifiedName": "arda::FindDefaultBackendModule",
-      "kind": "function",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "[[nodiscard]] IArdaBackendModule* FindDefaultBackendModule() noexcept",
-      "summary": "Returns the globally highest-priority registered backend module.",
-      "details": "Returns the globally highest-priority registered backend module, or null when no module is registered.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-      "params": [],
-      "returns": "The selected registered module, or null.",
-      "ownership": "The registry retains ownership of the returned module.",
-      "errors": "Returns null when no backend module is registered.",
-      "threading": "Registry access is synchronized; returned module lifetime follows registration and backend-lifecycle rules.",
-      "related": [
-        "arda::IArdaBackendModule",
-        "arda::FArdaBackendModuleDescriptor"
-      ],
-      "sourceLine": 160
+      "sourceLine": 138
     },
     {
       "id": "api-arda-backend-resolvedefaultshadertarget",
@@ -34351,29 +33853,7 @@ window.ArdaBackendApi = {
         "arda::IArdaBackendModule",
         "arda::FArdaBackendModuleDescriptor"
       ],
-      "sourceLine": 166
-    },
-    {
-      "id": "api-arda-backend-module-descriptor-compiler-identity",
-      "name": "mShaderCompilerIdentity",
-      "qualifiedName": "arda::FArdaBackendModuleDescriptor::mShaderCompilerIdentity",
-      "kind": "member variable",
-      "component": "backend-modules",
-      "page": "api-reference.html",
-      "signature": "eastl::string mShaderCompilerIdentity",
-      "summary": "Stable cache identity for an engine-owned or in-process shader compiler.",
-      "details": "Stable cache identity for an engine-owned or in-process shader compiler.",
-      "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-      "params": [],
-      "returns": "Not applicable.",
-      "ownership": "Values are copied unless the declaration explicitly carries a non-owning native handle.",
-      "errors": "Invalid module names, unsupported compiler contracts, and malformed provider data are reported through the declared result or status.",
-      "threading": "Registry access is synchronized; compilation and device lifetime rules follow the containing API.",
-      "related": [
-        "arda::IArdaBackendModule",
-        "arda::FArdaBackendModuleDescriptor"
-      ],
-      "sourceLine": 44
+      "sourceLine": 141
     },
     {
       "id": "api-arda-backend-external-device-property",
@@ -38883,16 +38363,16 @@ window.ArdaBackendApi = {
     "component": "rhi-device",
     "page": "api-reference.html",
     "signature": "[[nodiscard]] bool ConfigureBackend(const char* BackendName)",
-    "summary": "Selects a registered backend module by stable name.",
-    "details": "Selects a registered backend module by stable name.",
+    "summary": "Selects a registered Graphics Runtime Extension by stable runtime ID.",
+    "details": "Selects a registered Graphics Runtime Extension by stable runtime ID.",
     "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
     "params": [
       {
         "name": "BackendName",
-        "description": "Name returned by EnumerateBackendModules."
+        "description": "Runtime ID registered in GetArdaGraphicsRuntimeRegistry() (e.g. \"native-d3d12\", \"native-vulkan\")."
       }
     ],
-    "returns": "True when the named module exists and configuration was accepted.",
+    "returns": "True when the named runtime exists and configuration was accepted.",
     "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
     "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
     "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
@@ -39052,6 +38532,27 @@ window.ArdaBackendApi = {
       "arda"
     ],
     "sourceLine": 121
+  },
+  {
+    "id": "api-arda-getactivegraphicsruntime-0dd55dfb",
+    "name": "GetActiveGraphicsRuntime",
+    "qualifiedName": "arda::GetActiveGraphicsRuntime",
+    "kind": "function",
+    "component": "core",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] eastl::shared_ptr<IArdaGraphicsRuntimeExtension> GetActiveGraphicsRuntime() noexcept",
+    "summary": "Performs get active graphics runtime through the public backend and RHI contract.",
+    "details": "Performs get active graphics runtime through the public backend and RHI contract. The signature is generated from the current public header.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
+    "params": [],
+    "returns": "Selected Graphics Runtime Extension after initialization, or null.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 144
   },
   {
     "id": "api-arda-eardafilereadresult-0d4a7884",
@@ -42408,6 +41909,48 @@ window.ArdaBackendApi = {
     "sourceLine": 518
   },
   {
+    "id": "api-arda-fardarhistatus-unimplemented-af626fca",
+    "name": "Unimplemented",
+    "qualifiedName": "arda::FArdaRHIStatus::Unimplemented",
+    "kind": "method",
+    "component": "rhi-types",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] static FArdaRHIStatus Unimplemented(const char* OperationName = nullptr)",
+    "summary": "Marks an RHI operation as explicitly unimplemented by a runtime extension.",
+    "details": "Marks an RHI operation as explicitly unimplemented by a runtime extension.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Config/ArdaRHIStatus.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaRHIStatus"
+    ],
+    "sourceLine": 60
+  },
+  {
+    "id": "api-arda-makeardarhiunimplemented-77647914",
+    "name": "MakeArdaRHIUnimplemented",
+    "qualifiedName": "arda::MakeArdaRHIUnimplemented",
+    "kind": "function",
+    "component": "rhi-types",
+    "page": "api-reference.html",
+    "signature": "template <typename T> [[nodiscard]] inline TArdaRHIResult<T> MakeArdaRHIUnimplemented(const char* OperationName = nullptr)",
+    "summary": "Helper returning an unimplemented TArdaRHIResult<T> for optional RHI extension operations.",
+    "details": "Helper returning an unimplemented TArdaRHIResult<T> for optional RHI extension operations.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Config/ArdaRHIStatus.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 97
+  },
+  {
     "id": "api-arda-fardaadapterid-b1f25d96",
     "name": "FArdaAdapterId",
     "qualifiedName": "arda::FArdaAdapterId",
@@ -43928,6 +43471,4710 @@ window.ArdaBackendApi = {
       "arda::FArdaRHIDiagnosticSnapshot"
     ],
     "sourceLine": 75
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-43fcb31d",
+    "name": "IArdaGraphicsRuntimeCommandList",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList",
+    "kind": "class",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "class IArdaGraphicsRuntimeCommandList",
+    "summary": "Unified RHI command-list contract backed by a Graphics Runtime Extension.",
+    "details": "Unified RHI command-list contract backed by a Graphics Runtime Extension.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 23
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-iardagraphicsruntimecommandlist-b20c8b78",
+    "name": "~IArdaGraphicsRuntimeCommandList",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::~IArdaGraphicsRuntimeCommandList",
+    "kind": "destructor",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "virtual ~IArdaGraphicsRuntimeCommandList() = default",
+    "summary": "Destroys the backend and RHI object after dependent work is released.",
+    "details": "Destroys the backend and RHI object after dependent work is released. The signature is generated from the current public header.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 26
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-queryextension-a001c345",
+    "name": "QueryExtension",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::QueryExtension",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual void* QueryExtension(const char* ExtensionId) noexcept",
+    "summary": "Query an optional runtime command-list extension interface by its stable string ID.",
+    "details": "Query an optional runtime command-list extension interface by its stable string ID.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 33
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-queryextension-9431c764",
+    "name": "QueryExtension",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::QueryExtension",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual const void* QueryExtension(const char* ExtensionId) const noexcept",
+    "summary": "Const overload of QueryExtension.",
+    "details": "Const overload of QueryExtension.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 40
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-isopen-b7a39224",
+    "name": "IsOpen",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::IsOpen",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual bool IsOpen() const noexcept",
+    "summary": "Native recording state, queried before external compute transitions are emitted.",
+    "details": "Native recording state, queried before external compute transitions are emitted.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 51
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-open-566235c3",
+    "name": "Open",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::Open",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus Open()",
+    "summary": "Opens this command list for recording.",
+    "details": "Opens this command list for recording.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 57
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-close-bd1ff748",
+    "name": "Close",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::Close",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus Close()",
+    "summary": "Closes this command list after recording.",
+    "details": "Closes this command list after recording.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 63
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-reset-5958f999",
+    "name": "Reset",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::Reset",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus Reset()",
+    "summary": "Resets this command list for reuse.",
+    "details": "Resets this command list for reuse.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 69
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-writebuffer-04898100",
+    "name": "WriteBuffer",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::WriteBuffer",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus WriteBuffer(const FArdaProviderObjectRef& Buffer, const FArdaRHIBufferDesc& Desc, const void* Data, size_t Size, uint64_t Offset)",
+    "summary": "Uploads host bytes directly into a GPU buffer range.",
+    "details": "Uploads host bytes directly into a GPU buffer range.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 79
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-copybuffer-21836b8d",
+    "name": "CopyBuffer",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::CopyBuffer",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus CopyBuffer(const FArdaProviderObjectRef& Destination, uint64_t DestinationOffset, const FArdaProviderObjectRef& Source, uint64_t SourceOffset, uint64_t Size)",
+    "summary": "Copies a byte range between two GPU buffers.",
+    "details": "Copies a byte range between two GPU buffers.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 94
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-copytexture-20225d36",
+    "name": "CopyTexture",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::CopyTexture",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus CopyTexture(const FArdaProviderObjectRef& Destination, const FArdaRHITextureDesc& DestinationDesc, const FArdaRHITextureSlice& DestinationSlice, const FArdaProviderObjectRef& Source, const FArdaRHITextureDesc& SourceDesc, const FArdaRHITextureSlice& SourceSlice, const FArdaRHITextureCopyExtent& Extent)",
+    "summary": "Copies a texture region between two GPU textures.",
+    "details": "Copies a texture region between two GPU textures.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 109
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-copybuffertotexture-daaf28e7",
+    "name": "CopyBufferToTexture",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::CopyBufferToTexture",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus CopyBufferToTexture(const FArdaProviderObjectRef& Destination, const FArdaRHITextureDesc& DestinationDesc, const FArdaRHITextureSlice& DestinationSlice, const FArdaProviderObjectRef& Source, const FArdaRHIBufferDesc& SourceDesc, const FArdaRHITextureBufferLayout& SourceLayout, const FArdaRHITextureCopyExtent& Extent)",
+    "summary": "Copies a pitched linear buffer region into a texture subresource.",
+    "details": "Copies a pitched linear buffer region into a texture subresource.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 128
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-copytexturetobuffer-5bc2d6da",
+    "name": "CopyTextureToBuffer",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::CopyTextureToBuffer",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus CopyTextureToBuffer(const FArdaProviderObjectRef& Destination, const FArdaRHIBufferDesc& DestinationDesc, const FArdaRHITextureBufferLayout& DestinationLayout, const FArdaProviderObjectRef& Source, const FArdaRHITextureDesc& SourceDesc, const FArdaRHITextureSlice& SourceSlice, const FArdaRHITextureCopyExtent& Extent)",
+    "summary": "Copies a texture subresource into a pitched linear buffer region.",
+    "details": "Copies a texture subresource into a pitched linear buffer region.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 147
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-resolvetexture-67987b36",
+    "name": "ResolveTexture",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::ResolveTexture",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus ResolveTexture(const FArdaProviderObjectRef& Destination, const FArdaRHITextureDesc& DestinationDesc, const FArdaRHITextureSlice& DestinationSlice, const FArdaProviderObjectRef& Source, const FArdaRHITextureDesc& SourceDesc, const FArdaRHITextureSlice& SourceSlice, const FArdaRHITextureCopyExtent& Extent)",
+    "summary": "Resolves a multisampled texture into a single-sampled destination texture.",
+    "details": "Resolves a multisampled texture into a single-sampled destination texture.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 166
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-copytexturetostaging-3b016647",
+    "name": "CopyTextureToStaging",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::CopyTextureToStaging",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus CopyTextureToStaging(const FArdaProviderObjectRef& Destination, const FArdaRHIStagingTextureDesc& DestinationDesc, const FArdaRHITextureSlice& DestinationSlice, const FArdaProviderObjectRef& Source, const FArdaRHITextureDesc& SourceDesc, const FArdaRHITextureSlice& SourceSlice, const FArdaRHITextureCopyExtent& Extent)",
+    "summary": "Copies a texture subresource into a host-visible staging texture.",
+    "details": "Copies a texture subresource into a host-visible staging texture.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 185
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-copytexturefromstaging-e15666db",
+    "name": "CopyTextureFromStaging",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::CopyTextureFromStaging",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus CopyTextureFromStaging(const FArdaProviderObjectRef& Destination, const FArdaRHITextureDesc& DestinationDesc, const FArdaRHITextureSlice& DestinationSlice, const FArdaProviderObjectRef& Source, const FArdaRHIStagingTextureDesc& SourceDesc, const FArdaRHITextureSlice& SourceSlice, const FArdaRHITextureCopyExtent& Extent)",
+    "summary": "Copies a host-visible staging texture into a GPU texture subresource.",
+    "details": "Copies a host-visible staging texture into a GPU texture subresource.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 204
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-cleartexture-ca1e3588",
+    "name": "ClearTexture",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::ClearTexture",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus ClearTexture(const FArdaProviderObjectRef& Texture, const FArdaRHITextureDesc& Desc, const FArdaRHITextureSubresourceRange& Range, const FArdaRHIColor& Color)",
+    "summary": "Clears a float/normalized texture subresource range.",
+    "details": "Clears a float/normalized texture subresource range.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 227
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-cleartextureuint-96b1a1a8",
+    "name": "ClearTextureUInt",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::ClearTextureUInt",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus ClearTextureUInt(const FArdaProviderObjectRef& Texture, const FArdaRHITextureDesc& Desc, const FArdaRHITextureSubresourceRange& Range, uint32_t Value)",
+    "summary": "Clears an unsigned-integer texture subresource range.",
+    "details": "Clears an unsigned-integer texture subresource range.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 240
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-clearbufferuint-7464c6e8",
+    "name": "ClearBufferUInt",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::ClearBufferUInt",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus ClearBufferUInt(const FArdaProviderObjectRef& Buffer, const FArdaRHIBufferDesc& Desc, uint32_t Value)",
+    "summary": "Clears a buffer with a 32-bit unsigned value.",
+    "details": "Clears a buffer with a 32-bit unsigned value.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 253
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-cleardepthstenciltexture-29d69229",
+    "name": "ClearDepthStencilTexture",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::ClearDepthStencilTexture",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus ClearDepthStencilTexture(const FArdaProviderObjectRef& Texture, const FArdaRHITextureDesc& Desc, const FArdaRHITextureSubresourceRange& Range, bool bClearDepth, float Depth, bool bClearStencil, uint8_t Stencil)",
+    "summary": "Clears a depth/stencil texture subresource range.",
+    "details": "Clears a depth/stencil texture subresource range.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 264
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-settexturestate-76294fd6",
+    "name": "SetTextureState",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::SetTextureState",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus SetTextureState(const FArdaProviderObjectRef& Texture, const FArdaRHITextureDesc& Desc, const FArdaRHITextureSubresourceRange& Range, EArdaRHIResourceState State)",
+    "summary": "Sets a texture subresource range's resource state.",
+    "details": "Sets a texture subresource range's resource state.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 287
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-setbufferstate-a2b5d113",
+    "name": "SetBufferState",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::SetBufferState",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus SetBufferState(const FArdaProviderObjectRef& Buffer, const FArdaRHIBufferDesc& Desc, EArdaRHIResourceState State)",
+    "summary": "Sets a buffer's resource state.",
+    "details": "Sets a buffer's resource state.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 300
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-transitiontexture-fa9890ce",
+    "name": "TransitionTexture",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::TransitionTexture",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus TransitionTexture(const FArdaProviderObjectRef& Texture, const FArdaRHITextureDesc& Desc, const FArdaRHITextureTransitionDesc& Transition)",
+    "summary": "Transitions a texture with explicit before/after states.",
+    "details": "Transitions a texture with explicit before/after states.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 311
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-transitionbuffer-b88dfa7d",
+    "name": "TransitionBuffer",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::TransitionBuffer",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus TransitionBuffer(const FArdaProviderObjectRef& Buffer, const FArdaRHIBufferDesc& Desc, const FArdaRHIBufferTransitionDesc& Transition)",
+    "summary": "Transitions a buffer with explicit before/after states.",
+    "details": "Transitions a buffer with explicit before/after states.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 322
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-setautomaticbarriers-3cda3183",
+    "name": "SetAutomaticBarriers",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::SetAutomaticBarriers",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "virtual void SetAutomaticBarriers(bool bEnabled)",
+    "summary": "Toggles automatic barrier insertion inside the runtime command list.",
+    "details": "Toggles automatic barrier insertion inside the runtime command list.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 333
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-begintrackingtexturestate-3207218a",
+    "name": "BeginTrackingTextureState",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::BeginTrackingTextureState",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus BeginTrackingTextureState(const FArdaProviderObjectRef& Texture, const FArdaRHITextureDesc& Desc, const FArdaRHITextureSubresourceRange& Range, EArdaRHIResourceState State)",
+    "summary": "Seeds tracked state for a texture subresource range without emitting a barrier.",
+    "details": "Seeds tracked state for a texture subresource range without emitting a barrier.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 339
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-begintrackingbufferstate-bcc2bc0c",
+    "name": "BeginTrackingBufferState",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::BeginTrackingBufferState",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus BeginTrackingBufferState(const FArdaProviderObjectRef& Buffer, const FArdaRHIBufferDesc& Desc, EArdaRHIResourceState State)",
+    "summary": "Seeds tracked state for a buffer without emitting a barrier.",
+    "details": "Seeds tracked state for a buffer without emitting a barrier.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 352
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-querytexturestate-ed502de2",
+    "name": "QueryTextureState",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::QueryTextureState",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHINativeResourceState> QueryTextureState( const FArdaProviderObjectRef& Texture, const FArdaRHITextureDesc& Desc, const FArdaRHITextureSubresourceRange& Range) const",
+    "summary": "Queries the currently tracked native state of a texture subresource range.",
+    "details": "Queries the currently tracked native state of a texture subresource range.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 363
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-querybufferstate-301d3119",
+    "name": "QueryBufferState",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::QueryBufferState",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHINativeResourceState> QueryBufferState( const FArdaProviderObjectRef& Buffer, const FArdaRHIBufferDesc& Desc) const",
+    "summary": "Queries the currently tracked native state of a buffer.",
+    "details": "Queries the currently tracked native state of a buffer.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 375
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-setuavbarriersfortexture-a7e25750",
+    "name": "SetUAVBarriersForTexture",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::SetUAVBarriersForTexture",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus SetUAVBarriersForTexture(const FArdaProviderObjectRef& Texture, bool bEnabled)",
+    "summary": "Enables or disables automatic UAV barriers for a texture.",
+    "details": "Enables or disables automatic UAV barriers for a texture.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 385
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-setuavbarriersforbuffer-4034cb35",
+    "name": "SetUAVBarriersForBuffer",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::SetUAVBarriersForBuffer",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus SetUAVBarriersForBuffer(const FArdaProviderObjectRef& Buffer, bool bEnabled)",
+    "summary": "Enables or disables automatic UAV barriers for a buffer.",
+    "details": "Enables or disables automatic UAV barriers for a buffer.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 394
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-commitbarriers-d7cbe45b",
+    "name": "CommitBarriers",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::CommitBarriers",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "virtual void CommitBarriers()",
+    "summary": "Flushes pending queued barriers onto the native command list.",
+    "details": "Flushes pending queued barriers onto the native command list.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 403
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-aliasingbarrier-d4844929",
+    "name": "AliasingBarrier",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::AliasingBarrier",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus AliasingBarrier(const FArdaProviderObjectRef& ResourceBefore, const FArdaProviderObjectRef& ResourceAfter)",
+    "summary": "Emits a memory aliasing barrier between two aliased placed resources.",
+    "details": "Emits a memory aliasing barrier between two aliased placed resources.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 408
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-setgraphicsstate-56904700",
+    "name": "SetGraphicsState",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::SetGraphicsState",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus SetGraphicsState(const FArdaProviderGraphicsState& State)",
+    "summary": "Binds a graphics pipeline, framebuffer, vertex/index buffers, viewports, and descriptor sets.",
+    "details": "Binds a graphics pipeline, framebuffer, vertex/index buffers, viewports, and descriptor sets.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 421
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-setcomputestate-52001553",
+    "name": "SetComputeState",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::SetComputeState",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus SetComputeState(const FArdaProviderComputeState& State)",
+    "summary": "Binds a compute pipeline and descriptor sets.",
+    "details": "Binds a compute pipeline and descriptor sets.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 428
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-setmeshletstate-31175c68",
+    "name": "SetMeshletState",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::SetMeshletState",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus SetMeshletState(const FArdaProviderMeshletState& State)",
+    "summary": "Binds a meshlet pipeline and descriptor sets.",
+    "details": "Binds a meshlet pipeline and descriptor sets.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 435
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-setraytracingstate-40efb174",
+    "name": "SetRayTracingState",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::SetRayTracingState",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus SetRayTracingState(const FArdaProviderRayTracingState& State)",
+    "summary": "Binds a ray-tracing pipeline, shader table, and descriptor sets.",
+    "details": "Binds a ray-tracing pipeline, shader table, and descriptor sets.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 442
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-setpushconstants-b9b9eb60",
+    "name": "SetPushConstants",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::SetPushConstants",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus SetPushConstants(const void* Data, size_t Size)",
+    "summary": "Updates inline push/root constants for the bound pipeline.",
+    "details": "Updates inline push/root constants for the bound pipeline.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 449
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-draw-a7c9b30d",
+    "name": "Draw",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::Draw",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus Draw(const FArdaRHIDrawArguments& Arguments)",
+    "summary": "Records a non-indexed draw call.",
+    "details": "Records a non-indexed draw call.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 461
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-drawindexed-91a62865",
+    "name": "DrawIndexed",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::DrawIndexed",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus DrawIndexed(const FArdaRHIDrawArguments& Arguments)",
+    "summary": "Records an indexed draw call.",
+    "details": "Records an indexed draw call.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 468
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-drawindirect-248322e1",
+    "name": "DrawIndirect",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::DrawIndirect",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus DrawIndirect(const FArdaProviderObjectRef& Arguments, uint64_t Offset, uint32_t DrawCount, uint32_t Stride)",
+    "summary": "Records an indirect non-indexed draw call.",
+    "details": "Records an indirect non-indexed draw call.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 475
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-drawindexedindirect-408872b2",
+    "name": "DrawIndexedIndirect",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::DrawIndexedIndirect",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus DrawIndexedIndirect(const FArdaProviderObjectRef& Arguments, uint64_t Offset, uint32_t DrawCount, uint32_t Stride)",
+    "summary": "Records an indirect indexed draw call.",
+    "details": "Records an indirect indexed draw call.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 488
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-dispatch-3a1e3a02",
+    "name": "Dispatch",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::Dispatch",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus Dispatch(uint32_t GroupsX, uint32_t GroupsY, uint32_t GroupsZ)",
+    "summary": "Records a compute dispatch.",
+    "details": "Records a compute dispatch.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 501
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-dispatchindirect-66550c45",
+    "name": "DispatchIndirect",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::DispatchIndirect",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus DispatchIndirect(const FArdaProviderObjectRef& Arguments, uint64_t Offset)",
+    "summary": "Records an indirect compute dispatch.",
+    "details": "Records an indirect compute dispatch.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 510
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-dispatchmesh-95d6248b",
+    "name": "DispatchMesh",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::DispatchMesh",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus DispatchMesh(uint32_t GroupsX, uint32_t GroupsY, uint32_t GroupsZ)",
+    "summary": "Records a mesh-shader dispatch.",
+    "details": "Records a mesh-shader dispatch.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 518
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-dispatchrays-1cb77f4a",
+    "name": "DispatchRays",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::DispatchRays",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus DispatchRays(uint32_t Width, uint32_t Height, uint32_t Depth)",
+    "summary": "Records a ray-tracing dispatch.",
+    "details": "Records a ray-tracing dispatch.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 527
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-dispatchraysindirect-2eb7e757",
+    "name": "DispatchRaysIndirect",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::DispatchRaysIndirect",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus DispatchRaysIndirect(const FArdaProviderObjectRef& Arguments, uint64_t Offset)",
+    "summary": "Records an indirect ray-tracing dispatch.",
+    "details": "Records an indirect ray-tracing dispatch.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 536
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-dispatchworkgraph-65c3eee7",
+    "name": "DispatchWorkGraph",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::DispatchWorkGraph",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus DispatchWorkGraph(const FArdaProviderObjectRef& Pipeline, const void* InputRecords, uint32_t RecordCount, uint32_t RecordStride, const eastl::vector<FArdaProviderObjectRef>& Bindings)",
+    "summary": "Records a work-graph dispatch.",
+    "details": "Records a work-graph dispatch.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 545
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-clearsamplerfeedbacktexture-b7026961",
+    "name": "ClearSamplerFeedbackTexture",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::ClearSamplerFeedbackTexture",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus ClearSamplerFeedbackTexture(const FArdaProviderObjectRef& Feedback)",
+    "summary": "Clears a sampler-feedback texture.",
+    "details": "Clears a sampler-feedback texture.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 564
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-decodesamplerfeedbacktexture-3b1a61f5",
+    "name": "DecodeSamplerFeedbackTexture",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::DecodeSamplerFeedbackTexture",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus DecodeSamplerFeedbackTexture(const FArdaProviderObjectRef& Destination, const FArdaRHITextureDesc& DestinationDesc, const FArdaProviderObjectRef& Source, EArdaRHIFormat TargetFormat)",
+    "summary": "Decodes a sampler-feedback texture into a destination mip-level buffer.",
+    "details": "Decodes a sampler-feedback texture into a destination mip-level buffer.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 571
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-setsamplerfeedbacktexturestate-78921909",
+    "name": "SetSamplerFeedbackTextureState",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::SetSamplerFeedbackTextureState",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus SetSamplerFeedbackTextureState(const FArdaProviderObjectRef& Feedback, EArdaRHIResourceState State)",
+    "summary": "Transitions a sampler-feedback texture's state.",
+    "details": "Transitions a sampler-feedback texture's state.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 584
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-querysamplerfeedbacktexturestate-43d21c6f",
+    "name": "QuerySamplerFeedbackTextureState",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::QuerySamplerFeedbackTextureState",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHINativeResourceState> QuerySamplerFeedbackTextureState( const FArdaProviderObjectRef& Feedback) const",
+    "summary": "Queries a sampler-feedback texture's tracked state.",
+    "details": "Queries a sampler-feedback texture's tracked state.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 593
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-setaccelstructstate-ef7b3f1f",
+    "name": "SetAccelStructState",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::SetAccelStructState",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus SetAccelStructState(const FArdaProviderObjectRef& AccelStruct, EArdaRHIResourceState State)",
+    "summary": "Transitions an acceleration structure's resource state.",
+    "details": "Transitions an acceleration structure's resource state.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 605
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-queryaccelstructstate-a0d81d86",
+    "name": "QueryAccelStructState",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::QueryAccelStructState",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHINativeResourceState> QueryAccelStructState( const FArdaProviderObjectRef& AccelStruct) const",
+    "summary": "Queries an acceleration structure's tracked resource state.",
+    "details": "Queries an acceleration structure's tracked resource state.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 614
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-buildbottomlevelaccelstruct-fef21a57",
+    "name": "BuildBottomLevelAccelStruct",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::BuildBottomLevelAccelStruct",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus BuildBottomLevelAccelStruct(const FArdaProviderObjectRef& AccelStruct, const eastl::vector<FArdaProviderRayTracingGeometry>& Geometries, EArdaRHIAccelStructBuildFlags Flags)",
+    "summary": "Builds a bottom-level acceleration structure.",
+    "details": "Builds a bottom-level acceleration structure.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 622
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-buildtoplevelaccelstruct-a81d924a",
+    "name": "BuildTopLevelAccelStruct",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::BuildTopLevelAccelStruct",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus BuildTopLevelAccelStruct(const FArdaProviderObjectRef& AccelStruct, const eastl::vector<FArdaProviderRayTracingInstance>& Instances, EArdaRHIAccelStructBuildFlags Flags)",
+    "summary": "Builds a top-level acceleration structure from host instance descriptors.",
+    "details": "Builds a top-level acceleration structure from host instance descriptors.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 633
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-buildtoplevelaccelstructfrombuffer-81caa700",
+    "name": "BuildTopLevelAccelStructFromBuffer",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::BuildTopLevelAccelStructFromBuffer",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus BuildTopLevelAccelStructFromBuffer( const FArdaProviderObjectRef& AccelStruct, const FArdaProviderObjectRef& InstanceBuffer, uint64_t Offset, size_t InstanceCount, EArdaRHIAccelStructBuildFlags Flags)",
+    "summary": "Builds a top-level acceleration structure from a GPU instance buffer.",
+    "details": "Builds a top-level acceleration structure from a GPU instance buffer.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 644
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-copyaccelstruct-275a01de",
+    "name": "CopyAccelStruct",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::CopyAccelStruct",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus CopyAccelStruct(const FArdaProviderObjectRef& Destination, const FArdaProviderObjectRef& Source)",
+    "summary": "Clones an acceleration structure to a same-kind destination.",
+    "details": "Clones an acceleration structure to a same-kind destination.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 660
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-compactaccelstruct-80d0dac5",
+    "name": "CompactAccelStruct",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::CompactAccelStruct",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus CompactAccelStruct(const FArdaProviderObjectRef& Destination, const FArdaProviderObjectRef& Source)",
+    "summary": "Compacts an acceleration structure into a smaller destination allocation.",
+    "details": "Compacts an acceleration structure into a smaller destination allocation.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 669
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-buildopacitymicromap-dbee2a5c",
+    "name": "BuildOpacityMicromap",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::BuildOpacityMicromap",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus BuildOpacityMicromap(const FArdaProviderObjectRef& Micromap)",
+    "summary": "Builds an opacity micromap.",
+    "details": "Builds an opacity micromap.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 682
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-compactopacitymicromap-8ffa0a9f",
+    "name": "CompactOpacityMicromap",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::CompactOpacityMicromap",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus CompactOpacityMicromap(const FArdaProviderObjectRef& Destination, const FArdaProviderObjectRef& Source)",
+    "summary": "Compacts an opacity micromap.",
+    "details": "Compacts an opacity micromap.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 689
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-queryopacitymicromapstate-46bcf637",
+    "name": "QueryOpacityMicromapState",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::QueryOpacityMicromapState",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHINativeResourceState> QueryOpacityMicromapState( const FArdaProviderObjectRef& Micromap) const",
+    "summary": "Queries an opacity micromap's tracked resource state.",
+    "details": "Queries an opacity micromap's tracked resource state.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 698
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-begintimerquery-a74c0a6f",
+    "name": "BeginTimerQuery",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::BeginTimerQuery",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus BeginTimerQuery(const FArdaProviderObjectRef& Query)",
+    "summary": "Records the start timestamp for a runtime timer query.",
+    "details": "Records the start timestamp for a runtime timer query.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 710
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-endtimerquery-a61f13f0",
+    "name": "EndTimerQuery",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::EndTimerQuery",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus EndTimerQuery(const FArdaProviderObjectRef& Query)",
+    "summary": "Records the end timestamp and result resolve for a timer query.",
+    "details": "Records the end timestamp and result resolve for a timer query.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 717
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-beginmarker-b6bef7db",
+    "name": "BeginMarker",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::BeginMarker",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "virtual void BeginMarker(const char* Name)",
+    "summary": "Begins a scoped GPU debug marker region.",
+    "details": "Begins a scoped GPU debug marker region.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 728
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimecommandlist-endmarker-08851e00",
+    "name": "EndMarker",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeCommandList::EndMarker",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "virtual void EndMarker()",
+    "summary": "Ends the current scoped GPU debug marker region.",
+    "details": "Ends the current scoped GPU debug marker region.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeCommandList"
+    ],
+    "sourceLine": 734
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-806ee709",
+    "name": "IArdaGraphicsRuntimeDevice",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice",
+    "kind": "class",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "class IArdaGraphicsRuntimeDevice",
+    "summary": "Unified RHI device contract backed by a Graphics Runtime Extension.",
+    "details": "Unified RHI device contract backed by a Graphics Runtime Extension.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 32
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-iardagraphicsruntimedevice-e2499c14",
+    "name": "~IArdaGraphicsRuntimeDevice",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::~IArdaGraphicsRuntimeDevice",
+    "kind": "destructor",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "virtual ~IArdaGraphicsRuntimeDevice() = default",
+    "summary": "Destroys the backend and RHI object after dependent work is released.",
+    "details": "Destroys the backend and RHI object after dependent work is released. The signature is generated from the current public header.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 35
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-checkcomputepipelineextension-7ec65248",
+    "name": "CheckComputePipelineExtension",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CheckComputePipelineExtension",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus CheckComputePipelineExtension( const FArdaRHIComputePipelineExtension& Extension) const",
+    "summary": "Qualifies a nonempty compute pipeline extension against the selected driver and device.",
+    "details": "Qualifies a nonempty compute pipeline extension against the selected driver and device.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 42
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-checkcomputepipelineextensionavailability-0aa887c0",
+    "name": "CheckComputePipelineExtensionAvailability",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CheckComputePipelineExtensionAvailability",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus CheckComputePipelineExtensionAvailability(const char* ExtensionId) const",
+    "summary": "Qualifies a compute pipeline extension without shader arguments.",
+    "details": "Qualifies a compute pipeline extension without shader arguments.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 50
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-queryextension-05b6f398",
+    "name": "QueryExtension",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::QueryExtension",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual void* QueryExtension(const char* ExtensionId) noexcept",
+    "summary": "Queries an optional runtime device extension interface by its stable string ID.",
+    "details": "Queries an optional runtime device extension interface by its stable string ID.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 57
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-queryextension-08155e60",
+    "name": "QueryExtension",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::QueryExtension",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual const void* QueryExtension(const char* ExtensionId) const noexcept",
+    "summary": "Const overload of QueryExtension.",
+    "details": "Const overload of QueryExtension.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 64
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-validateexternalcomputetexture-f888d7de",
+    "name": "ValidateExternalComputeTexture",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::ValidateExternalComputeTexture",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus ValidateExternalComputeTexture(const FArdaRHITextureDesc& Desc) const",
+    "summary": "Validates an external native-compute interop texture descriptor before allocation.",
+    "details": "Validates an external native-compute interop texture descriptor before allocation.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 71
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-validateexternalcomputebuffer-54804dda",
+    "name": "ValidateExternalComputeBuffer",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::ValidateExternalComputeBuffer",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus ValidateExternalComputeBuffer(const FArdaRHIBufferDesc& Desc) const",
+    "summary": "Validates an external native-compute interop buffer descriptor before allocation.",
+    "details": "Validates an external native-compute interop buffer descriptor before allocation.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 78
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-capturediagnosticsnapshot-8d53e8c3",
+    "name": "CaptureDiagnosticSnapshot",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CaptureDiagnosticSnapshot",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHIDiagnosticSnapshot> CaptureDiagnosticSnapshot() const",
+    "summary": "Captures bounded native diagnostics without GPU submission or waits.",
+    "details": "Captures bounded native diagnostics without GPU submission or waits.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 85
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-getcapabilities-746d13dc",
+    "name": "GetCapabilities",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::GetCapabilities",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual const FArdaRHICapabilities& GetCapabilities() const noexcept",
+    "summary": "Returns immutable RHI capabilities reported by this graphics runtime device.",
+    "details": "Returns immutable RHI capabilities reported by this graphics runtime device.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 91
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-queryformatsupport-3188501f",
+    "name": "QueryFormatSupport",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::QueryFormatSupport",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIFormatSupport QueryFormatSupport(EArdaRHIFormat Format) const noexcept",
+    "summary": "Queries native format support; unsupported formats return an empty report.",
+    "details": "Queries native format support; unsupported formats return an empty report.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 98
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-gettextureimporttypename-49b943dc",
+    "name": "GetTextureImportTypeName",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::GetTextureImportTypeName",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual const char* GetTextureImportTypeName() const noexcept",
+    "summary": "Stable native import type name accepted by ImportTexture (e.g. \"vulkan.image\", \"d3d12.resource\").",
+    "details": "Stable native import type name accepted by ImportTexture (e.g. \"vulkan.image\", \"d3d12.resource\").",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 105
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-getbufferimporttypename-4ab3c618",
+    "name": "GetBufferImportTypeName",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::GetBufferImportTypeName",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual const char* GetBufferImportTypeName() const noexcept",
+    "summary": "Stable native import type name accepted by ImportBuffer (e.g. \"vulkan.buffer\", \"d3d12.resource\").",
+    "details": "Stable native import type name accepted by ImportBuffer (e.g. \"vulkan.buffer\", \"d3d12.resource\").",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 111
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createtexture-4ac7fb83",
+    "name": "CreateTexture",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateTexture",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateTexture(const FArdaRHITextureDesc& Desc)",
+    "summary": "Creates a GPU texture.",
+    "details": "Creates a GPU texture.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 121
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createsamplerfeedbacktexture-8e69e88d",
+    "name": "CreateSamplerFeedbackTexture",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateSamplerFeedbackTexture",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateSamplerFeedbackTexture( const FArdaProviderObjectRef& PairedTexture, const FArdaRHITextureDesc& PairedDesc, const FArdaRHISamplerFeedbackTextureDesc& Desc)",
+    "summary": "Creates a sampler-feedback texture paired with a target texture.",
+    "details": "Creates a sampler-feedback texture paired with a target texture.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 128
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createbuffer-5d6ec90b",
+    "name": "CreateBuffer",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateBuffer",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateBuffer(const FArdaRHIBufferDesc& Desc)",
+    "summary": "Creates a GPU buffer.",
+    "details": "Creates a GPU buffer.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 140
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-setbufferallocator-158a9600",
+    "name": "SetBufferAllocator",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::SetBufferAllocator",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "void SetBufferAllocator( eastl::function<FArdaProviderObjectResult(const FArdaRHIBufferDesc&, EArdaRHIQueueType)> Allocator)",
+    "summary": "Installs a weakly captured allocator bridge before resource creation begins. The callback must call the raw CreateBuffer factory on a cache miss, not AllocateBuffer.",
+    "details": "Installs a weakly captured allocator bridge before resource creation begins. The callback must call the raw CreateBuffer factory on a cache miss, not AllocateBuffer.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 153
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-allocatebuffer-0d26a747",
+    "name": "AllocateBuffer",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::AllocateBuffer",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] FArdaProviderObjectResult AllocateBuffer(const FArdaRHIBufferDesc& Desc, EArdaRHIQueueType Queue = EArdaRHIQueueType::Graphics)",
+    "summary": "Allocates internal upload, readback, and scratch buffers through the device cache. Runtime extensions use this entry point internally; CreateBuffer remains the native factory.",
+    "details": "Allocates internal upload, readback, and scratch buffers through the device cache. Runtime extensions use this entry point internally; CreateBuffer remains the native factory.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 162
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createheap-858bd010",
+    "name": "CreateHeap",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateHeap",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateHeap(const FArdaRHIHeapDesc& Desc)",
+    "summary": "Creates an explicit GPU memory heap for placed/aliased resources.",
+    "details": "Creates an explicit GPU memory heap for placed/aliased resources.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 169
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-canreusebuffer-93616f53",
+    "name": "CanReuseBuffer",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CanReuseBuffer",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual bool CanReuseBuffer(const FArdaProviderObjectRef& Object, const FArdaRHIBufferDesc& Desc) const noexcept",
+    "summary": "Tests whether an idle cached buffer can be reused under a fresh descriptor.",
+    "details": "Tests whether an idle cached buffer can be reused under a fresh descriptor.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 176
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-canreusebufferforqueue-c43a1d03",
+    "name": "CanReuseBufferForQueue",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CanReuseBufferForQueue",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual bool CanReuseBufferForQueue(const FArdaProviderObjectRef& Object, const FArdaRHIBufferDesc& Desc, EArdaRHIQueueType Queue) const noexcept",
+    "summary": "Tests idle buffer state and ownership for internal work on the requested queue.",
+    "details": "Tests idle buffer state and ownership for internal work on the requested queue.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 185
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-canreusetexture-fb7135e1",
+    "name": "CanReuseTexture",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CanReuseTexture",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual bool CanReuseTexture(const FArdaProviderObjectRef& Object, const FArdaRHITextureDesc& Desc) const noexcept",
+    "summary": "Tests whether an idle cached texture can be reused under a fresh descriptor.",
+    "details": "Tests whether an idle cached texture can be reused under a fresh descriptor.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 193
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-querytexturememoryrequirements-7cb5f4ed",
+    "name": "QueryTextureMemoryRequirements",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::QueryTextureMemoryRequirements",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHIMemoryRequirements> QueryTextureMemoryRequirements( const FArdaRHITextureDesc& Desc)",
+    "summary": "Queries descriptor memory requirements without allocating or binding GPU memory.",
+    "details": "Queries descriptor memory requirements without allocating or binding GPU memory.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 206
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-querybuffermemoryrequirements-9e73629c",
+    "name": "QueryBufferMemoryRequirements",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::QueryBufferMemoryRequirements",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHIMemoryRequirements> QueryBufferMemoryRequirements( const FArdaRHIBufferDesc& Desc)",
+    "summary": "Queries descriptor memory requirements without allocating or binding GPU memory.",
+    "details": "Queries descriptor memory requirements without allocating or binding GPU memory.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 214
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-gettexturememoryrequirements-2506b06a",
+    "name": "GetTextureMemoryRequirements",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::GetTextureMemoryRequirements",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHIMemoryRequirements> GetTextureMemoryRequirements( const FArdaProviderObjectRef& Texture, const FArdaRHITextureDesc& Desc)",
+    "summary": "Queries memory requirements for an existing virtual/placed texture object.",
+    "details": "Queries memory requirements for an existing virtual/placed texture object.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 222
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-getbuffermemoryrequirements-a327f463",
+    "name": "GetBufferMemoryRequirements",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::GetBufferMemoryRequirements",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHIMemoryRequirements> GetBufferMemoryRequirements( const FArdaProviderObjectRef& Buffer, const FArdaRHIBufferDesc& Desc)",
+    "summary": "Queries memory requirements for an existing virtual/placed buffer object.",
+    "details": "Queries memory requirements for an existing virtual/placed buffer object.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 232
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-bindtexturememory-1043a5e3",
+    "name": "BindTextureMemory",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::BindTextureMemory",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus BindTextureMemory(const FArdaProviderObjectRef& Texture, const FArdaRHITextureDesc& Desc, const FArdaProviderObjectRef& Heap, uint64_t Offset)",
+    "summary": "Binds a placed texture to an explicit GPU memory heap at Offset.",
+    "details": "Binds a placed texture to an explicit GPU memory heap at Offset.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 242
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-bindbuffermemory-0987139e",
+    "name": "BindBufferMemory",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::BindBufferMemory",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus BindBufferMemory(const FArdaProviderObjectRef& Buffer, const FArdaRHIBufferDesc& Desc, const FArdaProviderObjectRef& Heap, uint64_t Offset)",
+    "summary": "Binds a placed buffer to an explicit GPU memory heap at Offset.",
+    "details": "Binds a placed buffer to an explicit GPU memory heap at Offset.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 255
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-gettexturetiling-0a21c565",
+    "name": "GetTextureTiling",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::GetTextureTiling",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHITextureTiling> GetTextureTiling( const FArdaProviderObjectRef& Texture)",
+    "summary": "Queries sparse tile layout for a tiled texture.",
+    "details": "Queries sparse tile layout for a tiled texture.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 272
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-updatetexturetilemappings-3c5a2504",
+    "name": "UpdateTextureTileMappings",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::UpdateTextureTileMappings",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus UpdateTextureTileMappings(const FArdaProviderObjectRef& Texture, const eastl::vector<FArdaProviderTextureTileMapping>& Mappings, EArdaRHIQueueType Queue)",
+    "summary": "Updates sparse tile mappings for a tiled texture.",
+    "details": "Updates sparse tile mappings for a tiled texture.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 280
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-updatebuffertilemappings-ea346fa5",
+    "name": "UpdateBufferTileMappings",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::UpdateBufferTileMappings",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus UpdateBufferTileMappings(const FArdaProviderObjectRef& Buffer, const eastl::vector<FArdaProviderBufferTileMapping>& Mappings, EArdaRHIQueueType Queue)",
+    "summary": "Updates sparse tile mappings for a tiled buffer.",
+    "details": "Updates sparse tile mappings for a tiled buffer.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 291
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-commitreservedresource-0ee0a987",
+    "name": "CommitReservedResource",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CommitReservedResource",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus CommitReservedResource(const FArdaProviderObjectRef& Resource, bool bTexture, uint64_t CommitBytes, EArdaRHIQueueType Queue)",
+    "summary": "Commits physical backing memory for a reserved resource prefix.",
+    "details": "Commits physical backing memory for a reserved resource prefix.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 302
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-querystreamingbudget-7a455302",
+    "name": "QueryStreamingBudget",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::QueryStreamingBudget",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHIStreamingBudget> QueryStreamingBudget(bool bNonLocal) const",
+    "summary": "Queries OS/driver VRAM streaming budget.",
+    "details": "Queries OS/driver VRAM streaming budget.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 315
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-setstreamingbudgetreservation-27a0613e",
+    "name": "SetStreamingBudgetReservation",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::SetStreamingBudgetReservation",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus SetStreamingBudgetReservation(uint64_t Bytes, bool bNonLocal)",
+    "summary": "Sets OS/driver VRAM streaming budget reservation.",
+    "details": "Sets OS/driver VRAM streaming budget reservation.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 322
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createstagingtexture-40d2e2a8",
+    "name": "CreateStagingTexture",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateStagingTexture",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateStagingTexture(const FArdaRHIStagingTextureDesc& Desc)",
+    "summary": "Creates a host-visible staging texture.",
+    "details": "Creates a host-visible staging texture.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 334
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-mapstagingtexture-1008a7d8",
+    "name": "MapStagingTexture",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::MapStagingTexture",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHIStagingTextureMapping> MapStagingTexture( const FArdaProviderObjectRef& Texture, const FArdaRHITextureSlice& Slice, EArdaRHICpuAccess Access)",
+    "summary": "Maps a slice of a staging texture for host read/write access.",
+    "details": "Maps a slice of a staging texture for host read/write access.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 341
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-unmapstagingtexture-2988a2d5",
+    "name": "UnmapStagingTexture",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::UnmapStagingTexture",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus UnmapStagingTexture(const FArdaProviderObjectRef& Texture)",
+    "summary": "Unmaps a previously mapped staging texture.",
+    "details": "Unmaps a previously mapped staging texture.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 353
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-mapbuffer-574b5bb4",
+    "name": "MapBuffer",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::MapBuffer",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<void*> MapBuffer(const FArdaProviderObjectRef& Buffer, uint64_t Offset, size_t Size)",
+    "summary": "Maps a host-visible native buffer range.",
+    "details": "Maps a host-visible native buffer range.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 360
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-unmapbuffer-d92f7d08",
+    "name": "UnmapBuffer",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::UnmapBuffer",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "virtual void UnmapBuffer(const FArdaProviderObjectRef& Buffer) noexcept",
+    "summary": "Unmaps a native buffer previously returned by MapBuffer.",
+    "details": "Unmaps a native buffer previously returned by MapBuffer.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 371
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-importtexture-07f000eb",
+    "name": "ImportTexture",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::ImportTexture",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult ImportTexture(const FArdaRHINativeTextureImportDesc& Desc)",
+    "summary": "Wraps an externally owned native texture handle.",
+    "details": "Wraps an externally owned native texture handle.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 381
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-importbuffer-a0c602e5",
+    "name": "ImportBuffer",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::ImportBuffer",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult ImportBuffer(const FArdaRHINativeBufferImportDesc& Desc)",
+    "summary": "Wraps an externally owned native buffer handle.",
+    "details": "Wraps an externally owned native buffer handle.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 388
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createsampler-4a3ba6ad",
+    "name": "CreateSampler",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateSampler",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateSampler(const FArdaRHISamplerDesc& Desc)",
+    "summary": "Creates a sampler object.",
+    "details": "Creates a sampler object.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 399
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createshader-a132a18d",
+    "name": "CreateShader",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateShader",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateShader(const FArdaRHIShaderDesc& Desc)",
+    "summary": "Creates a compiled shader object.",
+    "details": "Creates a compiled shader object.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 406
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createbindinglayout-baf1d8dd",
+    "name": "CreateBindingLayout",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateBindingLayout",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateBindingLayout(const FArdaRHIBindingLayoutDesc& Desc)",
+    "summary": "Creates a descriptor/root binding layout.",
+    "details": "Creates a descriptor/root binding layout.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 413
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createbindlesslayout-b0cf9eb1",
+    "name": "CreateBindlessLayout",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateBindlessLayout",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateBindlessLayout(const FArdaRHIBindlessLayoutDesc& Desc, const FArdaRHIBindingLayoutDesc& NativeDesc)",
+    "summary": "Creates a bindless descriptor table layout (defaults to CreateBindingLayout).",
+    "details": "Creates a bindless descriptor table layout (defaults to CreateBindingLayout).",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 420
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createbindingset-c6569ead",
+    "name": "CreateBindingSet",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateBindingSet",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateBindingSet(const FArdaRHIBindingSetDesc& Desc, const FArdaProviderObjectRef& Layout, const eastl::vector<FArdaProviderBinding>& Bindings)",
+    "summary": "Creates a populated descriptor binding set.",
+    "details": "Creates a populated descriptor binding set.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 428
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createframebuffer-cd6016c5",
+    "name": "CreateFramebuffer",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateFramebuffer",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateFramebuffer( const FArdaProviderFramebufferCreateInfo& Info)",
+    "summary": "Creates a framebuffer object.",
+    "details": "Creates a framebuffer object.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 443
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-creategraphicspipeline-fb12e69a",
+    "name": "CreateGraphicsPipeline",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateGraphicsPipeline",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateGraphicsPipeline( const FArdaProviderGraphicsPipelineCreateInfo& Info)",
+    "summary": "Creates a graphics pipeline state object.",
+    "details": "Creates a graphics pipeline state object.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 451
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createcomputepipeline-27a72da4",
+    "name": "CreateComputePipeline",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateComputePipeline",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateComputePipeline( const FArdaProviderComputePipelineCreateInfo& Info)",
+    "summary": "Creates a compute pipeline state object.",
+    "details": "Creates a compute pipeline state object.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 459
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createmeshletpipeline-859ab93d",
+    "name": "CreateMeshletPipeline",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateMeshletPipeline",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateMeshletPipeline( const FArdaProviderMeshletPipelineCreateInfo& Info)",
+    "summary": "Creates a mesh-shader pipeline state object.",
+    "details": "Creates a mesh-shader pipeline state object.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 467
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createraytracingpipeline-35d76ae0",
+    "name": "CreateRayTracingPipeline",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateRayTracingPipeline",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateRayTracingPipeline( const FArdaProviderRayTracingPipelineCreateInfo& Info)",
+    "summary": "Creates a ray-tracing pipeline state object.",
+    "details": "Creates a ray-tracing pipeline state object.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 475
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createworkgraphpipeline-9dde37e6",
+    "name": "CreateWorkGraphPipeline",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateWorkGraphPipeline",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateWorkGraphPipeline( const FArdaProviderWorkGraphPipelineCreateInfo& Info)",
+    "summary": "Creates a work-graph pipeline state object.",
+    "details": "Creates a work-graph pipeline state object.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 483
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createshadertable-926794df",
+    "name": "CreateShaderTable",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateShaderTable",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateShaderTable(const FArdaProviderObjectRef& Pipeline, const FArdaRHIShaderTableDesc& Desc)",
+    "summary": "Creates a ray-tracing shader binding table.",
+    "details": "Creates a ray-tracing shader binding table.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 495
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-setshadertablerecord-bcd7e95a",
+    "name": "SetShaderTableRecord",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::SetShaderTableRecord",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus SetShaderTableRecord(const FArdaProviderObjectRef& Table, const FArdaRHIShaderTableRecordDesc& Record, const FArdaProviderObjectRef& BindingSet, const FArdaProviderObjectRef& LocalRootTable)",
+    "summary": "Writes one record into a ray-tracing shader binding table.",
+    "details": "Writes one record into a ray-tracing shader binding table.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 504
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-commitshadertable-35687340",
+    "name": "CommitShaderTable",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CommitShaderTable",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus CommitShaderTable(const FArdaProviderObjectRef& Table)",
+    "summary": "Commits pending shader-table edits for GPU dispatch.",
+    "details": "Commits pending shader-table edits for GPU dispatch.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 517
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-getaccelstructbuildmemoryrequirements-e6cfd110",
+    "name": "GetAccelStructBuildMemoryRequirements",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::GetAccelStructBuildMemoryRequirements",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHIAccelStructMemoryRequirements> GetAccelStructBuildMemoryRequirements(const FArdaRHIAccelStructDesc& Desc, const eastl::vector<FArdaProviderRayTracingGeometry>& Geometries)",
+    "summary": "Queries build and scratch memory requirements for an acceleration structure.",
+    "details": "Queries build and scratch memory requirements for an acceleration structure.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 529
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createaccelstruct-dec34aa8",
+    "name": "CreateAccelStruct",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateAccelStruct",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateAccelStruct(const FArdaRHIAccelStructDesc& Desc, const FArdaRHIAccelStructMemoryRequirements& Requirements)",
+    "summary": "Creates an acceleration structure object.",
+    "details": "Creates an acceleration structure object.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 539
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-getaccelstructcompactedsize-2d5d01db",
+    "name": "GetAccelStructCompactedSize",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::GetAccelStructCompactedSize",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<uint64_t> GetAccelStructCompactedSize( const FArdaProviderObjectRef& AccelStruct)",
+    "summary": "Queries the post-build compacted byte size of an acceleration structure.",
+    "details": "Queries the post-build compacted byte size of an acceleration structure.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 548
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-getaccelstructdeviceaddress-ebac29c9",
+    "name": "GetAccelStructDeviceAddress",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::GetAccelStructDeviceAddress",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual uint64_t GetAccelStructDeviceAddress( const FArdaProviderObjectRef& AccelStruct) const noexcept",
+    "summary": "Returns the GPU device address of an acceleration structure, or 0 when unsupported.",
+    "details": "Returns the GPU device address of an acceleration structure, or 0 when unsupported.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 556
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createopacitymicromap-dfab4236",
+    "name": "CreateOpacityMicromap",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateOpacityMicromap",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateOpacityMicromap(const FArdaRHIOpacityMicromapDesc& Desc, const FArdaProviderObjectRef& InputBuffer, const FArdaProviderObjectRef& DescBuffer)",
+    "summary": "Creates an opacity micromap object.",
+    "details": "Creates an opacity micromap object.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 568
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-getopacitymicromapcompactedsize-51869bc5",
+    "name": "GetOpacityMicromapCompactedSize",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::GetOpacityMicromapCompactedSize",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<uint64_t> GetOpacityMicromapCompactedSize( const FArdaProviderObjectRef& Micromap)",
+    "summary": "Queries the compacted byte size of an opacity micromap.",
+    "details": "Queries the compacted byte size of an opacity micromap.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 579
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-getopacitymicromapdeviceaddress-f15dc24e",
+    "name": "GetOpacityMicromapDeviceAddress",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::GetOpacityMicromapDeviceAddress",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual uint64_t GetOpacityMicromapDeviceAddress( const FArdaProviderObjectRef& Micromap) const noexcept",
+    "summary": "Returns the GPU device address of an opacity micromap, or 0 when unsupported.",
+    "details": "Returns the GPU device address of an opacity micromap, or 0 when unsupported.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 587
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createeventquery-5ba8a62d",
+    "name": "CreateEventQuery",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateEventQuery",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateEventQuery()",
+    "summary": "Creates a native queue-completion event query.",
+    "details": "Creates a native queue-completion event query.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 599
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createtimerquery-7fe97746",
+    "name": "CreateTimerQuery",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateTimerQuery",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateTimerQuery()",
+    "summary": "Creates a native timestamp query pair.",
+    "details": "Creates a native timestamp query pair.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 605
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-creategpufence-42fd578f",
+    "name": "CreateGpuFence",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateGpuFence",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateGpuFence()",
+    "summary": "Creates a native GPU queue fence.",
+    "details": "Creates a native GPU queue fence.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 611
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-signaleventquery-2f017b56",
+    "name": "SignalEventQuery",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::SignalEventQuery",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus SignalEventQuery(const FArdaProviderObjectRef& Query, EArdaRHIQueueType Queue)",
+    "summary": "Inserts an event marker after all prior work on Queue.",
+    "details": "Inserts an event marker after all prior work on Queue.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 617
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-polleventquery-740706a4",
+    "name": "PollEventQuery",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::PollEventQuery",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<bool> PollEventQuery(const FArdaProviderObjectRef& Query)",
+    "summary": "Tests whether an event marker has completed.",
+    "details": "Tests whether an event marker has completed.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 626
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-waiteventquery-b7b43439",
+    "name": "WaitEventQuery",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::WaitEventQuery",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus WaitEventQuery(const FArdaProviderObjectRef& Query)",
+    "summary": "Waits for an event marker without idling unrelated queues.",
+    "details": "Waits for an event marker without idling unrelated queues.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 633
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-reseteventquery-1fe42526",
+    "name": "ResetEventQuery",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::ResetEventQuery",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus ResetEventQuery(const FArdaProviderObjectRef& Query)",
+    "summary": "Rearms a completed event query.",
+    "details": "Rearms a completed event query.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 640
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-polltimerquery-9de40429",
+    "name": "PollTimerQuery",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::PollTimerQuery",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<bool> PollTimerQuery(const FArdaProviderObjectRef& Query)",
+    "summary": "Tests whether both timer timestamps are available.",
+    "details": "Tests whether both timer timestamps are available.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 647
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-gettimerqueryseconds-1b13ce73",
+    "name": "GetTimerQuerySeconds",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::GetTimerQuerySeconds",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<float> GetTimerQuerySeconds(const FArdaProviderObjectRef& Query)",
+    "summary": "Returns the elapsed timer interval in seconds.",
+    "details": "Returns the elapsed timer interval in seconds.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 654
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-resettimerquery-9376c79c",
+    "name": "ResetTimerQuery",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::ResetTimerQuery",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus ResetTimerQuery(const FArdaProviderObjectRef& Query)",
+    "summary": "Rearms a completed timer query.",
+    "details": "Rearms a completed timer query.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 661
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-signalgpufence-e917639d",
+    "name": "SignalGpuFence",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::SignalGpuFence",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus SignalGpuFence(const FArdaProviderObjectRef& Fence, EArdaRHIQueueType Queue)",
+    "summary": "Inserts a GPU fence signal on Queue.",
+    "details": "Inserts a GPU fence signal on Queue.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 668
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-pollgpufence-7056aa6b",
+    "name": "PollGpuFence",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::PollGpuFence",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<bool> PollGpuFence(const FArdaProviderObjectRef& Fence)",
+    "summary": "Tests whether a GPU fence has completed.",
+    "details": "Tests whether a GPU fence has completed.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 677
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-waitgpufence-5529987d",
+    "name": "WaitGpuFence",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::WaitGpuFence",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus WaitGpuFence(const FArdaProviderObjectRef& Fence)",
+    "summary": "Waits for a GPU fence without idling unrelated queues.",
+    "details": "Waits for a GPU fence without idling unrelated queues.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 684
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-resetgpufence-47d0cb91",
+    "name": "ResetGpuFence",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::ResetGpuFence",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus ResetGpuFence(const FArdaProviderObjectRef& Fence)",
+    "summary": "Rearms a completed GPU fence.",
+    "details": "Rearms a completed GPU fence.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 691
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-createcommandlist-de0afad4",
+    "name": "CreateCommandList",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::CreateCommandList",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<eastl::unique_ptr<IArdaGraphicsRuntimeCommandList>> CreateCommandList( EArdaRHIQueueType Queue, bool bImmediate)",
+    "summary": "Creates a native command list targeting Queue.",
+    "details": "Creates a native command list targeting Queue.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 702
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-executecommandlist-c5895149",
+    "name": "ExecuteCommandList",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::ExecuteCommandList",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<uint64_t> ExecuteCommandList( IArdaGraphicsRuntimeCommandList& CommandList, EArdaRHIQueueType Queue)",
+    "summary": "Submits a closed command list on Queue and returns its monotonic submission token.",
+    "details": "Submits a closed command list on Queue and returns its monotonic submission token.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 712
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-queuewait-da52e205",
+    "name": "QueueWait",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::QueueWait",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus QueueWait(EArdaRHIQueueType WaitQueue, EArdaRHIQueueType ExecutionQueue, uint64_t Submission)",
+    "summary": "Adds a GPU-side dependency on a previously signaled submission.",
+    "details": "Adds a GPU-side dependency on a previously signaled submission.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 722
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-waitforsubmission-282e70ab",
+    "name": "WaitForSubmission",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::WaitForSubmission",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus WaitForSubmission(uint64_t Submission)",
+    "summary": "Waits for a specific submission token (defaults to WaitForIdle).",
+    "details": "Waits for a specific submission token (defaults to WaitForIdle).",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 732
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-waitforidle-153e8a4c",
+    "name": "WaitForIdle",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::WaitForIdle",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus WaitForIdle()",
+    "summary": "Blocks until all submitted work on this device has retired.",
+    "details": "Blocks until all submitted work on this device has retired.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 739
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-pollsubmission-d58852f1",
+    "name": "PollSubmission",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::PollSubmission",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<bool> PollSubmission(uint64_t Submission)",
+    "summary": "Nonblocking completion check for a submission token from this device.",
+    "details": "Nonblocking completion check for a submission token from this device.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 745
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-rungarbagecollection-b3beda92",
+    "name": "RunGarbageCollection",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::RunGarbageCollection",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "virtual void RunGarbageCollection()",
+    "summary": "Reclaims completed transient native resources and deferred deletions.",
+    "details": "Reclaims completed transient native resources and deferred deletions.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 756
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-getlifetimestats-669ddfe2",
+    "name": "GetLifetimeStats",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::GetLifetimeStats",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaProviderLifetimeStats GetLifetimeStats() const noexcept",
+    "summary": "Returns runtime lifetime counters for diagnostics and leak audits.",
+    "details": "Returns runtime lifetime counters for diagnostics and leak audits.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 761
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevice-flushpipelinecache-a4f7a7dc",
+    "name": "FlushPipelineCache",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDevice::FlushPipelineCache",
+    "kind": "method",
+    "component": "rhi-device",
+    "page": "api-reference.html",
+    "signature": "virtual void FlushPipelineCache() noexcept",
+    "summary": "Persists any accumulated driver pipeline cache to disk.",
+    "details": "Persists any accumulated driver pipeline cache to disk.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDevice"
+    ],
+    "sourceLine": 767
+  },
+  {
+    "id": "api-arda-ardagraphicsruntimed3d12id-eea2eca8",
+    "name": "ArdaGraphicsRuntimeD3D12Id",
+    "qualifiedName": "arda::ArdaGraphicsRuntimeD3D12Id",
+    "kind": "constant",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "inline constexpr char ArdaGraphicsRuntimeD3D12Id[] = \"native-d3d12\"",
+    "summary": "Graphics Runtime Extension ID for the native Direct3D 12 runtime.",
+    "details": "Graphics Runtime Extension ID for the native Direct3D 12 runtime.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 40
+  },
+  {
+    "id": "api-arda-ardagraphicsruntimevulkanid-3ae2cd13",
+    "name": "ArdaGraphicsRuntimeVulkanId",
+    "qualifiedName": "arda::ArdaGraphicsRuntimeVulkanId",
+    "kind": "constant",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "inline constexpr char ArdaGraphicsRuntimeVulkanId[] = \"native-vulkan\"",
+    "summary": "Graphics Runtime Extension ID for the native Vulkan 1.4 runtime.",
+    "details": "Graphics Runtime Extension ID for the native Vulkan 1.4 runtime.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 42
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimedesc-019da130",
+    "name": "FArdaGraphicsRuntimeDesc",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeDesc",
+    "kind": "struct",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "struct FArdaGraphicsRuntimeDesc",
+    "summary": "Immutable identity and capabilities metadata for one registered Graphics Runtime Extension.",
+    "details": "Immutable identity and capabilities metadata for one registered Graphics Runtime Extension.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 49
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimedesc-mrhiinterfaceversion-3aff6229",
+    "name": "mRhiInterfaceVersion",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeDesc::mRhiInterfaceVersion",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "uint32_t mRhiInterfaceVersion = ArdaGraphicsRuntimeRhiInterfaceVersion",
+    "summary": "Unified RHI interface version used to compile this extension.",
+    "details": "Unified RHI interface version used to compile this extension.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeDesc"
+    ],
+    "sourceLine": 52
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimedesc-mruntimeid-4abc3cc3",
+    "name": "mRuntimeId",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeDesc::mRuntimeId",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "eastl::string mRuntimeId",
+    "summary": "Unique stable runtime identifier (e.g. \"native-vulkan\", \"native-d3d12\", \"unreal-rhi\").",
+    "details": "Unique stable runtime identifier (e.g. \"native-vulkan\", \"native-d3d12\", \"unreal-rhi\").",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeDesc"
+    ],
+    "sourceLine": 54
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimedesc-mdisplayname-93da26b1",
+    "name": "mDisplayName",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeDesc::mDisplayName",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "eastl::string mDisplayName",
+    "summary": "Optional human-readable display name used by diagnostics and tools.",
+    "details": "Optional human-readable display name used by diagnostics and tools.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeDesc"
+    ],
+    "sourceLine": 56
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimedesc-mdescription-a8a3feea",
+    "name": "mDescription",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeDesc::mDescription",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "eastl::string mDescription",
+    "summary": "Optional short description.",
+    "details": "Optional short description.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeDesc"
+    ],
+    "sourceLine": 58
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimedesc-mshaderbinaryformat-d1c2f635",
+    "name": "mShaderBinaryFormat",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeDesc::mShaderBinaryFormat",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "EArdaShaderBinaryFormat mShaderBinaryFormat = EArdaShaderBinaryFormat::BackendDefined",
+    "summary": "Shader bytecode family accepted by this graphics runtime.",
+    "details": "Shader bytecode family accepted by this graphics runtime.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeDesc"
+    ],
+    "sourceLine": 60
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimedesc-mshaderartifactextension-1690ecd4",
+    "name": "mShaderArtifactExtension",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeDesc::mShaderArtifactExtension",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "eastl::string mShaderArtifactExtension",
+    "summary": "Compiled shader artifact suffix, including the leading period (e.g. \".spv\", \".dxil\").",
+    "details": "Compiled shader artifact suffix, including the leading period (e.g. \".spv\", \".dxil\").",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeDesc"
+    ],
+    "sourceLine": 62
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimedesc-mshadercompileridentity-481195ef",
+    "name": "mShaderCompilerIdentity",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeDesc::mShaderCompilerIdentity",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "eastl::string mShaderCompilerIdentity",
+    "summary": "Stable cache identity for an in-process or engine-owned shader compiler.",
+    "details": "Stable cache identity for an in-process or engine-owned shader compiler.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeDesc"
+    ],
+    "sourceLine": 64
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimedesc-mbsupportsowneddevice-792eff95",
+    "name": "mbSupportsOwnedDevice",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeDesc::mbSupportsOwnedDevice",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "bool mbSupportsOwnedDevice = false",
+    "summary": "True if this runtime can create and own a native graphics device.",
+    "details": "True if this runtime can create and own a native graphics device.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeDesc"
+    ],
+    "sourceLine": 66
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimedesc-mbsupportsexternaldevice-968b5f5d",
+    "name": "mbSupportsExternalDevice",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeDesc::mbSupportsExternalDevice",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "bool mbSupportsExternalDevice = false",
+    "summary": "True if this runtime can adopt a device supplied by an external provider.",
+    "details": "True if this runtime can adopt a device supplied by an external provider.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeDesc"
+    ],
+    "sourceLine": 68
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimedesc-mpriority-12fd1792",
+    "name": "mPriority",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeDesc::mPriority",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "int32_t mPriority = 0",
+    "summary": "Default-selection priority among registered graphics runtimes.",
+    "details": "Default-selection priority among registered graphics runtimes.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeDesc"
+    ],
+    "sourceLine": 70
+  },
+  {
+    "id": "api-arda-fardaswapchaincreateresult-fe42ce79",
+    "name": "FArdaSwapChainCreateResult",
+    "qualifiedName": "arda::FArdaSwapChainCreateResult",
+    "kind": "struct",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "struct FArdaSwapChainCreateResult",
+    "summary": "Result of creating presentation resources for an initialized graphics runtime device.",
+    "details": "Result of creating presentation resources for an initialized graphics runtime device.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 78
+  },
+  {
+    "id": "api-arda-fardaswapchaincreateresult-mswapchain-af910a66",
+    "name": "mSwapChain",
+    "qualifiedName": "arda::FArdaSwapChainCreateResult::mSwapChain",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "eastl::unique_ptr<IArdaSwapChain> mSwapChain",
+    "summary": "Created swap chain, or empty on failure.",
+    "details": "Created swap chain, or empty on failure.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaSwapChainCreateResult"
+    ],
+    "sourceLine": 81
+  },
+  {
+    "id": "api-arda-fardaswapchaincreateresult-merror-83fc5bb0",
+    "name": "mError",
+    "qualifiedName": "arda::FArdaSwapChainCreateResult::mError",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "eastl::string mError",
+    "summary": "Failure diagnostic. Empty on success.",
+    "details": "Failure diagnostic. Empty on success.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaSwapChainCreateResult"
+    ],
+    "sourceLine": 83
+  },
+  {
+    "id": "api-arda-fardaswapchaincreateresult-operator-bool-6239cd60",
+    "name": "operator bool",
+    "qualifiedName": "arda::FArdaSwapChainCreateResult::operator bool",
+    "kind": "conversion operator",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] explicit operator bool() const noexcept",
+    "summary": "Performs operator bool through the public backend and RHI contract.",
+    "details": "Performs operator bool through the public backend and RHI contract. The signature is generated from the current public header.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaSwapChainCreateResult"
+    ],
+    "sourceLine": 85
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevicecontext-e1e4b1eb",
+    "name": "IArdaGraphicsRuntimeDeviceContext",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDeviceContext",
+    "kind": "class",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "class IArdaGraphicsRuntimeDeviceContext",
+    "summary": "Owns the extension-private device context and presentation lifetime accompanying an RHI device.",
+    "details": "Owns the extension-private device context and presentation lifetime accompanying an RHI device.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 92
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevicecontext-iardagraphicsruntimedevicecontext-1ed522c8",
+    "name": "~IArdaGraphicsRuntimeDeviceContext",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDeviceContext::~IArdaGraphicsRuntimeDeviceContext",
+    "kind": "destructor",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "virtual ~IArdaGraphicsRuntimeDeviceContext() = default",
+    "summary": "Destroys the context after Arda has released its RHI device and swap-chain references.",
+    "details": "Destroys the context after Arda has released its RHI device and swap-chain references.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDeviceContext"
+    ],
+    "sourceLine": 96
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimedevicecontext-createswapchain-571ae16c",
+    "name": "CreateSwapChain",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeDeviceContext::CreateSwapChain",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaSwapChainCreateResult CreateSwapChain(uint32_t Width, uint32_t Height, FArdaRHIDeviceRef Device)",
+    "summary": "Creates presentation resources for an initialized presentation device. Headless/offscreen runtimes may leave this unimplemented.",
+    "details": "Creates presentation resources for an initialized presentation device. Headless/offscreen runtimes may leave this unimplemented.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeDeviceContext"
+    ],
+    "sourceLine": 102
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimedevicecreateresult-5e856137",
+    "name": "FArdaGraphicsRuntimeDeviceCreateResult",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeDeviceCreateResult",
+    "kind": "struct",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "struct FArdaGraphicsRuntimeDeviceCreateResult",
+    "summary": "Result of atomically creating and initializing a graphics runtime device.",
+    "details": "Result of atomically creating and initializing a graphics runtime device.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 118
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimedevicecreateresult-mresult-a60f7c94",
+    "name": "mResult",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeDeviceCreateResult::mResult",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "EArdaInitializeResult mResult = EArdaInitializeResult::Failure",
+    "summary": "Initialization outcome.",
+    "details": "Initialization outcome.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeDeviceCreateResult"
+    ],
+    "sourceLine": 121
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimedevicecreateresult-madapter-37a84876",
+    "name": "mAdapter",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeDeviceCreateResult::mAdapter",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "FArdaAdapterInfo mAdapter",
+    "summary": "Actual physical adapter used by this device; required on success.",
+    "details": "Actual physical adapter used by this device; required on success.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeDeviceCreateResult"
+    ],
+    "sourceLine": 123
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimedevicecreateresult-mcontext-acc9a9ca",
+    "name": "mContext",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeDeviceCreateResult::mContext",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "eastl::unique_ptr<IArdaGraphicsRuntimeDeviceContext> mContext",
+    "summary": "Extension-private per-device context and lifetime owner. Empty unless initialization succeeded.",
+    "details": "Extension-private per-device context and lifetime owner. Empty unless initialization succeeded.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeDeviceCreateResult"
+    ],
+    "sourceLine": 125
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimedevicecreateresult-mdevice-08b756ad",
+    "name": "mDevice",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeDeviceCreateResult::mDevice",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "eastl::shared_ptr<IArdaGraphicsRuntimeDevice> mDevice",
+    "summary": "Unified RHI device implementation wrapped by ArdaBackend's concrete RHI facade.",
+    "details": "Unified RHI device implementation wrapped by ArdaBackend's concrete RHI facade.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeDeviceCreateResult"
+    ],
+    "sourceLine": 127
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimedevicecreateresult-merror-445bc187",
+    "name": "mError",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeDeviceCreateResult::mError",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "eastl::string mError",
+    "summary": "Failure diagnostic. Empty on success.",
+    "details": "Failure diagnostic. Empty on success.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeDeviceCreateResult"
+    ],
+    "sourceLine": 129
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimedevicecreateresult-operator-bool-de34f256",
+    "name": "operator bool",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeDeviceCreateResult::operator bool",
+    "kind": "conversion operator",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] explicit operator bool() const noexcept",
+    "summary": "Performs operator bool through the public backend and RHI contract.",
+    "details": "Performs operator bool through the public backend and RHI contract. The signature is generated from the current public header.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeDeviceCreateResult"
+    ],
+    "sourceLine": 131
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimeextension-fb3a23ed",
+    "name": "IArdaGraphicsRuntimeExtension",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeExtension",
+    "kind": "class",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "class IArdaGraphicsRuntimeExtension",
+    "summary": "Backend interface for a Graphics Runtime Extension (Vulkan, D3D12, Unreal RHI, Metal, etc.). Dynamically loaded shared libraries and in-process engine adapters both implement this contract.",
+    "details": "Backend interface for a Graphics Runtime Extension (Vulkan, D3D12, Unreal RHI, Metal, etc.). Dynamically loaded shared libraries and in-process engine adapters both implement this contract.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 145
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimeextension-iardagraphicsruntimeextension-3679f0d0",
+    "name": "~IArdaGraphicsRuntimeExtension",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeExtension::~IArdaGraphicsRuntimeExtension",
+    "kind": "destructor",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "virtual ~IArdaGraphicsRuntimeExtension() = default",
+    "summary": "Destroys the backend and RHI object after dependent work is released.",
+    "details": "Destroys the backend and RHI object after dependent work is released. The signature is generated from the current public header.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeExtension"
+    ],
+    "sourceLine": 148
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimeextension-getdesc-a8f24e91",
+    "name": "GetDesc",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeExtension::GetDesc",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual const FArdaGraphicsRuntimeDesc& GetDesc() const noexcept = 0",
+    "summary": "Returns this graphics runtime's immutable descriptor.",
+    "details": "Returns this graphics runtime's immutable descriptor.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeExtension"
+    ],
+    "sourceLine": 151
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimeextension-enumerateadapters-ff324638",
+    "name": "EnumerateAdapters",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeExtension::EnumerateAdapters",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual TArdaRHIResult<eastl::vector<FArdaAdapterInfo>> EnumerateAdapters() const",
+    "summary": "Enumerates adapter identities without changing any live device's state. External-only runtimes may leave this unimplemented.",
+    "details": "Enumerates adapter identities without changing any live device's state. External-only runtimes may leave this unimplemented.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeExtension"
+    ],
+    "sourceLine": 157
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimeextension-createdevice-3508ae40",
+    "name": "CreateDevice",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeExtension::CreateDevice",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaGraphicsRuntimeDeviceCreateResult CreateDevice( const FArdaBackendConfiguration& Configuration, const FArdaAdapterId& Adapter, IArdaWindowSurface* WindowSurface, const IArdaExternalDeviceProvider* ExternalProvider) = 0",
+    "summary": "Creates and initializes a graphics device as one atomic operation.",
+    "details": "Creates and initializes a graphics device as one atomic operation.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeExtension"
+    ],
+    "sourceLine": 163
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimeextension-configureshadercompileinvocation-9bf55a4c",
+    "name": "ConfigureShaderCompileInvocation",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeExtension::ConfigureShaderCompileInvocation",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual FArdaRHIStatus ConfigureShaderCompileInvocation( FArdaBackendShaderCompileInvocation& Invocation) const",
+    "summary": "Validates or adjusts a shader compiler invocation for this runtime. Defaults to accepting the core DXC-compatible invocation unchanged.",
+    "details": "Validates or adjusts a shader compiler invocation for this runtime. Defaults to accepting the core DXC-compatible invocation unchanged.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeExtension"
+    ],
+    "sourceLine": 173
+  },
+  {
+    "id": "api-arda-iardagraphicsruntimeextension-invokeshadercompiler-c41e0bab",
+    "name": "InvokeShaderCompiler",
+    "qualifiedName": "arda::IArdaGraphicsRuntimeExtension::InvokeShaderCompiler",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] virtual EArdaBackendShaderCompileResult InvokeShaderCompiler( const FArdaBackendShaderCompileInvocation& Invocation, eastl::string& OutDiagnostics) const",
+    "summary": "Optionally executes shader compilation in-process (e.g. engine shader services). Defaults to NotHandled so the host falls back to the configured shader compiler.",
+    "details": "Optionally executes shader compilation in-process (e.g. engine shader services). Defaults to NotHandled so the host falls back to the configured shader compiler.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::IArdaGraphicsRuntimeExtension"
+    ],
+    "sourceLine": 184
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-6f0a954f",
+    "name": "FArdaGraphicsRuntimeRegistry",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry",
+    "kind": "class",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "class FArdaGraphicsRuntimeRegistry final",
+    "summary": "Thread-safe registry owning dynamically loaded and in-process Graphics Runtime Extensions (Vulkan, D3D12, Unreal RHI, Metal, WebGPU, etc.). Mirrors FArdaComputeRuntimeRegistry so users learn one extension registration, discovery, and dynamic loading API across both graphics and compute runtimes.",
+    "details": "Thread-safe registry owning dynamically loaded and in-process Graphics Runtime Extensions (Vulkan, D3D12, Unreal RHI, Metal, WebGPU, etc.). Mirrors FArdaComputeRuntimeRegistry so users learn one extension registration, discovery, and dynamic loading API across both graphics and compute runtimes.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 205
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-fardagraphicsruntimeregistry-cbeeafcd",
+    "name": "FArdaGraphicsRuntimeRegistry",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::FArdaGraphicsRuntimeRegistry",
+    "kind": "constructor",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "FArdaGraphicsRuntimeRegistry()",
+    "summary": "Constructs the backend and RHI value from the declared inputs.",
+    "details": "Constructs the backend and RHI value from the declared inputs. The signature is generated from the current public header.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 208
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-fardagraphicsruntimeregistry-8e561152",
+    "name": "~FArdaGraphicsRuntimeRegistry",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::~FArdaGraphicsRuntimeRegistry",
+    "kind": "destructor",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "~FArdaGraphicsRuntimeRegistry()",
+    "summary": "Destroys the backend and RHI object after dependent work is released.",
+    "details": "Destroys the backend and RHI object after dependent work is released. The signature is generated from the current public header.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 209
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-fardagraphicsruntimeregistry-88121036",
+    "name": "FArdaGraphicsRuntimeRegistry",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::FArdaGraphicsRuntimeRegistry",
+    "kind": "constructor",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "FArdaGraphicsRuntimeRegistry(const FArdaGraphicsRuntimeRegistry&) = delete",
+    "summary": "Constructs the backend and RHI value from the declared inputs.",
+    "details": "Constructs the backend and RHI value from the declared inputs. The signature is generated from the current public header.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 211
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-operator-a2bc197f",
+    "name": "operator=",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::operator=",
+    "kind": "operator",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "FArdaGraphicsRuntimeRegistry& operator=(const FArdaGraphicsRuntimeRegistry&) = delete",
+    "summary": "Performs operator= through the public backend and RHI contract.",
+    "details": "Performs operator= through the public backend and RHI contract. The signature is generated from the current public header.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 212
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-loadruntimeextension-e8d1f94e",
+    "name": "LoadRuntimeExtension",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::LoadRuntimeExtension",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] TArdaRHIResult<eastl::string> LoadRuntimeExtension(const std::filesystem::path& LibraryPath)",
+    "summary": "Dynamically loads a Graphics Runtime Extension shared library exporting ArdaGetGraphicsRuntimeExtensionV1.",
+    "details": "Dynamically loads a Graphics Runtime Extension shared library exporting ArdaGetGraphicsRuntimeExtensionV1.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 215
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-loadruntimeextensionsfromdirectory-e21c7cce",
+    "name": "LoadRuntimeExtensionsFromDirectory",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::LoadRuntimeExtensionsFromDirectory",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] TArdaRHIResult<eastl::vector<eastl::string>> LoadRuntimeExtensionsFromDirectory( const std::filesystem::path& Directory)",
+    "summary": "Scans Directory for Graphics Runtime Extension shared libraries and loads each valid extension.",
+    "details": "Scans Directory for Graphics Runtime Extension shared libraries and loads each valid extension.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 218
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-registerruntimeextension-d77ff3e4",
+    "name": "RegisterRuntimeExtension",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::RegisterRuntimeExtension",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] FArdaRHIStatus RegisterRuntimeExtension( const FArdaGraphicsRuntimeExtensionDescriptorV1* Descriptor)",
+    "summary": "Registers an in-process Graphics Runtime Extension descriptor (same validation path as dynamic libraries).",
+    "details": "Registers an in-process Graphics Runtime Extension descriptor (same validation path as dynamic libraries).",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 222
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-registerruntime-63559fe7",
+    "name": "RegisterRuntime",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::RegisterRuntime",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] FArdaRHIStatus RegisterRuntime(eastl::shared_ptr<IArdaGraphicsRuntimeExtension> Runtime)",
+    "summary": "Registers a single in-process C++ Graphics Runtime Extension implementation.",
+    "details": "Registers a single in-process C++ Graphics Runtime Extension implementation.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 226
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-unloadruntimeextension-38ad5ee1",
+    "name": "UnloadRuntimeExtension",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::UnloadRuntimeExtension",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] FArdaRHIStatus UnloadRuntimeExtension(const char* ExtensionId)",
+    "summary": "Unloads a dynamically loaded (or descriptor-registered) Graphics Runtime Extension and all runtimes it exported.",
+    "details": "Unloads a dynamically loaded (or descriptor-registered) Graphics Runtime Extension and all runtimes it exported.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 229
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-unregisterruntime-e29c8473",
+    "name": "UnregisterRuntime",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::UnregisterRuntime",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] FArdaRHIStatus UnregisterRuntime(const char* RuntimeId)",
+    "summary": "Unregisters a single in-process graphics runtime registered via RegisterRuntime.",
+    "details": "Unregisters a single in-process graphics runtime registered via RegisterRuntime.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 232
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-findruntime-bc9319fc",
+    "name": "FindRuntime",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::FindRuntime",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] eastl::shared_ptr<IArdaGraphicsRuntimeExtension> FindRuntime(const char* RuntimeId) const",
+    "summary": "Looks up a registered Graphics Runtime Extension by its stable RuntimeId (e.g. \"native-d3d12\").",
+    "details": "Looks up a registered Graphics Runtime Extension by its stable RuntimeId (e.g. \"native-d3d12\").",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 235
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-finddefaultruntime-23796b77",
+    "name": "FindDefaultRuntime",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::FindDefaultRuntime",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] eastl::shared_ptr<IArdaGraphicsRuntimeExtension> FindDefaultRuntime() const",
+    "summary": "Returns the highest-priority registered Graphics Runtime Extension, or null when none are loaded.",
+    "details": "Returns the highest-priority registered Graphics Runtime Extension, or null when none are loaded.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 238
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-findruntimedesc-3f28c48f",
+    "name": "FindRuntimeDesc",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::FindRuntimeDesc",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] bool FindRuntimeDesc(const char* RuntimeId, FArdaGraphicsRuntimeDesc& OutDesc) const",
+    "summary": "Copies the cached immutable descriptor for RuntimeId without invoking extension code.",
+    "details": "Copies the cached immutable descriptor for RuntimeId without invoking extension code.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 241
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-finddefaultruntimedesc-484cce58",
+    "name": "FindDefaultRuntimeDesc",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::FindDefaultRuntimeDesc",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] bool FindDefaultRuntimeDesc(FArdaGraphicsRuntimeDesc& OutDesc) const",
+    "summary": "Copies the cached immutable descriptor for the highest-priority runtime without invoking extension code.",
+    "details": "Copies the cached immutable descriptor for the highest-priority runtime without invoking extension code.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 244
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-getruntimeids-12b7fed8",
+    "name": "GetRuntimeIds",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::GetRuntimeIds",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] eastl::vector<eastl::string> GetRuntimeIds() const",
+    "summary": "Returns sorted IDs of all registered graphics runtimes.",
+    "details": "Returns sorted IDs of all registered graphics runtimes.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 247
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-getruntimedescs-c3670e2b",
+    "name": "GetRuntimeDescs",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::GetRuntimeDescs",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] eastl::vector<FArdaGraphicsRuntimeDesc> GetRuntimeDescs() const",
+    "summary": "Returns descriptors of all registered graphics runtimes in sorted RuntimeId order.",
+    "details": "Returns descriptors of all registered graphics runtimes in sorted RuntimeId order.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 250
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-getloadedextensionids-57e7cffc",
+    "name": "GetLoadedExtensionIds",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::GetLoadedExtensionIds",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] eastl::vector<eastl::string> GetLoadedExtensionIds() const",
+    "summary": "Returns sorted IDs of all loaded Graphics Runtime Extension packages.",
+    "details": "Returns sorted IDs of all loaded Graphics Runtime Extension packages.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 253
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-getruntimeextensionid-9c65ac10",
+    "name": "GetRuntimeExtensionId",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::GetRuntimeExtensionId",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] eastl::string GetRuntimeExtensionId(const char* RuntimeId) const",
+    "summary": "Returns the owning extension ID for RuntimeId, or empty for standalone C++ registrations.",
+    "details": "Returns the owning extension ID for RuntimeId, or empty for standalone C++ registrations.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 256
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-retainruntimelifetime-b50dfd1c",
+    "name": "RetainRuntimeLifetime",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::RetainRuntimeLifetime",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] eastl::shared_ptr<const void> RetainRuntimeLifetime(const char* RuntimeId) const",
+    "summary": "Returns an opaque shared lifetime token keeping RuntimeId's shared library loaded while held.",
+    "details": "Returns an opaque shared lifetime token keeping RuntimeId's shared library loaded while held.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 259
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-addsearchdirectory-3472235a",
+    "name": "AddSearchDirectory",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::AddSearchDirectory",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "void AddSearchDirectory(const std::filesystem::path& Directory)",
+    "summary": "Adds a search directory scanned by DiscoverExtensions().",
+    "details": "Adds a search directory scanned by DiscoverExtensions().",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 262
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-discoverextensions-19a9a81f",
+    "name": "DiscoverExtensions",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::DiscoverExtensions",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "void DiscoverExtensions()",
+    "summary": "Loads any undiscovered Graphics Runtime Extension shared libraries from registered search directories.",
+    "details": "Loads any undiscovered Graphics Runtime Extension shared libraries from registered search directories.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 265
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeregistry-getmutationepoch-e8569c0f",
+    "name": "GetMutationEpoch",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeRegistry::GetMutationEpoch",
+    "kind": "method",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] uint64_t GetMutationEpoch() const noexcept",
+    "summary": "Monotonically increasing epoch incremented on any runtime load/unload/register/unregister.",
+    "details": "Monotonically increasing epoch incremented on any runtime load/unload/register/unregister.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeRegistry"
+    ],
+    "sourceLine": 268
+  },
+  {
+    "id": "api-arda-getardagraphicsruntimeregistry-b25a693e",
+    "name": "GetArdaGraphicsRuntimeRegistry",
+    "qualifiedName": "arda::GetArdaGraphicsRuntimeRegistry",
+    "kind": "function",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "[[nodiscard]] FArdaGraphicsRuntimeRegistry& GetArdaGraphicsRuntimeRegistry()",
+    "summary": "Process-wide Graphics Runtime Extension registry. Automatically discovers dynamic Graphics Runtime Extensions placed in `<exe_dir>/GraphicsExtensions/Runtimes` or `ARDA_GRAPHICS_RUNTIME_EXTENSION_DIR`.",
+    "details": "Process-wide Graphics Runtime Extension registry. Automatically discovers dynamic Graphics Runtime Extensions placed in `<exe_dir>/GraphicsExtensions/Runtimes` or `ARDA_GRAPHICS_RUNTIME_EXTENSION_DIR`.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+    "params": [],
+    "returns": "See the declared result and status contract.",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 292
+  },
+  {
+    "id": "api-arda-arda-graphics-extension-export-16e3e60e",
+    "name": "ARDA_GRAPHICS_EXTENSION_EXPORT",
+    "qualifiedName": "arda::ARDA_GRAPHICS_EXTENSION_EXPORT",
+    "kind": "macro",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "#define ARDA_GRAPHICS_EXTENSION_EXPORT",
+    "summary": "Defines a r d a  g r a p h i c s  e x t e n s i o n  e x p o r t in the public backend and RHI contract.",
+    "details": "Defines a r d a  g r a p h i c s  e x t e n s i o n  e x p o r t in the public backend and RHI contract. The signature is generated from the current public header.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtensionAbi.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 22
+  },
+  {
+    "id": "api-arda-ardagraphicsruntimeextensionabiversion-90abdfec",
+    "name": "ArdaGraphicsRuntimeExtensionAbiVersion",
+    "qualifiedName": "arda::ArdaGraphicsRuntimeExtensionAbiVersion",
+    "kind": "constant",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "inline constexpr uint32_t ArdaGraphicsRuntimeExtensionAbiVersion = 1u",
+    "summary": "ABI version required by FArdaGraphicsRuntimeExtensionDescriptorV1.",
+    "details": "ABI version required by FArdaGraphicsRuntimeExtensionDescriptorV1.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtensionAbi.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 32
+  },
+  {
+    "id": "api-arda-ardagraphicsruntimerhiinterfaceversion-77b66258",
+    "name": "ArdaGraphicsRuntimeRhiInterfaceVersion",
+    "qualifiedName": "arda::ArdaGraphicsRuntimeRhiInterfaceVersion",
+    "kind": "constant",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "inline constexpr uint32_t ArdaGraphicsRuntimeRhiInterfaceVersion = 18u",
+    "summary": "Unified RHI interface version matched at extension admission time.",
+    "details": "Unified RHI interface version matched at extension admission time.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtensionAbi.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 35
+  },
+  {
+    "id": "api-arda-ardagraphicsruntimeextensionexportname-ad9d10f0",
+    "name": "ArdaGraphicsRuntimeExtensionExportName",
+    "qualifiedName": "arda::ArdaGraphicsRuntimeExtensionExportName",
+    "kind": "constant",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "inline constexpr char ArdaGraphicsRuntimeExtensionExportName[] = \"ArdaGetGraphicsRuntimeExtensionV1\"",
+    "summary": "Exported C entry-point symbol resolved from Graphics Runtime Extension shared libraries.",
+    "details": "Exported C entry-point symbol resolved from Graphics Runtime Extension shared libraries.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtensionAbi.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 38
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimehostapiv1-e90a8f26",
+    "name": "FArdaGraphicsRuntimeHostApiV1",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeHostApiV1",
+    "kind": "struct",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "struct FArdaGraphicsRuntimeHostApiV1",
+    "summary": "Host service table supplied by FArdaGraphicsRuntimeRegistry to dynamically loaded Graphics Runtime Extensions, keeping all process-wide registries owned by the host.",
+    "details": "Host service table supplied by FArdaGraphicsRuntimeRegistry to dynamically loaded Graphics Runtime Extensions, keeping all process-wide registries owned by the host.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtensionAbi.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 44
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimehostapiv1-mabiversion-e15d841c",
+    "name": "mAbiVersion",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeHostApiV1::mAbiVersion",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "uint32_t mAbiVersion = ArdaGraphicsRuntimeExtensionAbiVersion",
+    "summary": "Stores abi version in this public backend and RHI value.",
+    "details": "Stores abi version in this public backend and RHI value. The signature is generated from the current public header.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtensionAbi.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeHostApiV1"
+    ],
+    "sourceLine": 46
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimehostapiv1-mstructsize-9b8f6ce6",
+    "name": "mStructSize",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeHostApiV1::mStructSize",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "uint32_t mStructSize = sizeof(FArdaGraphicsRuntimeHostApiV1)",
+    "summary": "Stores struct size in this public backend and RHI value.",
+    "details": "Stores struct size in this public backend and RHI value. The signature is generated from the current public header.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtensionAbi.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeHostApiV1"
+    ],
+    "sourceLine": 47
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeextensiondescriptorv1-e914863d",
+    "name": "FArdaGraphicsRuntimeExtensionDescriptorV1",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeExtensionDescriptorV1",
+    "kind": "struct",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "struct FArdaGraphicsRuntimeExtensionDescriptorV1",
+    "summary": "Top-level descriptor exported by a dynamically loaded Graphics Runtime Extension shared library (for example ArdaVulkanRuntimeExtension.dll or ArdaD3D12RuntimeExtension.dll).",
+    "details": "Top-level descriptor exported by a dynamically loaded Graphics Runtime Extension shared library (for example ArdaVulkanRuntimeExtension.dll or ArdaD3D12RuntimeExtension.dll).",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtensionAbi.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 75
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeextensiondescriptorv1-mabiversion-e108f757",
+    "name": "mAbiVersion",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeExtensionDescriptorV1::mAbiVersion",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "uint32_t mAbiVersion = ArdaGraphicsRuntimeExtensionAbiVersion",
+    "summary": "Stores abi version in this public backend and RHI value.",
+    "details": "Stores abi version in this public backend and RHI value. The signature is generated from the current public header.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtensionAbi.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeExtensionDescriptorV1"
+    ],
+    "sourceLine": 77
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeextensiondescriptorv1-mstructsize-7bdd8db0",
+    "name": "mStructSize",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeExtensionDescriptorV1::mStructSize",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "uint32_t mStructSize = sizeof(FArdaGraphicsRuntimeExtensionDescriptorV1)",
+    "summary": "Stores struct size in this public backend and RHI value.",
+    "details": "Stores struct size in this public backend and RHI value. The signature is generated from the current public header.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtensionAbi.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeExtensionDescriptorV1"
+    ],
+    "sourceLine": 78
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeextensiondescriptorv1-mrhiinterfaceversion-c281dce8",
+    "name": "mRhiInterfaceVersion",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeExtensionDescriptorV1::mRhiInterfaceVersion",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "uint32_t mRhiInterfaceVersion = ArdaGraphicsRuntimeRhiInterfaceVersion",
+    "summary": "Stores rhi interface version in this public backend and RHI value.",
+    "details": "Stores rhi interface version in this public backend and RHI value. The signature is generated from the current public header.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtensionAbi.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeExtensionDescriptorV1"
+    ],
+    "sourceLine": 79
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeextensiondescriptorv1-mreserved-7b7eecc0",
+    "name": "mReserved",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeExtensionDescriptorV1::mReserved",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "uint32_t mReserved = 0",
+    "summary": "Stores reserved in this public backend and RHI value.",
+    "details": "Stores reserved in this public backend and RHI value. The signature is generated from the current public header.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtensionAbi.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeExtensionDescriptorV1"
+    ],
+    "sourceLine": 80
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeextensiondescriptorv1-mextensionid-5447b6cb",
+    "name": "mExtensionId",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeExtensionDescriptorV1::mExtensionId",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "const char* mExtensionId = nullptr",
+    "summary": "Unique stable extension package identifier (for example \"arda.graphics.vulkan\").",
+    "details": "Unique stable extension package identifier (for example \"arda.graphics.vulkan\").",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtensionAbi.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeExtensionDescriptorV1"
+    ],
+    "sourceLine": 83
+  },
+  {
+    "id": "api-arda-fardagraphicsruntimeextensiondescriptorv1-mextensionversion-d2528943",
+    "name": "mExtensionVersion",
+    "qualifiedName": "arda::FArdaGraphicsRuntimeExtensionDescriptorV1::mExtensionVersion",
+    "kind": "member variable",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "const char* mExtensionVersion = nullptr",
+    "summary": "Semantic version string (for example \"1.0.0\").",
+    "details": "Semantic version string (for example \"1.0.0\").",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtensionAbi.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda::FArdaGraphicsRuntimeExtensionDescriptorV1"
+    ],
+    "sourceLine": 85
+  },
+  {
+    "id": "api-arda-fardagetgraphicsruntimeextensionv1fn-e6efd2e5",
+    "name": "FArdaGetGraphicsRuntimeExtensionV1Fn",
+    "qualifiedName": "arda::FArdaGetGraphicsRuntimeExtensionV1Fn",
+    "kind": "alias",
+    "component": "backend-modules",
+    "page": "api-reference.html",
+    "signature": "using FArdaGetGraphicsRuntimeExtensionV1Fn = const FArdaGraphicsRuntimeExtensionDescriptorV1* (*)()",
+    "summary": "Entry-point function signature resolved from a Graphics Runtime Extension shared library.",
+    "details": "Entry-point function signature resolved from a Graphics Runtime Extension shared library.",
+    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtensionAbi.h",
+    "params": [],
+    "returns": "",
+    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
+    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
+    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
+    "related": [
+      "arda"
+    ],
+    "sourceLine": 100
   },
   {
     "id": "api-arda-importexternaltexture-7492a568",
@@ -46237,334 +50484,6 @@ window.ArdaBackendApi = {
       "arda"
     ],
     "sourceLine": 57
-  },
-  {
-    "id": "api-arda-fardaswapchaincreateresult-fe42ce79",
-    "name": "FArdaSwapChainCreateResult",
-    "qualifiedName": "arda::FArdaSwapChainCreateResult",
-    "kind": "struct",
-    "component": "backend-modules",
-    "page": "api-reference.html",
-    "signature": "struct FArdaSwapChainCreateResult",
-    "summary": "Result of creating presentation resources for an initialized backend device.",
-    "details": "Result of creating presentation resources for an initialized backend device.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "params": [],
-    "returns": "",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda"
-    ],
-    "sourceLine": 58
-  },
-  {
-    "id": "api-arda-fardaswapchaincreateresult-mswapchain-af910a66",
-    "name": "mSwapChain",
-    "qualifiedName": "arda::FArdaSwapChainCreateResult::mSwapChain",
-    "kind": "member variable",
-    "component": "backend-modules",
-    "page": "api-reference.html",
-    "signature": "eastl::unique_ptr<IArdaSwapChain> mSwapChain",
-    "summary": "Created swap chain, or empty on failure.",
-    "details": "Created swap chain, or empty on failure.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "params": [],
-    "returns": "",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::FArdaSwapChainCreateResult"
-    ],
-    "sourceLine": 61
-  },
-  {
-    "id": "api-arda-fardaswapchaincreateresult-merror-83fc5bb0",
-    "name": "mError",
-    "qualifiedName": "arda::FArdaSwapChainCreateResult::mError",
-    "kind": "member variable",
-    "component": "backend-modules",
-    "page": "api-reference.html",
-    "signature": "eastl::string mError",
-    "summary": "Failure diagnostic. Empty on success.",
-    "details": "Failure diagnostic. Empty on success.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "params": [],
-    "returns": "",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::FArdaSwapChainCreateResult"
-    ],
-    "sourceLine": 63
-  },
-  {
-    "id": "api-arda-fardaswapchaincreateresult-operator-bool-6239cd60",
-    "name": "operator bool",
-    "qualifiedName": "arda::FArdaSwapChainCreateResult::operator bool",
-    "kind": "conversion operator",
-    "component": "backend-modules",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] explicit operator bool() const noexcept",
-    "summary": "Performs operator bool through the public backend and RHI contract.",
-    "details": "Performs operator bool through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::FArdaSwapChainCreateResult"
-    ],
-    "sourceLine": 65
-  },
-  {
-    "id": "api-arda-iardabackendruntime-b02a9dac",
-    "name": "IArdaBackendRuntime",
-    "qualifiedName": "arda::IArdaBackendRuntime",
-    "kind": "class",
-    "component": "backend-modules",
-    "page": "api-reference.html",
-    "signature": "class IArdaBackendRuntime",
-    "summary": "Owns the module-private runtime state that accompanies an RHI device.",
-    "details": "Owns the module-private runtime state that accompanies an RHI device.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "params": [],
-    "returns": "",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda"
-    ],
-    "sourceLine": 72
-  },
-  {
-    "id": "api-arda-iardabackendruntime-iardabackendruntime-a4facca5",
-    "name": "~IArdaBackendRuntime",
-    "qualifiedName": "arda::IArdaBackendRuntime::~IArdaBackendRuntime",
-    "kind": "destructor",
-    "component": "backend-modules",
-    "page": "api-reference.html",
-    "signature": "virtual ~IArdaBackendRuntime() = default",
-    "summary": "Destroys the runtime after Arda has released its RHI and swap-chain references.",
-    "details": "Destroys the runtime after Arda has released its RHI and swap-chain references.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "params": [],
-    "returns": "",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaBackendRuntime"
-    ],
-    "sourceLine": 76
-  },
-  {
-    "id": "api-arda-iardabackendruntime-createswapchain-4a6ed510",
-    "name": "CreateSwapChain",
-    "qualifiedName": "arda::IArdaBackendRuntime::CreateSwapChain",
-    "kind": "method",
-    "component": "backend-modules",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaSwapChainCreateResult CreateSwapChain(uint32_t Width, uint32_t Height, arda::FArdaRHIDeviceRef Device) = 0",
-    "summary": "Creates presentation resources for an initialized presentation device.",
-    "details": "Creates presentation resources for an initialized presentation device.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "params": [
-      {
-        "name": "Width",
-        "description": "Initial width in pixels."
-      },
-      {
-        "name": "Height",
-        "description": "Initial height in pixels."
-      },
-      {
-        "name": "Device",
-        "description": "Core-owned RHI facade used to import presentation images."
-      }
-    ],
-    "returns": "Swap-chain result containing either the resource or its error.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaBackendRuntime"
-    ],
-    "sourceLine": 85
-  },
-  {
-    "id": "api-arda-fardabackenddevicecreateresult-9efad2d3",
-    "name": "FArdaBackendDeviceCreateResult",
-    "qualifiedName": "arda::FArdaBackendDeviceCreateResult",
-    "kind": "struct",
-    "component": "backend-modules",
-    "page": "api-reference.html",
-    "signature": "struct FArdaBackendDeviceCreateResult",
-    "summary": "Result of atomically creating and initializing a backend device.",
-    "details": "Result of atomically creating and initializing a backend device.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "params": [],
-    "returns": "",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda"
-    ],
-    "sourceLine": 95
-  },
-  {
-    "id": "api-arda-fardabackenddevicecreateresult-mresult-6a98ad3d",
-    "name": "mResult",
-    "qualifiedName": "arda::FArdaBackendDeviceCreateResult::mResult",
-    "kind": "member variable",
-    "component": "backend-modules",
-    "page": "api-reference.html",
-    "signature": "EArdaInitializeResult mResult = EArdaInitializeResult::Failure",
-    "summary": "Initialization outcome.",
-    "details": "Initialization outcome.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "params": [],
-    "returns": "",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::FArdaBackendDeviceCreateResult"
-    ],
-    "sourceLine": 98
-  },
-  {
-    "id": "api-arda-fardabackenddevicecreateresult-madapter-ff98380c",
-    "name": "mAdapter",
-    "qualifiedName": "arda::FArdaBackendDeviceCreateResult::mAdapter",
-    "kind": "member variable",
-    "component": "backend-modules",
-    "page": "api-reference.html",
-    "signature": "FArdaAdapterInfo mAdapter",
-    "summary": "Actual physical adapter used by this device; required on success.",
-    "details": "Actual physical adapter used by this device; required on success.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "params": [],
-    "returns": "",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::FArdaBackendDeviceCreateResult"
-    ],
-    "sourceLine": 100
-  },
-  {
-    "id": "api-arda-fardabackenddevicecreateresult-mbackendruntime-6c75e939",
-    "name": "mBackendRuntime",
-    "qualifiedName": "arda::FArdaBackendDeviceCreateResult::mBackendRuntime",
-    "kind": "member variable",
-    "component": "backend-modules",
-    "page": "api-reference.html",
-    "signature": "eastl::unique_ptr<IArdaBackendRuntime> mBackendRuntime",
-    "summary": "Module-private runtime and lifetime owner. Empty unless initialization succeeded.",
-    "details": "Module-private runtime and lifetime owner. Empty unless initialization succeeded.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "params": [],
-    "returns": "",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::FArdaBackendDeviceCreateResult"
-    ],
-    "sourceLine": 102
-  },
-  {
-    "id": "api-arda-fardabackenddevicecreateresult-mproviderdevice-0e515519",
-    "name": "mProviderDevice",
-    "qualifiedName": "arda::FArdaBackendDeviceCreateResult::mProviderDevice",
-    "kind": "member variable",
-    "component": "backend-modules",
-    "page": "api-reference.html",
-    "signature": "eastl::shared_ptr<arda::IArdaRHIProviderDevice> mProviderDevice",
-    "summary": "Provider implementation wrapped by ArdaBackend's concrete RHI device.",
-    "details": "Provider implementation wrapped by ArdaBackend's concrete RHI device.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "params": [],
-    "returns": "",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::FArdaBackendDeviceCreateResult"
-    ],
-    "sourceLine": 104
-  },
-  {
-    "id": "api-arda-fardabackenddevicecreateresult-merror-eaa8d74f",
-    "name": "mError",
-    "qualifiedName": "arda::FArdaBackendDeviceCreateResult::mError",
-    "kind": "member variable",
-    "component": "backend-modules",
-    "page": "api-reference.html",
-    "signature": "eastl::string mError",
-    "summary": "Failure diagnostic. Empty on success.",
-    "details": "Failure diagnostic. Empty on success.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "params": [],
-    "returns": "",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::FArdaBackendDeviceCreateResult"
-    ],
-    "sourceLine": 106
-  },
-  {
-    "id": "api-arda-fardabackenddevicecreateresult-operator-bool-af4d9f31",
-    "name": "operator bool",
-    "qualifiedName": "arda::FArdaBackendDeviceCreateResult::operator bool",
-    "kind": "conversion operator",
-    "component": "backend-modules",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] explicit operator bool() const noexcept",
-    "summary": "Performs operator bool through the public backend and RHI contract.",
-    "details": "Performs operator bool through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::FArdaBackendDeviceCreateResult"
-    ],
-    "sourceLine": 108
-  },
-  {
-    "id": "api-arda-iardabackendmodule-enumerateadapters-92b97d56",
-    "name": "EnumerateAdapters",
-    "qualifiedName": "arda::IArdaBackendModule::EnumerateAdapters",
-    "kind": "method",
-    "component": "backend-modules",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<eastl::vector<FArdaAdapterInfo>> EnumerateAdapters() const = 0",
-    "summary": "Enumerates adapter identities without changing any live device's dispatch or state. External-only modules may return Unsupported. Owned-device modules must honor these identities during creation and report the actual adapter in the creation result.",
-    "details": "Enumerates adapter identities without changing any live device's dispatch or state. External-only modules may return Unsupported. Owned-device modules must honor these identities during creation and report the actual adapter in the creation result.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaBackendModule"
-    ],
-    "sourceLine": 134
   },
   {
     "id": "api-arda-fardaprovidervertexbufferbinding-e9ad649c",
@@ -49022,3177 +52941,6 @@ window.ArdaBackendApi = {
       "arda::FArdaProviderFramebufferCreateInfo"
     ],
     "sourceLine": 57
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-7fde7436",
-    "name": "IArdaProviderCommandList",
-    "qualifiedName": "arda::IArdaProviderCommandList",
-    "kind": "class",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "class IArdaProviderCommandList",
-    "summary": "Defines i arda provider command list in the public backend and RHI contract.",
-    "details": "Defines i arda provider command list in the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda"
-    ],
-    "sourceLine": 15
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-queryextension-0b075c5b",
-    "name": "QueryExtension",
-    "qualifiedName": "arda::IArdaProviderCommandList::QueryExtension",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual void* QueryExtension(const char* ExtensionId) noexcept",
-    "summary": "Query an optional provider command-list extension interface by its stable string ID.",
-    "details": "Query an optional provider command-list extension interface by its stable string ID.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 23
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-queryextension-bb72b929",
-    "name": "QueryExtension",
-    "qualifiedName": "arda::IArdaProviderCommandList::QueryExtension",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual const void* QueryExtension(const char* ExtensionId) const noexcept",
-    "summary": "Performs query extension through the public backend and RHI contract.",
-    "details": "Performs query extension through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 29
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-isopen-597c4b7e",
-    "name": "IsOpen",
-    "qualifiedName": "arda::IArdaProviderCommandList::IsOpen",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual bool IsOpen() const noexcept",
-    "summary": "Native recording state, queried before external compute transitions are emitted.",
-    "details": "Native recording state, queried before external compute transitions are emitted.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 40
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-iardaprovidercommandlist-81ab89a4",
-    "name": "~IArdaProviderCommandList",
-    "qualifiedName": "arda::IArdaProviderCommandList::~IArdaProviderCommandList",
-    "kind": "destructor",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual ~IArdaProviderCommandList() = default",
-    "summary": "Destroys the backend and RHI object after dependent work is released.",
-    "details": "Destroys the backend and RHI object after dependent work is released. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 45
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-open-e5e24c05",
-    "name": "Open",
-    "qualifiedName": "arda::IArdaProviderCommandList::Open",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus Open() = 0",
-    "summary": "Performs open through the public backend and RHI contract.",
-    "details": "Performs open through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 46
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-close-0e037725",
-    "name": "Close",
-    "qualifiedName": "arda::IArdaProviderCommandList::Close",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus Close() = 0",
-    "summary": "Performs close through the public backend and RHI contract.",
-    "details": "Performs close through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 47
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-reset-2e249e40",
-    "name": "Reset",
-    "qualifiedName": "arda::IArdaProviderCommandList::Reset",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus Reset() = 0",
-    "summary": "Performs reset through the public backend and RHI contract.",
-    "details": "Performs reset through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 48
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-writebuffer-ccf06a89",
-    "name": "WriteBuffer",
-    "qualifiedName": "arda::IArdaProviderCommandList::WriteBuffer",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus WriteBuffer(const FArdaProviderObjectRef& Buffer, const FArdaRHIBufferDesc& Desc, const void* Data, size_t Size, uint64_t Offset) = 0",
-    "summary": "Performs write buffer through the public backend and RHI contract.",
-    "details": "Performs write buffer through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 54
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-copybuffer-1bb372e1",
-    "name": "CopyBuffer",
-    "qualifiedName": "arda::IArdaProviderCommandList::CopyBuffer",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus CopyBuffer(const FArdaProviderObjectRef& Destination, uint64_t DestinationOffset, const FArdaProviderObjectRef& Source, uint64_t SourceOffset, uint64_t Size) = 0",
-    "summary": "Performs copy buffer through the public backend and RHI contract.",
-    "details": "Performs copy buffer through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 59
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-copytexture-6183ffe0",
-    "name": "CopyTexture",
-    "qualifiedName": "arda::IArdaProviderCommandList::CopyTexture",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus CopyTexture(const FArdaProviderObjectRef& Destination, const FArdaRHITextureDesc& DestinationDesc, const FArdaRHITextureSlice& DestinationSlice, const FArdaProviderObjectRef& Source, const FArdaRHITextureDesc& SourceDesc, const FArdaRHITextureSlice& SourceSlice, const FArdaRHITextureCopyExtent& Extent) = 0",
-    "summary": "Performs copy texture through the public backend and RHI contract.",
-    "details": "Performs copy texture through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 64
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-copybuffertotexture-1266cedf",
-    "name": "CopyBufferToTexture",
-    "qualifiedName": "arda::IArdaProviderCommandList::CopyBufferToTexture",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus CopyBufferToTexture(const FArdaProviderObjectRef&, const FArdaRHITextureDesc&, const FArdaRHITextureSlice&, const FArdaProviderObjectRef&, const FArdaRHIBufferDesc&, const FArdaRHITextureBufferLayout&, const FArdaRHITextureCopyExtent&)",
-    "summary": "Optional pitched GPU buffer-to-texture copy; unsupported providers reject explicitly.",
-    "details": "Optional pitched GPU buffer-to-texture copy; unsupported providers reject explicitly.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 73
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-copytexturetobuffer-3ca1662c",
-    "name": "CopyTextureToBuffer",
-    "qualifiedName": "arda::IArdaProviderCommandList::CopyTextureToBuffer",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus CopyTextureToBuffer(const FArdaProviderObjectRef&, const FArdaRHIBufferDesc&, const FArdaRHITextureBufferLayout&, const FArdaProviderObjectRef&, const FArdaRHITextureDesc&, const FArdaRHITextureSlice&, const FArdaRHITextureCopyExtent&)",
-    "summary": "Optional pitched GPU texture-to-buffer copy; unsupported providers reject explicitly.",
-    "details": "Optional pitched GPU texture-to-buffer copy; unsupported providers reject explicitly.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 86
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-resolvetexture-cdef4cc0",
-    "name": "ResolveTexture",
-    "qualifiedName": "arda::IArdaProviderCommandList::ResolveTexture",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus ResolveTexture(const FArdaProviderObjectRef& Destination, const FArdaRHITextureDesc& DestinationDesc, const FArdaRHITextureSlice& DestinationSlice, const FArdaProviderObjectRef& Source, const FArdaRHITextureDesc& SourceDesc, const FArdaRHITextureSlice& SourceSlice, const FArdaRHITextureCopyExtent& Extent) = 0",
-    "summary": "Performs resolve texture through the public backend and RHI contract.",
-    "details": "Performs resolve texture through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 98
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-copytexturetostaging-b9a50ac4",
-    "name": "CopyTextureToStaging",
-    "qualifiedName": "arda::IArdaProviderCommandList::CopyTextureToStaging",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus CopyTextureToStaging(const FArdaProviderObjectRef& Destination, const FArdaRHIStagingTextureDesc& DestinationDesc, const FArdaRHITextureSlice& DestinationSlice, const FArdaProviderObjectRef& Source, const FArdaRHITextureDesc& SourceDesc, const FArdaRHITextureSlice& SourceSlice, const FArdaRHITextureCopyExtent& Extent) = 0",
-    "summary": "Performs copy texture to staging through the public backend and RHI contract.",
-    "details": "Performs copy texture to staging through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 105
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-copytexturefromstaging-62b4cfd8",
-    "name": "CopyTextureFromStaging",
-    "qualifiedName": "arda::IArdaProviderCommandList::CopyTextureFromStaging",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus CopyTextureFromStaging(const FArdaProviderObjectRef& Destination, const FArdaRHITextureDesc& DestinationDesc, const FArdaRHITextureSlice& DestinationSlice, const FArdaProviderObjectRef& Source, const FArdaRHIStagingTextureDesc& SourceDesc, const FArdaRHITextureSlice& SourceSlice, const FArdaRHITextureCopyExtent& Extent) = 0",
-    "summary": "Performs copy texture from staging through the public backend and RHI contract.",
-    "details": "Performs copy texture from staging through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 112
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-cleartexture-26189f38",
-    "name": "ClearTexture",
-    "qualifiedName": "arda::IArdaProviderCommandList::ClearTexture",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus ClearTexture(const FArdaProviderObjectRef& Texture, const FArdaRHITextureDesc& Desc, const FArdaRHITextureSubresourceRange& Range, const FArdaRHIColor& Color) = 0",
-    "summary": "Performs clear texture through the public backend and RHI contract.",
-    "details": "Performs clear texture through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 124
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-cleartextureuint-07f8a5de",
-    "name": "ClearTextureUInt",
-    "qualifiedName": "arda::IArdaProviderCommandList::ClearTextureUInt",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus ClearTextureUInt(const FArdaProviderObjectRef& Texture, const FArdaRHITextureDesc& Desc, const FArdaRHITextureSubresourceRange& Range, uint32_t Value) = 0",
-    "summary": "Performs clear texture u int through the public backend and RHI contract.",
-    "details": "Performs clear texture u int through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 128
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-clearbufferuint-5ddc1492",
-    "name": "ClearBufferUInt",
-    "qualifiedName": "arda::IArdaProviderCommandList::ClearBufferUInt",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus ClearBufferUInt(const FArdaProviderObjectRef& Buffer, const FArdaRHIBufferDesc& Desc, uint32_t Value) = 0",
-    "summary": "Performs clear buffer u int through the public backend and RHI contract.",
-    "details": "Performs clear buffer u int through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 132
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-cleardepthstenciltexture-98fe5162",
-    "name": "ClearDepthStencilTexture",
-    "qualifiedName": "arda::IArdaProviderCommandList::ClearDepthStencilTexture",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus ClearDepthStencilTexture(const FArdaProviderObjectRef& Texture, const FArdaRHITextureDesc& Desc, const FArdaRHITextureSubresourceRange& Range, bool bClearDepth, float Depth, bool bClearStencil, uint8_t Stencil) = 0",
-    "summary": "Performs clear depth stencil texture through the public backend and RHI contract.",
-    "details": "Performs clear depth stencil texture through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 135
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-settexturestate-b3c476a7",
-    "name": "SetTextureState",
-    "qualifiedName": "arda::IArdaProviderCommandList::SetTextureState",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus SetTextureState(const FArdaProviderObjectRef& Texture, const FArdaRHITextureDesc& Desc, const FArdaRHITextureSubresourceRange& Range, EArdaRHIResourceState State) = 0",
-    "summary": "Performs set texture state through the public backend and RHI contract.",
-    "details": "Performs set texture state through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 147
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-setbufferstate-f1d3ec89",
-    "name": "SetBufferState",
-    "qualifiedName": "arda::IArdaProviderCommandList::SetBufferState",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus SetBufferState(const FArdaProviderObjectRef& Buffer, const FArdaRHIBufferDesc& Desc, EArdaRHIResourceState State) = 0",
-    "summary": "Performs set buffer state through the public backend and RHI contract.",
-    "details": "Performs set buffer state through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 151
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-transitiontexture-cc71d603",
-    "name": "TransitionTexture",
-    "qualifiedName": "arda::IArdaProviderCommandList::TransitionTexture",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus TransitionTexture(const FArdaProviderObjectRef& Texture, const FArdaRHITextureDesc& Desc, const FArdaRHITextureTransitionDesc& Transition) = 0",
-    "summary": "Performs transition texture through the public backend and RHI contract.",
-    "details": "Performs transition texture through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 154
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-transitionbuffer-93fe2421",
-    "name": "TransitionBuffer",
-    "qualifiedName": "arda::IArdaProviderCommandList::TransitionBuffer",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus TransitionBuffer(const FArdaProviderObjectRef& Buffer, const FArdaRHIBufferDesc& Desc, const FArdaRHIBufferTransitionDesc& Transition) = 0",
-    "summary": "Performs transition buffer through the public backend and RHI contract.",
-    "details": "Performs transition buffer through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 157
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-setautomaticbarriers-b9f107c5",
-    "name": "SetAutomaticBarriers",
-    "qualifiedName": "arda::IArdaProviderCommandList::SetAutomaticBarriers",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual void SetAutomaticBarriers(bool bEnabled) = 0",
-    "summary": "Performs set automatic barriers through the public backend and RHI contract.",
-    "details": "Performs set automatic barriers through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 160
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-begintrackingtexturestate-8b2f15e0",
-    "name": "BeginTrackingTextureState",
-    "qualifiedName": "arda::IArdaProviderCommandList::BeginTrackingTextureState",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus BeginTrackingTextureState(const FArdaProviderObjectRef& Texture, const FArdaRHITextureDesc& Desc, const FArdaRHITextureSubresourceRange& Range, EArdaRHIResourceState State) = 0",
-    "summary": "Performs begin tracking texture state through the public backend and RHI contract.",
-    "details": "Performs begin tracking texture state through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 161
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-begintrackingbufferstate-051d4ef5",
-    "name": "BeginTrackingBufferState",
-    "qualifiedName": "arda::IArdaProviderCommandList::BeginTrackingBufferState",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus BeginTrackingBufferState(const FArdaProviderObjectRef& Buffer, const FArdaRHIBufferDesc& Desc, EArdaRHIResourceState State) = 0",
-    "summary": "Performs begin tracking buffer state through the public backend and RHI contract.",
-    "details": "Performs begin tracking buffer state through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 165
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-querytexturestate-4c44fe01",
-    "name": "QueryTextureState",
-    "qualifiedName": "arda::IArdaProviderCommandList::QueryTextureState",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHINativeResourceState> QueryTextureState( const FArdaProviderObjectRef& Texture, const FArdaRHITextureDesc& Desc, const FArdaRHITextureSubresourceRange& Range) const = 0",
-    "summary": "Performs query texture state through the public backend and RHI contract.",
-    "details": "Performs query texture state through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 168
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-querybufferstate-155dc9d3",
-    "name": "QueryBufferState",
-    "qualifiedName": "arda::IArdaProviderCommandList::QueryBufferState",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHINativeResourceState> QueryBufferState( const FArdaProviderObjectRef& Buffer, const FArdaRHIBufferDesc& Desc) const = 0",
-    "summary": "Performs query buffer state through the public backend and RHI contract.",
-    "details": "Performs query buffer state through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 172
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-setuavbarriersfortexture-76e55fcd",
-    "name": "SetUAVBarriersForTexture",
-    "qualifiedName": "arda::IArdaProviderCommandList::SetUAVBarriersForTexture",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus SetUAVBarriersForTexture(const FArdaProviderObjectRef& Texture, bool bEnabled) = 0",
-    "summary": "Performs set u a v barriers for texture through the public backend and RHI contract.",
-    "details": "Performs set u a v barriers for texture through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 175
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-setuavbarriersforbuffer-554c049e",
-    "name": "SetUAVBarriersForBuffer",
-    "qualifiedName": "arda::IArdaProviderCommandList::SetUAVBarriersForBuffer",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus SetUAVBarriersForBuffer(const FArdaProviderObjectRef& Buffer, bool bEnabled) = 0",
-    "summary": "Performs set u a v barriers for buffer through the public backend and RHI contract.",
-    "details": "Performs set u a v barriers for buffer through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 176
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-commitbarriers-f4b21963",
-    "name": "CommitBarriers",
-    "qualifiedName": "arda::IArdaProviderCommandList::CommitBarriers",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual void CommitBarriers() = 0",
-    "summary": "Performs commit barriers through the public backend and RHI contract.",
-    "details": "Performs commit barriers through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 177
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-aliasingbarrier-6dbf2ee2",
-    "name": "AliasingBarrier",
-    "qualifiedName": "arda::IArdaProviderCommandList::AliasingBarrier",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus AliasingBarrier(const FArdaProviderObjectRef& ResourceBefore, const FArdaProviderObjectRef& ResourceAfter) = 0",
-    "summary": "Performs aliasing barrier through the public backend and RHI contract.",
-    "details": "Performs aliasing barrier through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 178
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-setgraphicsstate-fe28c75d",
-    "name": "SetGraphicsState",
-    "qualifiedName": "arda::IArdaProviderCommandList::SetGraphicsState",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus SetGraphicsState(const FArdaProviderGraphicsState& State) = 0",
-    "summary": "Performs set graphics state through the public backend and RHI contract.",
-    "details": "Performs set graphics state through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 185
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-setcomputestate-68b37f8f",
-    "name": "SetComputeState",
-    "qualifiedName": "arda::IArdaProviderCommandList::SetComputeState",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus SetComputeState(const FArdaProviderComputeState& State) = 0",
-    "summary": "Performs set compute state through the public backend and RHI contract.",
-    "details": "Performs set compute state through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 186
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-setmeshletstate-043661aa",
-    "name": "SetMeshletState",
-    "qualifiedName": "arda::IArdaProviderCommandList::SetMeshletState",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus SetMeshletState(const FArdaProviderMeshletState&)",
-    "summary": "Performs set meshlet state through the public backend and RHI contract.",
-    "details": "Performs set meshlet state through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 188
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-setraytracingstate-282fc8eb",
-    "name": "SetRayTracingState",
-    "qualifiedName": "arda::IArdaProviderCommandList::SetRayTracingState",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus SetRayTracingState(const FArdaProviderRayTracingState&)",
-    "summary": "Performs set ray tracing state through the public backend and RHI contract.",
-    "details": "Performs set ray tracing state through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 194
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-setpushconstants-adfbd702",
-    "name": "SetPushConstants",
-    "qualifiedName": "arda::IArdaProviderCommandList::SetPushConstants",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual void SetPushConstants(const void* Data, size_t Size) = 0",
-    "summary": "Performs set push constants through the public backend and RHI contract.",
-    "details": "Performs set push constants through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 200
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-draw-043e9e72",
-    "name": "Draw",
-    "qualifiedName": "arda::IArdaProviderCommandList::Draw",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual void Draw(const FArdaRHIDrawArguments& Arguments) = 0",
-    "summary": "Performs draw through the public backend and RHI contract.",
-    "details": "Performs draw through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 206
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-drawindexed-e2a661d1",
-    "name": "DrawIndexed",
-    "qualifiedName": "arda::IArdaProviderCommandList::DrawIndexed",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual void DrawIndexed(const FArdaRHIDrawArguments& Arguments) = 0",
-    "summary": "Performs draw indexed through the public backend and RHI contract.",
-    "details": "Performs draw indexed through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 207
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-drawindirect-47188b93",
-    "name": "DrawIndirect",
-    "qualifiedName": "arda::IArdaProviderCommandList::DrawIndirect",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus DrawIndirect(const FArdaProviderObjectRef& Arguments, uint64_t Offset, uint32_t DrawCount, uint32_t Stride) = 0",
-    "summary": "Performs draw indirect through the public backend and RHI contract.",
-    "details": "Performs draw indirect through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 208
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-drawindexedindirect-f17803e2",
-    "name": "DrawIndexedIndirect",
-    "qualifiedName": "arda::IArdaProviderCommandList::DrawIndexedIndirect",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus DrawIndexedIndirect(const FArdaProviderObjectRef& Arguments, uint64_t Offset, uint32_t DrawCount, uint32_t Stride) = 0",
-    "summary": "Performs draw indexed indirect through the public backend and RHI contract.",
-    "details": "Performs draw indexed indirect through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 212
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-dispatch-609f38d1",
-    "name": "Dispatch",
-    "qualifiedName": "arda::IArdaProviderCommandList::Dispatch",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual void Dispatch(uint32_t GroupsX, uint32_t GroupsY, uint32_t GroupsZ) = 0",
-    "summary": "Performs dispatch through the public backend and RHI contract.",
-    "details": "Performs dispatch through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 216
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-dispatchindirect-6e2b0ba2",
-    "name": "DispatchIndirect",
-    "qualifiedName": "arda::IArdaProviderCommandList::DispatchIndirect",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus DispatchIndirect(const FArdaProviderObjectRef& Arguments, uint64_t Offset) = 0",
-    "summary": "Performs dispatch indirect through the public backend and RHI contract.",
-    "details": "Performs dispatch indirect through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 217
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-dispatchmesh-b701f055",
-    "name": "DispatchMesh",
-    "qualifiedName": "arda::IArdaProviderCommandList::DispatchMesh",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus DispatchMesh(uint32_t, uint32_t, uint32_t)",
-    "summary": "Performs dispatch mesh through the public backend and RHI contract.",
-    "details": "Performs dispatch mesh through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 219
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-dispatchrays-9efe03e3",
-    "name": "DispatchRays",
-    "qualifiedName": "arda::IArdaProviderCommandList::DispatchRays",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus DispatchRays(uint32_t, uint32_t, uint32_t)",
-    "summary": "Performs dispatch rays through the public backend and RHI contract.",
-    "details": "Performs dispatch rays through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 225
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-dispatchraysindirect-50d34e2b",
-    "name": "DispatchRaysIndirect",
-    "qualifiedName": "arda::IArdaProviderCommandList::DispatchRaysIndirect",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus DispatchRaysIndirect(const FArdaProviderObjectRef&, uint64_t)",
-    "summary": "Performs dispatch rays indirect through the public backend and RHI contract.",
-    "details": "Performs dispatch rays indirect through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 231
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-dispatchworkgraph-cc5bf34f",
-    "name": "DispatchWorkGraph",
-    "qualifiedName": "arda::IArdaProviderCommandList::DispatchWorkGraph",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus DispatchWorkGraph(const FArdaProviderObjectRef&, const void*, uint32_t, uint32_t, const eastl::vector<FArdaProviderObjectRef>&)",
-    "summary": "Performs dispatch work graph through the public backend and RHI contract.",
-    "details": "Performs dispatch work graph through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 237
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-clearsamplerfeedbacktexture-02a1248d",
-    "name": "ClearSamplerFeedbackTexture",
-    "qualifiedName": "arda::IArdaProviderCommandList::ClearSamplerFeedbackTexture",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus ClearSamplerFeedbackTexture(const FArdaProviderObjectRef&)",
-    "summary": "Performs clear sampler feedback texture through the public backend and RHI contract.",
-    "details": "Performs clear sampler feedback texture through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 251
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-decodesamplerfeedbacktexture-fbfacf7c",
-    "name": "DecodeSamplerFeedbackTexture",
-    "qualifiedName": "arda::IArdaProviderCommandList::DecodeSamplerFeedbackTexture",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus DecodeSamplerFeedbackTexture(const FArdaProviderObjectRef&, const FArdaRHITextureDesc&, const FArdaProviderObjectRef&, EArdaRHIFormat)",
-    "summary": "Performs decode sampler feedback texture through the public backend and RHI contract.",
-    "details": "Performs decode sampler feedback texture through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 257
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-setsamplerfeedbacktexturestate-9b3b7264",
-    "name": "SetSamplerFeedbackTextureState",
-    "qualifiedName": "arda::IArdaProviderCommandList::SetSamplerFeedbackTextureState",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus SetSamplerFeedbackTextureState(const FArdaProviderObjectRef&, EArdaRHIResourceState)",
-    "summary": "Performs set sampler feedback texture state through the public backend and RHI contract.",
-    "details": "Performs set sampler feedback texture state through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 266
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-querysamplerfeedbacktexturestate-6c65792d",
-    "name": "QuerySamplerFeedbackTextureState",
-    "qualifiedName": "arda::IArdaProviderCommandList::QuerySamplerFeedbackTextureState",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHINativeResourceState> QuerySamplerFeedbackTextureState( const FArdaProviderObjectRef&) const",
-    "summary": "Performs query sampler feedback texture state through the public backend and RHI contract.",
-    "details": "Performs query sampler feedback texture state through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 272
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-setaccelstructstate-8218c076",
-    "name": "SetAccelStructState",
-    "qualifiedName": "arda::IArdaProviderCommandList::SetAccelStructState",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus SetAccelStructState(const FArdaProviderObjectRef&, EArdaRHIResourceState)",
-    "summary": "Performs set accel struct state through the public backend and RHI contract.",
-    "details": "Performs set accel struct state through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 284
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-queryaccelstructstate-687e7875",
-    "name": "QueryAccelStructState",
-    "qualifiedName": "arda::IArdaProviderCommandList::QueryAccelStructState",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHINativeResourceState> QueryAccelStructState( const FArdaProviderObjectRef&) const",
-    "summary": "Performs query accel struct state through the public backend and RHI contract.",
-    "details": "Performs query accel struct state through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 290
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-buildbottomlevelaccelstruct-80213f7a",
-    "name": "BuildBottomLevelAccelStruct",
-    "qualifiedName": "arda::IArdaProviderCommandList::BuildBottomLevelAccelStruct",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus BuildBottomLevelAccelStruct(const FArdaProviderObjectRef&, const eastl::vector<FArdaProviderRayTracingGeometry>&, EArdaRHIAccelStructBuildFlags)",
-    "summary": "Performs build bottom level accel struct through the public backend and RHI contract.",
-    "details": "Performs build bottom level accel struct through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 298
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-buildtoplevelaccelstruct-a7aa734d",
-    "name": "BuildTopLevelAccelStruct",
-    "qualifiedName": "arda::IArdaProviderCommandList::BuildTopLevelAccelStruct",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus BuildTopLevelAccelStruct(const FArdaProviderObjectRef&, const eastl::vector<FArdaProviderRayTracingInstance>&, EArdaRHIAccelStructBuildFlags)",
-    "summary": "Performs build top level accel struct through the public backend and RHI contract.",
-    "details": "Performs build top level accel struct through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 306
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-buildtoplevelaccelstructfrombuffer-7f8701ed",
-    "name": "BuildTopLevelAccelStructFromBuffer",
-    "qualifiedName": "arda::IArdaProviderCommandList::BuildTopLevelAccelStructFromBuffer",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus BuildTopLevelAccelStructFromBuffer(const FArdaProviderObjectRef&, const FArdaProviderObjectRef&, uint64_t, size_t, EArdaRHIAccelStructBuildFlags)",
-    "summary": "Performs build top level accel struct from buffer through the public backend and RHI contract.",
-    "details": "Performs build top level accel struct from buffer through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 314
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-copyaccelstruct-9c9e8cae",
-    "name": "CopyAccelStruct",
-    "qualifiedName": "arda::IArdaProviderCommandList::CopyAccelStruct",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus CopyAccelStruct(const FArdaProviderObjectRef&, const FArdaProviderObjectRef&)",
-    "summary": "Native same-kind acceleration-structure clone; facade validates source state and capacity.",
-    "details": "Native same-kind acceleration-structure clone; facade validates source state and capacity.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 325
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-compactaccelstruct-c5a4ef63",
-    "name": "CompactAccelStruct",
-    "qualifiedName": "arda::IArdaProviderCommandList::CompactAccelStruct",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus CompactAccelStruct(const FArdaProviderObjectRef&, const FArdaProviderObjectRef&)",
-    "summary": "Performs compact accel struct through the public backend and RHI contract.",
-    "details": "Performs compact accel struct through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 331
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-buildopacitymicromap-cb028c89",
-    "name": "BuildOpacityMicromap",
-    "qualifiedName": "arda::IArdaProviderCommandList::BuildOpacityMicromap",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus BuildOpacityMicromap(const FArdaProviderObjectRef&)",
-    "summary": "Performs build opacity micromap through the public backend and RHI contract.",
-    "details": "Performs build opacity micromap through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 341
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-compactopacitymicromap-8abbf77f",
-    "name": "CompactOpacityMicromap",
-    "qualifiedName": "arda::IArdaProviderCommandList::CompactOpacityMicromap",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus CompactOpacityMicromap(const FArdaProviderObjectRef&, const FArdaProviderObjectRef&)",
-    "summary": "Performs compact opacity micromap through the public backend and RHI contract.",
-    "details": "Performs compact opacity micromap through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 347
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-queryopacitymicromapstate-d7fe6c93",
-    "name": "QueryOpacityMicromapState",
-    "qualifiedName": "arda::IArdaProviderCommandList::QueryOpacityMicromapState",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHINativeResourceState> QueryOpacityMicromapState( const FArdaProviderObjectRef&) const",
-    "summary": "Performs query opacity micromap state through the public backend and RHI contract.",
-    "details": "Performs query opacity micromap state through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 353
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-begintimerquery-fba1e0bd",
-    "name": "BeginTimerQuery",
-    "qualifiedName": "arda::IArdaProviderCommandList::BeginTimerQuery",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus BeginTimerQuery(const FArdaProviderObjectRef&)",
-    "summary": "Records the start timestamp for a provider timer query.",
-    "details": "Records the start timestamp for a provider timer query.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 366
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-endtimerquery-18c57ffc",
-    "name": "EndTimerQuery",
-    "qualifiedName": "arda::IArdaProviderCommandList::EndTimerQuery",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus EndTimerQuery(const FArdaProviderObjectRef&)",
-    "summary": "Records the end timestamp and result resolve for a timer query.",
-    "details": "Records the end timestamp and result resolve for a timer query.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 373
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-beginmarker-874c6f50",
-    "name": "BeginMarker",
-    "qualifiedName": "arda::IArdaProviderCommandList::BeginMarker",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual void BeginMarker(const char* Name) = 0",
-    "summary": "Performs begin marker through the public backend and RHI contract.",
-    "details": "Performs begin marker through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 383
-  },
-  {
-    "id": "api-arda-iardaprovidercommandlist-endmarker-22a2e56f",
-    "name": "EndMarker",
-    "qualifiedName": "arda::IArdaProviderCommandList::EndMarker",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual void EndMarker() = 0",
-    "summary": "Performs end marker through the public backend and RHI contract.",
-    "details": "Performs end marker through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderCommandList.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaProviderCommandList"
-    ],
-    "sourceLine": 384
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-034a7e6a",
-    "name": "IArdaRHIProviderDevice",
-    "qualifiedName": "arda::IArdaRHIProviderDevice",
-    "kind": "class",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "class IArdaRHIProviderDevice",
-    "summary": "Defines i arda r h i provider device in the public backend and RHI contract.",
-    "details": "Defines i arda r h i provider device in the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda"
-    ],
-    "sourceLine": 24
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-checkcomputepipelineextension-466a34c8",
-    "name": "CheckComputePipelineExtension",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CheckComputePipelineExtension",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus CheckComputePipelineExtension(const FArdaRHIComputePipelineExtension&) const",
-    "summary": "Qualify a nonempty compute pipeline extension against the selected driver and device.",
-    "details": "Qualify a nonempty compute pipeline extension against the selected driver and device.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 32
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-checkcomputepipelineextensionavailability-f6db69c1",
-    "name": "CheckComputePipelineExtensionAvailability",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CheckComputePipelineExtensionAvailability",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus CheckComputePipelineExtensionAvailability(const char*) const",
-    "summary": "Qualify an extension against the selected driver and device without shader arguments.",
-    "details": "Qualify an extension against the selected driver and device without shader arguments.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 38
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-queryextension-3a0752a1",
-    "name": "QueryExtension",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::QueryExtension",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual void* QueryExtension(const char* ExtensionId) noexcept",
-    "summary": "Query an optional provider device extension interface by its stable string ID.",
-    "details": "Query an optional provider device extension interface by its stable string ID.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 44
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-queryextension-46558cbb",
-    "name": "QueryExtension",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::QueryExtension",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual const void* QueryExtension(const char* ExtensionId) const noexcept",
-    "summary": "Performs query extension through the public backend and RHI contract.",
-    "details": "Performs query extension through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 50
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-validateexternalcomputetexture-1fbd32b5",
-    "name": "ValidateExternalComputeTexture",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::ValidateExternalComputeTexture",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaRHIStatus ValidateExternalComputeTexture(const FArdaRHITextureDesc&) const",
-    "summary": "Validate an external native-compute interop texture descriptor before allocation.",
-    "details": "Validate an external native-compute interop texture descriptor before allocation.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 57
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-validateexternalcomputebuffer-2f828515",
-    "name": "ValidateExternalComputeBuffer",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::ValidateExternalComputeBuffer",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaRHIStatus ValidateExternalComputeBuffer(const FArdaRHIBufferDesc&) const",
-    "summary": "Validate an external native-compute interop buffer descriptor before allocation.",
-    "details": "Validate an external native-compute interop buffer descriptor before allocation.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 64
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-iardarhiproviderdevice-068316f7",
-    "name": "~IArdaRHIProviderDevice",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::~IArdaRHIProviderDevice",
-    "kind": "destructor",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual ~IArdaRHIProviderDevice() = default",
-    "summary": "Destroys the backend and RHI object after dependent work is released.",
-    "details": "Destroys the backend and RHI object after dependent work is released. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 70
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-capturediagnosticsnapshot-eaa8b418",
-    "name": "CaptureDiagnosticSnapshot",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CaptureDiagnosticSnapshot",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHIDiagnosticSnapshot> CaptureDiagnosticSnapshot() const",
-    "summary": "Captures bounded native diagnostics without GPU submission or waits.",
-    "details": "Captures bounded native diagnostics without GPU submission or waits.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 73
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-getcapabilities-4011ea43",
-    "name": "GetCapabilities",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::GetCapabilities",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual const FArdaRHICapabilities& GetCapabilities() const noexcept = 0",
-    "summary": "Performs get capabilities through the public backend and RHI contract.",
-    "details": "Performs get capabilities through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 78
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-queryformatsupport-625f21c0",
-    "name": "QueryFormatSupport",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::QueryFormatSupport",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaRHIFormatSupport QueryFormatSupport(EArdaRHIFormat) const noexcept",
-    "summary": "Queries independent native format facts; unknown/unsupported formats return an empty report.",
-    "details": "Queries independent native format facts; unknown/unsupported formats return an empty report.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 81
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-gettextureimporttypename-080f70cd",
-    "name": "GetTextureImportTypeName",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::GetTextureImportTypeName",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual const char* GetTextureImportTypeName() const noexcept = 0",
-    "summary": "Performs get texture import type name through the public backend and RHI contract.",
-    "details": "Performs get texture import type name through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 86
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-getbufferimporttypename-352637e3",
-    "name": "GetBufferImportTypeName",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::GetBufferImportTypeName",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual const char* GetBufferImportTypeName() const noexcept = 0",
-    "summary": "Performs get buffer import type name through the public backend and RHI contract.",
-    "details": "Performs get buffer import type name through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 87
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createtexture-f10acc28",
-    "name": "CreateTexture",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateTexture",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateTexture(const FArdaRHITextureDesc& Desc) = 0",
-    "summary": "Performs create texture through the public backend and RHI contract.",
-    "details": "Performs create texture through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 93
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createsamplerfeedbacktexture-4d5e59a4",
-    "name": "CreateSamplerFeedbackTexture",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateSamplerFeedbackTexture",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateSamplerFeedbackTexture(const FArdaProviderObjectRef&, const FArdaRHITextureDesc&, const FArdaRHISamplerFeedbackTextureDesc&)",
-    "summary": "Performs create sampler feedback texture through the public backend and RHI contract.",
-    "details": "Performs create sampler feedback texture through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 95
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createbuffer-71684f5d",
-    "name": "CreateBuffer",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateBuffer",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateBuffer(const FArdaRHIBufferDesc& Desc) = 0",
-    "summary": "Performs create buffer through the public backend and RHI contract.",
-    "details": "Performs create buffer through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 104
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-setbufferallocator-aa2ae13c",
-    "name": "SetBufferAllocator",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::SetBufferAllocator",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "void SetBufferAllocator( eastl::function<FArdaProviderObjectResult(const FArdaRHIBufferDesc&, EArdaRHIQueueType)> Allocator)",
-    "summary": "Installs a weakly captured allocator bridge before resource creation begins. The callback must call the raw CreateBuffer factory on a cache miss, not AllocateBuffer.",
-    "details": "Installs a weakly captured allocator bridge before resource creation begins. The callback must call the raw CreateBuffer factory on a cache miss, not AllocateBuffer.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 113
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-allocatebuffer-35c67482",
-    "name": "AllocateBuffer",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::AllocateBuffer",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] FArdaProviderObjectResult AllocateBuffer(const FArdaRHIBufferDesc& Desc, EArdaRHIQueueType Queue = EArdaRHIQueueType::Graphics)",
-    "summary": "Allocates internal upload, readback and scratch buffers through the device cache. Providers use this entry point internally; CreateBuffer remains the native factory.",
-    "details": "Allocates internal upload, readback and scratch buffers through the device cache. Providers use this entry point internally; CreateBuffer remains the native factory.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 122
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createheap-db511049",
-    "name": "CreateHeap",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateHeap",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateHeap(const FArdaRHIHeapDesc& Desc) = 0",
-    "summary": "Performs create heap through the public backend and RHI contract.",
-    "details": "Performs create heap through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 128
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-canreusebuffer-18ba04f9",
-    "name": "CanReuseBuffer",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CanReuseBuffer",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual bool CanReuseBuffer(const FArdaProviderObjectRef&, const FArdaRHIBufferDesc&) const noexcept",
-    "summary": "Called only for an idle cached object, after all command/submission leases retired. Return true only when actual native state and queue ownership honor a fresh descriptor. This must not submit GPU work or pretend to reset a native resource's state.",
-    "details": "Called only for an idle cached object, after all command/submission leases retired. Return true only when actual native state and queue ownership honor a fresh descriptor. This must not submit GPU work or pretend to reset a native resource's state.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 134
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-canreusebufferforqueue-7c8495f2",
-    "name": "CanReuseBufferForQueue",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CanReuseBufferForQueue",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual bool CanReuseBufferForQueue(const FArdaProviderObjectRef& Object, const FArdaRHIBufferDesc& Desc, EArdaRHIQueueType Queue) const noexcept",
-    "summary": "Tests idle buffer state and ownership for internal work on the requested queue. Non-graphics queues opt out until the provider implements their ownership rules.",
-    "details": "Tests idle buffer state and ownership for internal work on the requested queue. Non-graphics queues opt out until the provider implements their ownership rules.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 143
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-canreusetexture-2d123463",
-    "name": "CanReuseTexture",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CanReuseTexture",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual bool CanReuseTexture(const FArdaProviderObjectRef&, const FArdaRHITextureDesc&) const noexcept",
-    "summary": "Tests native image state and ownership before an idle object is leased again. Providers without an explicit state-safe reuse implementation opt out by default.",
-    "details": "Tests native image state and ownership before an idle object is leased again. Providers without an explicit state-safe reuse implementation opt out by default.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 153
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-querytexturememoryrequirements-8ca6d8dd",
-    "name": "QueryTextureMemoryRequirements",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::QueryTextureMemoryRequirements",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHIMemoryRequirements> QueryTextureMemoryRequirements( const FArdaRHITextureDesc&)",
-    "summary": "Queries exact descriptor requirements without allocating or binding GPU memory.",
-    "details": "Queries exact descriptor requirements without allocating or binding GPU memory.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 164
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-querybuffermemoryrequirements-e87e31a6",
-    "name": "QueryBufferMemoryRequirements",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::QueryBufferMemoryRequirements",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHIMemoryRequirements> QueryBufferMemoryRequirements( const FArdaRHIBufferDesc&)",
-    "summary": "Queries exact descriptor requirements without allocating or binding GPU memory.",
-    "details": "Queries exact descriptor requirements without allocating or binding GPU memory.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 173
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-gettexturememoryrequirements-ed014bd7",
-    "name": "GetTextureMemoryRequirements",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::GetTextureMemoryRequirements",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHIMemoryRequirements> GetTextureMemoryRequirements( const FArdaProviderObjectRef& Texture, const FArdaRHITextureDesc& Desc) = 0",
-    "summary": "Performs get texture memory requirements through the public backend and RHI contract.",
-    "details": "Performs get texture memory requirements through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 181
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-getbuffermemoryrequirements-2f9ecaf1",
-    "name": "GetBufferMemoryRequirements",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::GetBufferMemoryRequirements",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHIMemoryRequirements> GetBufferMemoryRequirements( const FArdaProviderObjectRef& Buffer, const FArdaRHIBufferDesc& Desc) = 0",
-    "summary": "Performs get buffer memory requirements through the public backend and RHI contract.",
-    "details": "Performs get buffer memory requirements through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 184
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-bindtexturememory-d4472ff4",
-    "name": "BindTextureMemory",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::BindTextureMemory",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus BindTextureMemory(const FArdaProviderObjectRef& Texture, const FArdaRHITextureDesc& Desc, const FArdaProviderObjectRef& Heap, uint64_t Offset) = 0",
-    "summary": "Performs bind texture memory through the public backend and RHI contract.",
-    "details": "Performs bind texture memory through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 187
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-bindbuffermemory-9d0e7b7a",
-    "name": "BindBufferMemory",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::BindBufferMemory",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus BindBufferMemory(const FArdaProviderObjectRef& Buffer, const FArdaRHIBufferDesc& Desc, const FArdaProviderObjectRef& Heap, uint64_t Offset) = 0",
-    "summary": "Performs bind buffer memory through the public backend and RHI contract.",
-    "details": "Performs bind buffer memory through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 191
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-gettexturetiling-402e11c3",
-    "name": "GetTextureTiling",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::GetTextureTiling",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHITextureTiling> GetTextureTiling(const FArdaProviderObjectRef&)",
-    "summary": "Performs get texture tiling through the public backend and RHI contract.",
-    "details": "Performs get texture tiling through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 200
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-updatetexturetilemappings-39576639",
-    "name": "UpdateTextureTileMappings",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::UpdateTextureTileMappings",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus UpdateTextureTileMappings(const FArdaProviderObjectRef&, const eastl::vector<FArdaProviderTextureTileMapping>&, EArdaRHIQueueType)",
-    "summary": "Performs update texture tile mappings through the public backend and RHI contract.",
-    "details": "Performs update texture tile mappings through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 207
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-updatebuffertilemappings-b37d4166",
-    "name": "UpdateBufferTileMappings",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::UpdateBufferTileMappings",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus UpdateBufferTileMappings(const FArdaProviderObjectRef&, const eastl::vector<FArdaProviderBufferTileMapping>&, EArdaRHIQueueType)",
-    "summary": "Performs update buffer tile mappings through the public backend and RHI contract.",
-    "details": "Performs update buffer tile mappings through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 215
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-commitreservedresource-6977a80a",
-    "name": "CommitReservedResource",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CommitReservedResource",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus CommitReservedResource(const FArdaProviderObjectRef&, bool, uint64_t, EArdaRHIQueueType)",
-    "summary": "Performs commit reserved resource through the public backend and RHI contract.",
-    "details": "Performs commit reserved resource through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 223
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-querystreamingbudget-763ebaa3",
-    "name": "QueryStreamingBudget",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::QueryStreamingBudget",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHIStreamingBudget> QueryStreamingBudget(bool) const",
-    "summary": "Performs query streaming budget through the public backend and RHI contract.",
-    "details": "Performs query streaming budget through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 229
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-setstreamingbudgetreservation-837664de",
-    "name": "SetStreamingBudgetReservation",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::SetStreamingBudgetReservation",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus SetStreamingBudgetReservation(uint64_t, bool)",
-    "summary": "Performs set streaming budget reservation through the public backend and RHI contract.",
-    "details": "Performs set streaming budget reservation through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 236
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createstagingtexture-cbb98b08",
-    "name": "CreateStagingTexture",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateStagingTexture",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateStagingTexture( const FArdaRHIStagingTextureDesc& Desc) = 0",
-    "summary": "Performs create staging texture through the public backend and RHI contract.",
-    "details": "Performs create staging texture through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 246
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-mapstagingtexture-cb128204",
-    "name": "MapStagingTexture",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::MapStagingTexture",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHIStagingTextureMapping> MapStagingTexture( const FArdaProviderObjectRef& Texture, const FArdaRHITextureSlice& Slice, EArdaRHICpuAccess Access) = 0",
-    "summary": "Performs map staging texture through the public backend and RHI contract.",
-    "details": "Performs map staging texture through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 248
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-unmapstagingtexture-5961467b",
-    "name": "UnmapStagingTexture",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::UnmapStagingTexture",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus UnmapStagingTexture(const FArdaProviderObjectRef& Texture) = 0",
-    "summary": "Performs unmap staging texture through the public backend and RHI contract.",
-    "details": "Performs unmap staging texture through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 252
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-mapbuffer-035769d6",
-    "name": "MapBuffer",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::MapBuffer",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<void*> MapBuffer(const FArdaProviderObjectRef& Buffer, uint64_t Offset, size_t Size) = 0",
-    "summary": "Maps a host-visible native buffer range.",
-    "details": "Maps a host-visible native buffer range.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 255
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-unmapbuffer-12b707a2",
-    "name": "UnmapBuffer",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::UnmapBuffer",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual void UnmapBuffer(const FArdaProviderObjectRef& Buffer) noexcept = 0",
-    "summary": "Unmaps a native buffer previously returned by MapBuffer.",
-    "details": "Unmaps a native buffer previously returned by MapBuffer.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 260
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-importtexture-9e523ca7",
-    "name": "ImportTexture",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::ImportTexture",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult ImportTexture(const FArdaRHINativeTextureImportDesc& Desc) = 0",
-    "summary": "Performs import texture through the public backend and RHI contract.",
-    "details": "Performs import texture through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 266
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-importbuffer-b3317e2d",
-    "name": "ImportBuffer",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::ImportBuffer",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult ImportBuffer(const FArdaRHINativeBufferImportDesc& Desc) = 0",
-    "summary": "Performs import buffer through the public backend and RHI contract.",
-    "details": "Performs import buffer through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 267
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createsampler-91f56a5c",
-    "name": "CreateSampler",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateSampler",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateSampler(const FArdaRHISamplerDesc& Desc) = 0",
-    "summary": "Performs create sampler through the public backend and RHI contract.",
-    "details": "Performs create sampler through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 273
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createshader-5580799e",
-    "name": "CreateShader",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateShader",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateShader(const FArdaRHIShaderDesc& Desc) = 0",
-    "summary": "Performs create shader through the public backend and RHI contract.",
-    "details": "Performs create shader through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 274
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createbindinglayout-ee2fec4e",
-    "name": "CreateBindingLayout",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateBindingLayout",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateBindingLayout(const FArdaRHIBindingLayoutDesc& Desc) = 0",
-    "summary": "Performs create binding layout through the public backend and RHI contract.",
-    "details": "Performs create binding layout through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 275
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createbindlesslayout-70c7eb56",
-    "name": "CreateBindlessLayout",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateBindlessLayout",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateBindlessLayout(const FArdaRHIBindlessLayoutDesc&, const FArdaRHIBindingLayoutDesc& NativeDesc)",
-    "summary": "Performs create bindless layout through the public backend and RHI contract.",
-    "details": "Performs create bindless layout through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 277
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createbindingset-cb593977",
-    "name": "CreateBindingSet",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateBindingSet",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateBindingSet(const FArdaRHIBindingSetDesc& Desc, const FArdaProviderObjectRef& Layout, const eastl::vector<FArdaProviderBinding>& Bindings) = 0",
-    "summary": "Performs create binding set through the public backend and RHI contract.",
-    "details": "Performs create binding set through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 283
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createframebuffer-2026842e",
-    "name": "CreateFramebuffer",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateFramebuffer",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateFramebuffer( const FArdaProviderFramebufferCreateInfo& Info) = 0",
-    "summary": "Performs create framebuffer through the public backend and RHI contract.",
-    "details": "Performs create framebuffer through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 291
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-creategraphicspipeline-7cd5f9ae",
-    "name": "CreateGraphicsPipeline",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateGraphicsPipeline",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateGraphicsPipeline( const FArdaProviderGraphicsPipelineCreateInfo& Info) = 0",
-    "summary": "Performs create graphics pipeline through the public backend and RHI contract.",
-    "details": "Performs create graphics pipeline through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 293
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createcomputepipeline-a86255ea",
-    "name": "CreateComputePipeline",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateComputePipeline",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateComputePipeline( const FArdaProviderComputePipelineCreateInfo& Info) = 0",
-    "summary": "Performs create compute pipeline through the public backend and RHI contract.",
-    "details": "Performs create compute pipeline through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 295
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createmeshletpipeline-8fa2c684",
-    "name": "CreateMeshletPipeline",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateMeshletPipeline",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateMeshletPipeline( const FArdaProviderMeshletPipelineCreateInfo&)",
-    "summary": "Performs create meshlet pipeline through the public backend and RHI contract.",
-    "details": "Performs create meshlet pipeline through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 298
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createraytracingpipeline-ba644131",
-    "name": "CreateRayTracingPipeline",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateRayTracingPipeline",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateRayTracingPipeline( const FArdaProviderRayTracingPipelineCreateInfo&)",
-    "summary": "Performs create ray tracing pipeline through the public backend and RHI contract.",
-    "details": "Performs create ray tracing pipeline through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 306
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createworkgraphpipeline-4f2ce182",
-    "name": "CreateWorkGraphPipeline",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateWorkGraphPipeline",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateWorkGraphPipeline( const FArdaProviderWorkGraphPipelineCreateInfo&)",
-    "summary": "Performs create work graph pipeline through the public backend and RHI contract.",
-    "details": "Performs create work graph pipeline through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 314
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createshadertable-e5393f8f",
-    "name": "CreateShaderTable",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateShaderTable",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateShaderTable(const FArdaProviderObjectRef&, const FArdaRHIShaderTableDesc&)",
-    "summary": "Performs create shader table through the public backend and RHI contract.",
-    "details": "Performs create shader table through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 326
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-getaccelstructbuildmemoryrequirements-e3dd5007",
-    "name": "GetAccelStructBuildMemoryRequirements",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::GetAccelStructBuildMemoryRequirements",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<FArdaRHIAccelStructMemoryRequirements> GetAccelStructBuildMemoryRequirements(const FArdaRHIAccelStructDesc&, const eastl::vector<FArdaProviderRayTracingGeometry>&)",
-    "summary": "Performs get accel struct build memory requirements through the public backend and RHI contract.",
-    "details": "Performs get accel struct build memory requirements through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 339
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createaccelstruct-d5e0a515",
-    "name": "CreateAccelStruct",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateAccelStruct",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateAccelStruct(const FArdaRHIAccelStructDesc&, const FArdaRHIAccelStructMemoryRequirements&)",
-    "summary": "Performs create accel struct through the public backend and RHI contract.",
-    "details": "Performs create accel struct through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 347
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-getaccelstructcompactedsize-7fa4e1ad",
-    "name": "GetAccelStructCompactedSize",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::GetAccelStructCompactedSize",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<uint64_t> GetAccelStructCompactedSize(const FArdaProviderObjectRef&)",
-    "summary": "Performs get accel struct compacted size through the public backend and RHI contract.",
-    "details": "Performs get accel struct compacted size through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 355
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-getaccelstructdeviceaddress-0b7e50f8",
-    "name": "GetAccelStructDeviceAddress",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::GetAccelStructDeviceAddress",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual uint64_t GetAccelStructDeviceAddress(const FArdaProviderObjectRef&) const noexcept",
-    "summary": "Performs get accel struct device address through the public backend and RHI contract.",
-    "details": "Performs get accel struct device address through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 362
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createopacitymicromap-da8da857",
-    "name": "CreateOpacityMicromap",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateOpacityMicromap",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateOpacityMicromap(const FArdaRHIOpacityMicromapDesc&, const FArdaProviderObjectRef&, const FArdaProviderObjectRef&)",
-    "summary": "Performs create opacity micromap through the public backend and RHI contract.",
-    "details": "Performs create opacity micromap through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 371
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-getopacitymicromapcompactedsize-e4dc1e7a",
-    "name": "GetOpacityMicromapCompactedSize",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::GetOpacityMicromapCompactedSize",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<uint64_t> GetOpacityMicromapCompactedSize(const FArdaProviderObjectRef&)",
-    "summary": "Performs get opacity micromap compacted size through the public backend and RHI contract.",
-    "details": "Performs get opacity micromap compacted size through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 380
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-getopacitymicromapdeviceaddress-c2051c67",
-    "name": "GetOpacityMicromapDeviceAddress",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::GetOpacityMicromapDeviceAddress",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual uint64_t GetOpacityMicromapDeviceAddress(const FArdaProviderObjectRef&) const noexcept",
-    "summary": "Performs get opacity micromap device address through the public backend and RHI contract.",
-    "details": "Performs get opacity micromap device address through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 387
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-setshadertablerecord-f3474709",
-    "name": "SetShaderTableRecord",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::SetShaderTableRecord",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus SetShaderTableRecord(const FArdaProviderObjectRef&, const FArdaRHIShaderTableRecordDesc&, const FArdaProviderObjectRef&, const FArdaProviderObjectRef&)",
-    "summary": "Performs set shader table record through the public backend and RHI contract.",
-    "details": "Performs set shader table record through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 396
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-commitshadertable-3f7946ea",
-    "name": "CommitShaderTable",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CommitShaderTable",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus CommitShaderTable(const FArdaProviderObjectRef&)",
-    "summary": "Performs commit shader table through the public backend and RHI contract.",
-    "details": "Performs commit shader table through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 405
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createeventquery-6b9d63f3",
-    "name": "CreateEventQuery",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateEventQuery",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateEventQuery()",
-    "summary": "Creates a native queue-completion event query.",
-    "details": "Creates a native queue-completion event query.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 416
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createtimerquery-209be9cb",
-    "name": "CreateTimerQuery",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateTimerQuery",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateTimerQuery()",
-    "summary": "Creates a native timestamp query pair.",
-    "details": "Creates a native timestamp query pair.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 424
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-creategpufence-acabc8b8",
-    "name": "CreateGpuFence",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateGpuFence",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderObjectResult CreateGpuFence()",
-    "summary": "Creates a native GPU queue fence.",
-    "details": "Creates a native GPU queue fence.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 432
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-signaleventquery-abcaf536",
-    "name": "SignalEventQuery",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::SignalEventQuery",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus SignalEventQuery(const FArdaProviderObjectRef&, EArdaRHIQueueType)",
-    "summary": "Inserts an event marker after all prior work on the queue.",
-    "details": "Inserts an event marker after all prior work on the queue.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 440
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-polleventquery-963c049f",
-    "name": "PollEventQuery",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::PollEventQuery",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<bool> PollEventQuery(const FArdaProviderObjectRef&)",
-    "summary": "Tests whether the native event marker has completed.",
-    "details": "Tests whether the native event marker has completed.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 447
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-waiteventquery-af7859f5",
-    "name": "WaitEventQuery",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::WaitEventQuery",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus WaitEventQuery(const FArdaProviderObjectRef&)",
-    "summary": "Waits for the native event marker without idling unrelated queues.",
-    "details": "Waits for the native event marker without idling unrelated queues.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 455
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-reseteventquery-f62057d8",
-    "name": "ResetEventQuery",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::ResetEventQuery",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus ResetEventQuery(const FArdaProviderObjectRef&)",
-    "summary": "Rearms a completed native event query.",
-    "details": "Rearms a completed native event query.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 462
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-polltimerquery-625263a7",
-    "name": "PollTimerQuery",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::PollTimerQuery",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<bool> PollTimerQuery(const FArdaProviderObjectRef&)",
-    "summary": "Tests whether both native timer timestamps are available.",
-    "details": "Tests whether both native timer timestamps are available.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 469
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-gettimerqueryseconds-cbed7fa8",
-    "name": "GetTimerQuerySeconds",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::GetTimerQuerySeconds",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<float> GetTimerQuerySeconds(const FArdaProviderObjectRef&)",
-    "summary": "Returns the elapsed native timestamp interval in seconds.",
-    "details": "Returns the elapsed native timestamp interval in seconds.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 477
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-resettimerquery-94d2d31f",
-    "name": "ResetTimerQuery",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::ResetTimerQuery",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus ResetTimerQuery(const FArdaProviderObjectRef&)",
-    "summary": "Rearms a completed native timer query.",
-    "details": "Rearms a completed native timer query.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 485
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-signalgpufence-155e105d",
-    "name": "SignalGpuFence",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::SignalGpuFence",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus SignalGpuFence(const FArdaProviderObjectRef&, EArdaRHIQueueType)",
-    "summary": "Inserts a native fence signal after all prior work on the queue.",
-    "details": "Inserts a native fence signal after all prior work on the queue.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 492
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-pollgpufence-655e8b4a",
-    "name": "PollGpuFence",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::PollGpuFence",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<bool> PollGpuFence(const FArdaProviderObjectRef&)",
-    "summary": "Tests whether the native GPU fence has completed.",
-    "details": "Tests whether the native GPU fence has completed.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 499
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-waitgpufence-098c8c8c",
-    "name": "WaitGpuFence",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::WaitGpuFence",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus WaitGpuFence(const FArdaProviderObjectRef&)",
-    "summary": "Waits for the native GPU fence without idling unrelated queues.",
-    "details": "Waits for the native GPU fence without idling unrelated queues.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 507
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-resetgpufence-d9f663be",
-    "name": "ResetGpuFence",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::ResetGpuFence",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus ResetGpuFence(const FArdaProviderObjectRef&)",
-    "summary": "Rearms a completed native GPU fence.",
-    "details": "Rearms a completed native GPU fence.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 514
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-createcommandlist-de5f50a0",
-    "name": "CreateCommandList",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::CreateCommandList",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<eastl::unique_ptr<IArdaProviderCommandList>> CreateCommandList( EArdaRHIQueueType Queue, bool bImmediate) = 0",
-    "summary": "Performs create command list through the public backend and RHI contract.",
-    "details": "Performs create command list through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 524
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-executecommandlist-d6b83372",
-    "name": "ExecuteCommandList",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::ExecuteCommandList",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<uint64_t> ExecuteCommandList(IArdaProviderCommandList& CommandList, EArdaRHIQueueType Queue) = 0",
-    "summary": "Performs execute command list through the public backend and RHI contract.",
-    "details": "Performs execute command list through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 527
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-queuewait-b756438c",
-    "name": "QueueWait",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::QueueWait",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus QueueWait(EArdaRHIQueueType WaitQueue, EArdaRHIQueueType ExecutionQueue, uint64_t Submission)",
-    "summary": "Adds a GPU-side dependency on a previously signaled submission.",
-    "details": "Adds a GPU-side dependency on a previously signaled submission.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 531
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-waitforsubmission-9db274b6",
-    "name": "WaitForSubmission",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::WaitForSubmission",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus WaitForSubmission(uint64_t Submission)",
-    "summary": "Waits only for the requested submission when the API supports it.",
-    "details": "Waits only for the requested submission when the API supports it.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 541
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-waitforidle-78975f4f",
-    "name": "WaitForIdle",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::WaitForIdle",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual FArdaRHIStatus WaitForIdle() = 0",
-    "summary": "Performs wait for idle through the public backend and RHI contract.",
-    "details": "Performs wait for idle through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 547
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-pollsubmission-92ffdb62",
-    "name": "PollSubmission",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::PollSubmission",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual TArdaRHIResult<bool> PollSubmission(uint64_t Submission)",
-    "summary": "Nonblocking completion check; tokens must originate from this provider device.",
-    "details": "Nonblocking completion check; tokens must originate from this provider device.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 550
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-rungarbagecollection-dd1b5149",
-    "name": "RunGarbageCollection",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::RunGarbageCollection",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual void RunGarbageCollection() = 0",
-    "summary": "Performs run garbage collection through the public backend and RHI contract.",
-    "details": "Performs run garbage collection through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 560
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-getlifetimestats-c16f47f3",
-    "name": "GetLifetimeStats",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::GetLifetimeStats",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "[[nodiscard]] virtual FArdaProviderLifetimeStats GetLifetimeStats() const noexcept",
-    "summary": "Performs get lifetime stats through the public backend and RHI contract.",
-    "details": "Performs get lifetime stats through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 562
-  },
-  {
-    "id": "api-arda-iardarhiproviderdevice-flushpipelinecache-d03d5cb1",
-    "name": "FlushPipelineCache",
-    "qualifiedName": "arda::IArdaRHIProviderDevice::FlushPipelineCache",
-    "kind": "method",
-    "component": "rhi-device",
-    "page": "api-reference.html",
-    "signature": "virtual void FlushPipelineCache() noexcept = 0",
-    "summary": "Performs flush pipeline cache through the public backend and RHI contract.",
-    "details": "Performs flush pipeline cache through the public backend and RHI contract. The signature is generated from the current public header.",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
-    "params": [],
-    "returns": "See the declared result and status contract.",
-    "ownership": "Owning handles retain their object; pointer and reference parameters are borrowed unless stated otherwise.",
-    "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
-    "threading": "Calls follow the synchronization rules of the owning provider device or command list.",
-    "related": [
-      "arda::IArdaRHIProviderDevice"
-    ],
-    "sourceLine": 567
   },
   {
     "id": "api-arda-eardacomputeaccess-6348bfa6",
@@ -60569,87 +61317,51 @@ window.ArdaBackendApi = {
     "component": "rhi-device"
   },
   {
-    "id": "api-arda-backend-registerbackendmodule-4cba8a9b",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-    "sourceLine": 143,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-unregisterbackendmodule-d8db4f5f",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-    "sourceLine": 150,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-findbackendmodule-0923a14b",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-    "sourceLine": 157,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-finddefaultbackendmodule-4efff03e",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-    "sourceLine": 160,
-    "component": "backend-modules"
-  },
-  {
     "id": "api-arda-backend-resolveshadertarget",
     "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-    "sourceLine": 163,
+    "sourceLine": 138,
     "component": "backend-modules"
   },
   {
     "id": "api-arda-backend-resolvedefaultshadertarget",
     "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-    "sourceLine": 166,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-enumeratebackendmodules-d128b5cd",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-    "sourceLine": 169,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-getactivebackendmodule-8a76939c",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-    "sourceLine": 172,
+    "sourceLine": 141,
     "component": "backend-modules"
   },
   {
     "id": "api-arda-backend-registerexternaldeviceprovider-5cccafb9",
     "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-    "sourceLine": 185,
+    "sourceLine": 157,
     "component": "rhi-device"
   },
   {
     "id": "api-arda-backend-unregisterexternaldeviceprovider-e66c81c0",
     "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-    "sourceLine": 192,
+    "sourceLine": 164,
     "component": "rhi-device"
   },
   {
     "id": "api-arda-backend-getexternaldeviceprovider-abb17321",
     "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-    "sourceLine": 199,
+    "sourceLine": 171,
     "component": "rhi-device"
   },
   {
     "id": "api-arda-backend-registerexternalresourceprovider-e32dc182",
     "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-    "sourceLine": 211,
+    "sourceLine": 183,
     "component": "rhi-device"
   },
   {
     "id": "api-arda-backend-unregisterexternalresourceprovider-bd34fad8",
     "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-    "sourceLine": 218,
+    "sourceLine": 190,
     "component": "rhi-device"
   },
   {
     "id": "api-arda-backend-getexternalresourceprovider-91d349a4",
     "source": "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h",
-    "sourceLine": 226,
+    "sourceLine": 198,
     "component": "rhi-device"
   },
   {
@@ -61717,25 +62429,25 @@ window.ArdaBackendApi = {
   {
     "id": "api-arda-rhi-tardarhiresult-3000786e",
     "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Config/ArdaRHIStatus.h",
-    "sourceLine": 66,
+    "sourceLine": 78,
     "component": "rhi-types"
   },
   {
     "id": "api-arda-rhi-tardarhiresult-mvalue-77f9d133",
     "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Config/ArdaRHIStatus.h",
-    "sourceLine": 69,
+    "sourceLine": 81,
     "component": "rhi-types"
   },
   {
     "id": "api-arda-rhi-tardarhiresult-mstatus-41140437",
     "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Config/ArdaRHIStatus.h",
-    "sourceLine": 71,
+    "sourceLine": 83,
     "component": "rhi-types"
   },
   {
     "id": "api-arda-rhi-tardarhiresult-operator-bool-ec6bca8b",
     "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Config/ArdaRHIStatus.h",
-    "sourceLine": 77,
+    "sourceLine": 89,
     "component": "rhi-types"
   },
   {
@@ -64248,108 +64960,6 @@ window.ArdaBackendApi = {
     "ownership": "Pipeline handles retain program and backing allocation; submitted work retains initialization storage until GPU retirement.",
     "errors": "Failures and unsupported operations use the declared FArdaRHIStatus or TArdaRHIResult contract.",
     "threading": "Externally synchronize host submission; each cross-queue reuse is ordered by a GPU fence."
-  },
-  {
-    "id": "api-arda-backend-ardabackendproviderinterfaceversion-acd31b06",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "sourceLine": 28,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-fardabackendmoduledescriptor-76f21395",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "sourceLine": 31,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-fardabackendmoduledescriptor-minterfaceversion-64419727",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "sourceLine": 34,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-fardabackendmoduledescriptor-mname-b1319a30",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "sourceLine": 36,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-fardabackendmoduledescriptor-mdisplayname-04843750",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "sourceLine": 38,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-fardabackendmoduledescriptor-mshaderbinaryformat-66e500e4",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "sourceLine": 40,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-fardabackendmoduledescriptor-mshaderartifactextension-8f5f59a6",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "sourceLine": 42,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-module-descriptor-compiler-identity",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "sourceLine": 44,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-fardabackendmoduledescriptor-mbsupportsowneddevice-6df12066",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "sourceLine": 46,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-fardabackendmoduledescriptor-mbsupportsexternaldevice-e097a41e",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "sourceLine": 48,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-fardabackendmoduledescriptor-mpriority-d9486d6e",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "sourceLine": 50,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-iardabackendmodule-83673c0b",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "sourceLine": 120,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-iardabackendmodule-iardabackendmodule-355fd5bd",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "sourceLine": 124,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-iardabackendmodule-getdescriptor-bb85fcb3",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "sourceLine": 127,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-iardabackendmodule-createdevice-2e7ce7b5",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "sourceLine": 144,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-iardabackendmodule-configureshadercompileinvocation-09c421ed",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "sourceLine": 162,
-    "component": "backend-modules"
-  },
-  {
-    "id": "api-arda-backend-iardabackendmodule-invokeshadercompiler-4838d52d",
-    "source": "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
-    "sourceLine": 173,
-    "component": "backend-modules"
   },
   {
     "id": "api-arda-backend-iardaexternaldeviceprovider-f1c0d75e",

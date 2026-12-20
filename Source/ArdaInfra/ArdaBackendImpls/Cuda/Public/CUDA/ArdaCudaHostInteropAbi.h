@@ -176,6 +176,9 @@ namespace arda
 		    size_t OutErrorCapacity) = nullptr;
 	};
 
+	/** Returns the process-lifetime C-ABI CUDA host interop table for "arda.interop.cuda.v1". */
+	[[nodiscard]] const FArdaCudaHostInteropApiV1* GetArdaCudaHostInteropApi() noexcept;
+
 	/** Ensures the process-wide "arda.interop.cuda.v1" host interop table is registered with ArdaBackend. */
 	void EnsureArdaCudaHostInteropRegistered();
 }

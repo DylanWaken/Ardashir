@@ -25,13 +25,9 @@ endif()
 option(ARDASHIR_BUILD_PIXEL_SORT "Build the Windows pixel-sort graph example" ${_ardashir_pixel_sort_default})
 set(ARDASHIR_CUDA_INCLUDE_DIR "" CACHE PATH "CUDA 12.0 or newer include directory (CiG capture requires 13.3+); public RHI headers do not require it")
 option(ARDASHIR_BACKEND_VULKAN
-    "Link the native Vulkan 1.4 ArdaBackend module" ON)
+    "Build the dynamic Vulkan 1.4 Graphics Runtime Extension" ON)
 option(ARDASHIR_BACKEND_D3D12
-    "Link the native Direct3D 12 ArdaBackend module on Windows" ON)
-set(ARDASHIR_BACKEND_MODULE_TARGETS "" CACHE STRING
-    "Additional semicolon-separated CMake backend library targets")
-set(ARDASHIR_BACKEND_REGISTRATION_FUNCTIONS "" CACHE STRING
-    "Additional arda registration function names supplied by linked modules")
+    "Build the dynamic Direct3D 12 Graphics Runtime Extension on Windows" ON)
 list(PREPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/Cmake")
 include(Platform)
 include(Dependencies)

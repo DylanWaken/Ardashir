@@ -290,8 +290,8 @@ apply. Operations must declare every accessed RHI resource; compiled kernels mus
 also provide correct geometry. Validation does not prove memory safety or library
 algorithm compatibility.</p>
 <p>Build providers and consumers against the same
-<a href="api-reference.html#api-arda-backend-ardabackendproviderinterfaceversion-acd31b06">provider interface version</a>.
-<code>IArdaProviderCommandList::DispatchCuda</code> accepts a nonempty ordered operation batch
+<a href="api-reference.html#api-arda-ardagraphicsruntimerhiinterfaceversion-77b66258">graphics runtime RHI interface version</a>.
+<code>IArdaCudaCommandListExtension::DispatchCuda</code> accepts a nonempty ordered operation batch
 against one binding table. Each entry contains exactly one compiled entry or external
 call. It must process all operations in one batch or report
 <code>Unsupported</code>; it must not execute only the first entry. Public <code>DispatchCuda</code> and

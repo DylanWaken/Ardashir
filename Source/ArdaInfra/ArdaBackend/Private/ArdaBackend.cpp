@@ -9,24 +9,15 @@
 
 namespace arda
 {
-#define ARDA_LINKED_BACKEND(Function) [[nodiscard]] bool Function();
-#include "ArdaLinkedBackendRegistrations.inl"
-#undef ARDA_LINKED_BACKEND
-
 	namespace
 	{
 		struct FArdaOwnedBackendDevice
 		{
-			// Members are destroyed in reverse order: release the RHI facade before its runtime.
-			eastl::unique_ptr<IArdaBackendRuntime> mRuntime;
+			// Members are destroyed in reverse order: release the RHI facade, then its device context,
+			// and finally any dynamically loaded graphics runtime library lifetime token.
+			eastl::shared_ptr<const void> mLibraryLifetime;
+			eastl::unique_ptr<IArdaGraphicsRuntimeDeviceContext> mContext;
 			FArdaBackendDeviceReg mPublic;
-		};
-
-		// The descriptor is immutable while registered. Store a snapshot so lookup never calls host code under a lock.
-		struct FArdaRegisteredBackendModule
-		{
-			FArdaBackendModuleDescriptor mDescriptor;
-			IArdaBackendModule* mModule;
 		};
 
 		struct FArdaBackendState
@@ -38,12 +29,9 @@ namespace arda
 			eastl::string mError;
 			EArdaInitializeResult mInitializeResult = EArdaInitializeResult::Unavailable;
 
-			// Device snapshots and registry lookup must remain available inside provider callbacks.
+			// Device snapshots must remain available inside provider callbacks.
 			std::mutex mRegistryMutex;
-			std::once_flag mLinkedRegistration;
-			eastl::vector<FArdaRegisteredBackendModule> mModules;
-			IArdaBackendModule* mModuleInUse = nullptr;
-			IArdaBackendModule* mActiveModule = nullptr;
+			eastl::shared_ptr<IArdaGraphicsRuntimeExtension> mActiveRuntime;
 			eastl::vector<FArdaOwnedBackendDevice> mDevices;
 			FArdaResourceProviderRegistry mResourceProviders;
 		};
@@ -54,67 +42,13 @@ namespace arda
 			return State;
 		}
 
-		void RegisterLinkedBackendModules()
+		eastl::shared_ptr<IArdaGraphicsRuntimeExtension> ResolveGraphicsRuntime(const char* RuntimeId)
 		{
-			std::call_once(BackendState().mLinkedRegistration,
-			    []
-			    {
-#define ARDA_LINKED_BACKEND(Function) (void)Function();
-#include "ArdaLinkedBackendRegistrations.inl"
-#undef ARDA_LINKED_BACKEND
-			    });
+			auto& Registry = GetArdaGraphicsRuntimeRegistry();
+			return (RuntimeId && *RuntimeId) ? Registry.FindRuntime(RuntimeId) : Registry.FindDefaultRuntime();
 		}
 
-		const FArdaRegisteredBackendModule* FindModuleLocked(const FArdaBackendState& State, const char* Name)
-		{
-			const FArdaRegisteredBackendModule* Best = nullptr;
-			for (const auto& Entry : State.mModules)
-			{
-				if (Name && Entry.mDescriptor.mName == Name)
-				{
-					return &Entry;
-				}
-				if (!Name && (!Best || Entry.mDescriptor.mPriority > Best->mDescriptor.mPriority))
-				{
-					Best = &Entry;
-				}
-			}
-			return Best;
-		}
-
-		// A lifecycle operation holds mLifecycleMutex and borrows one host-owned module.
-		// Pin its registration while calling it without holding the registry lock.
-		class FArdaModuleUse
-		{
-		public:
-			FArdaModuleUse(FArdaBackendState& State, const char* Name)
-			    : mState(State)
-			{
-				RegisterLinkedBackendModules();
-				std::lock_guard<std::mutex> Lock(State.mRegistryMutex);
-				const auto* Entry = FindModuleLocked(State, Name);
-				State.mModuleInUse = Entry ? Entry->mModule : nullptr;
-			}
-
-			~FArdaModuleUse()
-			{
-				std::lock_guard<std::mutex> Lock(mState.mRegistryMutex);
-				mState.mModuleInUse = nullptr;
-			}
-
-			IArdaBackendModule* Get() const
-			{
-				return mState.mModuleInUse;
-			}
-
-			FArdaModuleUse(const FArdaModuleUse&) = delete;
-			FArdaModuleUse& operator=(const FArdaModuleUse&) = delete;
-
-		private:
-			FArdaBackendState& mState;
-		};
-
-		const char* RequestedModuleName(const FArdaBackendState& State, FArdaBackendConfiguration& Configuration)
+		const char* RequestedRuntimeId(const FArdaBackendState& State, FArdaBackendConfiguration& Configuration)
 		{
 			if (!Configuration.mBackendName.empty())
 			{
@@ -132,47 +66,36 @@ namespace arda
 			return nullptr;
 		}
 
-		bool IsDescriptorValid(const FArdaBackendModuleDescriptor& Descriptor)
-		{
-			return Descriptor.mInterfaceVersion == ArdaBackendProviderInterfaceVersion && !Descriptor.mName.empty() &&
-			    !Descriptor.mShaderArtifactExtension.empty() && Descriptor.mShaderArtifactExtension.front() == '.';
-		}
-
-		bool CopyShaderTarget(const FArdaRegisteredBackendModule* Module, FArdaShaderTarget& OutTarget) noexcept
+		bool CopyShaderTarget(const FArdaGraphicsRuntimeDesc& Desc, FArdaShaderTarget& OutTarget) noexcept
 		{
 			OutTarget = {};
-			if (!Module)
-			{
-				return false;
-			}
-			const auto& Descriptor = Module->mDescriptor;
-			OutTarget.mBackendName = Descriptor.mName;
-			OutTarget.mBinaryFormat = Descriptor.mShaderBinaryFormat;
-			OutTarget.mArtifactExtension = Descriptor.mShaderArtifactExtension;
-			OutTarget.mCompilerIdentity = Descriptor.mShaderCompilerIdentity;
+			OutTarget.mBackendName = Desc.mRuntimeId;
+			OutTarget.mBinaryFormat = Desc.mShaderBinaryFormat;
+			OutTarget.mArtifactExtension = Desc.mShaderArtifactExtension;
+			OutTarget.mCompilerIdentity = Desc.mShaderCompilerIdentity;
 			return static_cast<bool>(OutTarget);
 		}
 
 		bool ResolveConfiguration(FArdaBackendState& State,
 		    FArdaBackendConfiguration& Configuration,
-		    IArdaBackendModule* Module,
+		    IArdaGraphicsRuntimeExtension* Runtime,
 		    bool bValidateRuntimeProvider)
 		{
-			if (!Module)
+			if (!Runtime)
 			{
 				State.mError = Configuration.mBackendName.empty()
-				    ? "No linked backend module is registered in this build."
-				    : "The configured backend module is not registered in this build.";
+				    ? "No graphics runtime extension is loaded or registered."
+				    : "The configured graphics runtime extension is not loaded or registered.";
 				return false;
 			}
-			const FArdaBackendModuleDescriptor& ModuleDescriptor = Module->GetDescriptor();
-			Configuration.mBackendName = ModuleDescriptor.mName;
+			const FArdaGraphicsRuntimeDesc& RuntimeDesc = Runtime->GetDesc();
+			Configuration.mBackendName = RuntimeDesc.mRuntimeId;
 			const bool bExternal = Configuration.mDeviceSource == EArdaDeviceSource::ExternalProvider;
-			if ((bExternal && !ModuleDescriptor.mbSupportsExternalDevice) ||
-			    (!bExternal && !ModuleDescriptor.mbSupportsOwnedDevice))
+			if ((bExternal && !RuntimeDesc.mbSupportsExternalDevice) ||
+			    (!bExternal && !RuntimeDesc.mbSupportsOwnedDevice))
 			{
-				State.mError = bExternal ? "The configured backend module cannot adopt external devices."
-				                         : "The configured backend module cannot create an owned device.";
+				State.mError = bExternal ? "The configured graphics runtime cannot adopt external devices."
+				                         : "The configured graphics runtime cannot create an owned device.";
 				return false;
 			}
 			// Validate selection shape before shader compilation or native device creation.
@@ -277,8 +200,8 @@ namespace arda
 				return false;
 			}
 
-			FArdaModuleUse Module(State, RequestedModuleName(State, Configuration));
-			if (!ResolveConfiguration(State, Configuration, Module.Get(), false))
+			auto Runtime = ResolveGraphicsRuntime(RequestedRuntimeId(State, Configuration));
+			if (!ResolveConfiguration(State, Configuration, Runtime.get(), false))
 			{
 				return false;
 			}
@@ -327,7 +250,7 @@ namespace arda
 
 		EArdaInitializeResult CreateConfiguredDevices(FArdaBackendState& State,
 		    const FArdaBackendConfiguration& Configuration,
-		    IArdaBackendModule& Module,
+		    IArdaGraphicsRuntimeExtension& Runtime,
 		    IArdaWindowSurface* WindowSurface,
 		    eastl::vector<FArdaOwnedBackendDevice>& Devices)
 		{
@@ -338,17 +261,19 @@ namespace arda
 			const IArdaExternalDeviceProvider* ExternalProvider =
 			    Configuration.mDeviceSource == EArdaDeviceSource::ExternalProvider ? State.mExternalDeviceProvider
 			                                                                       : nullptr;
+			const auto LibraryLifetime =
+			    GetArdaGraphicsRuntimeRegistry().RetainRuntimeLifetime(Configuration.mBackendName.c_str());
 			Devices.reserve(DeviceCount);
 			for (size_t Index = 0; Index < DeviceCount; ++Index)
 			{
 				const auto& Adapter = Configuration.mAdapters.empty() ? Automatic : Configuration.mAdapters[Index];
-				auto Result = Module.CreateDevice(Configuration,
+				auto Result = Runtime.CreateDevice(Configuration,
 				    Adapter,
 				    Index == Configuration.mDefaultDeviceIndex ? WindowSurface : nullptr,
 				    ExternalProvider);
 				if (!Result)
 				{
-					State.mError = Result.mError.empty() ? "The selected backend module failed to create a device."
+					State.mError = Result.mError.empty() ? "The selected graphics runtime failed to create a device."
 					                                     : eastl::move(Result.mError);
 					return Result.mResult == EArdaInitializeResult::Success ? EArdaInitializeResult::Failure
 					                                                        : Result.mResult;
@@ -360,14 +285,16 @@ namespace arda
 				    Result.mAdapter.mId.mValue.empty() ||
 				    (!Adapter.mValue.empty() && !(Result.mAdapter.mId == Adapter)))
 				{
-					State.mError = "The backend module did not return the requested adapter identity.";
+					State.mError = "The graphics runtime did not return the requested adapter identity.";
 					return EArdaInitializeResult::Failure;
 				}
 				FArdaOwnedBackendDevice Device;
-				Device.mRuntime = eastl::move(Result.mBackendRuntime);
+				Device.mLibraryLifetime = LibraryLifetime;
+				Device.mContext = eastl::move(Result.mContext);
 				Device.mPublic.mAdapter = eastl::move(Result.mAdapter);
 				eastl::string ShaderBinaryFormat;
-				switch (Module.GetDescriptor().mShaderBinaryFormat)
+				const auto& RuntimeDesc = Runtime.GetDesc();
+				switch (RuntimeDesc.mShaderBinaryFormat)
 				{
 				case EArdaShaderBinaryFormat::Dxil:
 					ShaderBinaryFormat = "dxil";
@@ -377,15 +304,16 @@ namespace arda
 					break;
 				case EArdaShaderBinaryFormat::BackendDefined:
 				default:
-					ShaderBinaryFormat = Module.GetDescriptor().mName;
+					ShaderBinaryFormat = RuntimeDesc.mRuntimeId;
 					break;
 				}
-				Device.mPublic.mDevice = CreateArdaRHIDevice(eastl::move(Result.mProviderDevice),
+				Device.mPublic.mDevice = CreateArdaRHIDevice(eastl::move(Result.mDevice),
 				    Configuration.mBackendName,
-				    eastl::move(ShaderBinaryFormat));
+				    eastl::move(ShaderBinaryFormat),
+				    LibraryLifetime);
 				if (!Device.mPublic.mDevice)
 				{
-					State.mError = "The backend module returned an invalid RHI provider device.";
+					State.mError = "The graphics runtime returned an invalid RHI device.";
 					return EArdaInitializeResult::Failure;
 				}
 				NotifyArdaRHIDeviceInitialized(Device.mPublic.mDevice);
@@ -418,8 +346,8 @@ namespace arda
 		try
 		{
 			auto Configuration = State.mConfiguration;
-			FArdaModuleUse Module(State, RequestedModuleName(State, Configuration));
-			if (!ResolveConfiguration(State, Configuration, Module.Get(), true))
+			auto Runtime = ResolveGraphicsRuntime(RequestedRuntimeId(State, Configuration));
+			if (!ResolveConfiguration(State, Configuration, Runtime.get(), true))
 			{
 				return EArdaInitializeResult::Failure;
 			}
@@ -441,7 +369,7 @@ namespace arda
 				return EArdaInitializeResult::Failure;
 			}
 			eastl::vector<FArdaOwnedBackendDevice> Devices;
-			auto Result = CreateConfiguredDevices(State, Configuration, *Module.Get(), Surface, Devices);
+			auto Result = CreateConfiguredDevices(State, Configuration, *Runtime, Surface, Devices);
 			if (Result != EArdaInitializeResult::Success)
 			{
 				return Result;
@@ -449,7 +377,7 @@ namespace arda
 			if (OutSwapChain)
 			{
 				auto& Device = Devices[Configuration.mDefaultDeviceIndex];
-				auto SwapChain = Device.mRuntime->CreateSwapChain(Width, Height, Device.mPublic.mDevice);
+				auto SwapChain = Device.mContext->CreateSwapChain(Width, Height, Device.mPublic.mDevice);
 				if (!SwapChain)
 				{
 					State.mError = eastl::move(SwapChain.mError);
@@ -460,7 +388,7 @@ namespace arda
 			{
 				std::lock_guard<std::mutex> Lock(State.mRegistryMutex);
 				State.mDevices.swap(Devices);
-				State.mActiveModule = Module.Get();
+				State.mActiveRuntime = eastl::move(Runtime);
 			}
 			State.mError.clear();
 			DirectoryUse.mbInitialized = true;
@@ -553,18 +481,15 @@ namespace arda
 			Device.mPublic.mDevice->FlushAndDisablePipelineCachePersistence();
 		}
 		eastl::vector<FArdaOwnedBackendDevice> Devices;
+		eastl::shared_ptr<IArdaGraphicsRuntimeExtension> ActiveRuntime;
 		{
 			std::lock_guard<std::mutex> RegistryLock(State.mRegistryMutex);
 			Devices.swap(State.mDevices);
-			State.mModuleInUse = State.mActiveModule;
-			State.mActiveModule = nullptr;
+			ActiveRuntime.swap(State.mActiveRuntime);
 		}
-		// Retire the device and module together. Provider destructors may query the registry.
+		// Retire devices before dropping the active graphics runtime reference.
 		Devices.clear();
-		{
-			std::lock_guard<std::mutex> RegistryLock(State.mRegistryMutex);
-			State.mModuleInUse = nullptr;
-		}
+		ActiveRuntime.reset();
 		ReleaseShaderDirectoryRegistryAfterShutdown();
 	}
 
@@ -638,14 +563,14 @@ namespace arda
 		auto& State = BackendState();
 		std::lock_guard<std::mutex> Lock(State.mLifecycleMutex);
 		const char* Name = BackendName ? BackendName : State.mConfiguration.mBackendName.c_str();
-		FArdaModuleUse Module(State, *Name ? Name : nullptr);
-		if (!Module.Get())
+		auto Runtime = ResolveGraphicsRuntime(*Name ? Name : nullptr);
+		if (!Runtime)
 		{
 			return {{},
 			    FArdaRHIStatus::Error(EArdaRHIResult::InvalidArgument,
-			        "The requested backend module is not registered.")};
+			        "The requested graphics runtime extension is not registered.")};
 		}
-		return Module.Get()->EnumerateAdapters();
+		return Runtime->EnumerateAdapters();
 	}
 
 	eastl::string GetBackendError()
@@ -660,103 +585,25 @@ namespace arda
 		return "ArdaBackend";
 	}
 
-	bool RegisterBackendModule(IArdaBackendModule& Module)
-	{
-		const FArdaBackendModuleDescriptor& Descriptor = Module.GetDescriptor();
-		if (!IsDescriptorValid(Descriptor))
-		{
-			return false;
-		}
-
-		auto& Registry = BackendState();
-		std::lock_guard<std::mutex> Lock(Registry.mRegistryMutex);
-		auto Position = eastl::lower_bound(Registry.mModules.begin(),
-		    Registry.mModules.end(),
-		    Descriptor.mName,
-		    [](const FArdaRegisteredBackendModule& Entry, const eastl::string& Name)
-		    {
-			    return Entry.mDescriptor.mName < Name;
-		    });
-		if (Position != Registry.mModules.end() && Position->mDescriptor.mName == Descriptor.mName)
-		{
-			return Position->mModule == &Module;
-		}
-		Registry.mModules.insert(Position, FArdaRegisteredBackendModule{Descriptor, &Module});
-		return true;
-	}
-
-	bool UnregisterBackendModule(IArdaBackendModule& Module)
-	{
-		auto& Registry = BackendState();
-		std::lock_guard<std::mutex> Lock(Registry.mRegistryMutex);
-		if (Registry.mActiveModule == &Module || Registry.mModuleInUse == &Module)
-		{
-			return false;
-		}
-		for (auto It = Registry.mModules.begin(); It != Registry.mModules.end(); ++It)
-		{
-			if (It->mModule == &Module)
-			{
-				Registry.mModules.erase(It);
-				return true;
-			}
-		}
-		return true;
-	}
-
-	IArdaBackendModule* FindBackendModule(const char* Name) noexcept
-	{
-		RegisterLinkedBackendModules();
-		auto& State = BackendState();
-		std::lock_guard<std::mutex> Lock(State.mRegistryMutex);
-		const auto* Entry = Name ? FindModuleLocked(State, Name) : nullptr;
-		return Entry ? Entry->mModule : nullptr;
-	}
-
-	IArdaBackendModule* FindDefaultBackendModule() noexcept
-	{
-		RegisterLinkedBackendModules();
-		auto& State = BackendState();
-		std::lock_guard<std::mutex> Lock(State.mRegistryMutex);
-		const auto* Entry = FindModuleLocked(State, nullptr);
-		return Entry ? Entry->mModule : nullptr;
-	}
-
 	bool ResolveShaderTarget(const char* BackendName, FArdaShaderTarget& OutTarget) noexcept
 	{
-		RegisterLinkedBackendModules();
-		auto& State = BackendState();
-		std::lock_guard<std::mutex> Lock(State.mRegistryMutex);
-		return CopyShaderTarget(BackendName ? FindModuleLocked(State, BackendName) : nullptr, OutTarget);
+		OutTarget = {};
+		FArdaGraphicsRuntimeDesc Desc;
+		return GetArdaGraphicsRuntimeRegistry().FindRuntimeDesc(BackendName, Desc) && CopyShaderTarget(Desc, OutTarget);
 	}
 
 	bool ResolveDefaultShaderTarget(FArdaShaderTarget& OutTarget) noexcept
 	{
-		RegisterLinkedBackendModules();
-		auto& State = BackendState();
-		std::lock_guard<std::mutex> Lock(State.mRegistryMutex);
-		return CopyShaderTarget(FindModuleLocked(State, nullptr), OutTarget);
+		OutTarget = {};
+		FArdaGraphicsRuntimeDesc Desc;
+		return GetArdaGraphicsRuntimeRegistry().FindDefaultRuntimeDesc(Desc) && CopyShaderTarget(Desc, OutTarget);
 	}
 
-	eastl::vector<FArdaBackendModuleDescriptor> EnumerateBackendModules()
-	{
-		RegisterLinkedBackendModules();
-		auto& Registry = BackendState();
-		std::lock_guard<std::mutex> Lock(Registry.mRegistryMutex);
-		eastl::vector<FArdaBackendModuleDescriptor> Result;
-		Result.reserve(Registry.mModules.size());
-		for (const auto& Entry : Registry.mModules)
-		{
-			Result.push_back(Entry.mDescriptor);
-		}
-		return Result;
-	}
-
-	const IArdaBackendModule* GetActiveBackendModule() noexcept
+	eastl::shared_ptr<IArdaGraphicsRuntimeExtension> GetActiveGraphicsRuntime() noexcept
 	{
 		auto& State = BackendState();
 		std::lock_guard<std::mutex> Lock(State.mRegistryMutex);
-		return State.mActiveModule;
+		return State.mActiveRuntime;
 	}
 
 	FArdaResourceProviderRegistry& GetResourceProviderRegistry()

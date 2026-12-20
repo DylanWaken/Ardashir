@@ -1,7 +1,7 @@
 #pragma once
 
 #include "RHI/Memory/ArdaGpuAllocator.h"
-#include "RHI/Providers/ArdaRHIProviderDevice.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeDevice.h"
 
 namespace arda
 {
@@ -9,7 +9,7 @@ namespace arda
 	class FArdaGpuAllocator
 	{
 	public:
-		explicit FArdaGpuAllocator(eastl::shared_ptr<IArdaRHIProviderDevice> Provider);
+		explicit FArdaGpuAllocator(eastl::shared_ptr<IArdaGraphicsRuntimeDevice> Provider);
 		~FArdaGpuAllocator();
 		FArdaGpuAllocator(const FArdaGpuAllocator&) = delete;
 		FArdaGpuAllocator& operator=(const FArdaGpuAllocator&) = delete;

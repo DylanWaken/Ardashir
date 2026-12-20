@@ -173,7 +173,7 @@ namespace arda::detail
 		LatchError(Status);
 		if (Status && Arguments.mVertexCount && Arguments.mInstanceCount)
 		{
-			mNative->Draw(Arguments);
+			LatchError(mNative->Draw(Arguments));
 		}
 	}
 
@@ -183,7 +183,7 @@ namespace arda::detail
 		LatchError(Status);
 		if (Status && Arguments.mVertexCount && Arguments.mInstanceCount)
 		{
-			mNative->DrawIndexed(Arguments);
+			LatchError(mNative->DrawIndexed(Arguments));
 		}
 	}
 
@@ -206,7 +206,7 @@ namespace arda::detail
 		}
 		if (X && Y && Z)
 		{
-			mNative->Dispatch(X, Y, Z);
+			LatchError(mNative->Dispatch(X, Y, Z));
 		}
 	}
 

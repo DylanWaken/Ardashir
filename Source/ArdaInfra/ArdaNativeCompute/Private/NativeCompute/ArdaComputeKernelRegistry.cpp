@@ -831,18 +831,19 @@ namespace arda
 	{
 		static FArdaComputeKernelRegistry& Instance = []() -> FArdaComputeKernelRegistry&
 		{
-			static FArdaComputeKernelRegistry Registry;
+			// Intentionally immortal for process lifetime to avoid atexit DLL unload order races.
+			auto* Registry = new FArdaComputeKernelRegistry();
 			const auto ExeDir = GetArdaExecutableDirectory();
 			if (!ExeDir.empty())
 			{
-				Registry.AddSearchDirectory(ExeDir / "ComputeExtensions" / "Kernels");
+				Registry->AddSearchDirectory(ExeDir / "ComputeExtensions" / "Kernels");
 			}
 			for (const auto& EnvDir : GetArdaExtensionEnvDirectories("ARDA_KERNEL_EXTENSION_DIR"))
 			{
-				Registry.AddSearchDirectory(EnvDir);
+				Registry->AddSearchDirectory(EnvDir);
 			}
-			Registry.DiscoverExtensions();
-			return Registry;
+			Registry->DiscoverExtensions();
+			return *Registry;
 		}();
 		return Instance;
 	}

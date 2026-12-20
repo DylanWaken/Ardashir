@@ -210,6 +210,8 @@ if(WIN32 AND ARDASHIR_BACKEND_D3D12)
         if(NOT TARGET "${Target}")
             message(FATAL_ERROR "Cannot deploy Agility SDK for missing target: ${Target}")
         endif()
+        target_sources("${Target}" PRIVATE
+            "${PROJECT_SOURCE_DIR}/Source/ArdaInfra/ArdaBackendImpls/D3D12/ArdaD3D12AgilityExport.cpp")
         add_custom_command(TARGET "${Target}" POST_BUILD
             COMMAND "${CMAKE_COMMAND}" -E make_directory
                 "$<TARGET_FILE_DIR:${Target}>/D3D12"

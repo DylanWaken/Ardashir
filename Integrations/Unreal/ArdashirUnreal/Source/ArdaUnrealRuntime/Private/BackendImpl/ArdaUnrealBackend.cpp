@@ -1,9 +1,7 @@
 #include "BackendImpl/ArdaUnrealBackend.h"
 
 #include "ArdaBackend.h"
-#include "BackendImpl/ArdaUnrealUnsupportedCommands.h"
-#include "BackendImpl/ArdaUnrealUnsupportedDevice.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 #include "RHI/Providers/ArdaExternalDeviceProvider.h"
 
 #if __has_include("CUDA/ArdaCudaProviderCommands.h")
@@ -194,7 +192,7 @@ namespace arda
 			FRHIComputeShader* mShader = nullptr;
 		};
 
-		class FArdaUnrealCommands final : public FArdaUnrealUnsupportedCommands, public IArdaCudaCommandListExtension
+		class FArdaUnrealCommands final : public IArdaGraphicsRuntimeCommandList, public IArdaCudaCommandListExtension
 		{
 		public:
 			explicit FArdaUnrealCommands(uint64 ScopeGeneration,
@@ -454,29 +452,29 @@ namespace arda
 				return {};
 			}
 
-			void Dispatch(uint32_t X, uint32_t Y, uint32_t Z) override
+			FArdaRHIStatus Dispatch(uint32_t X, uint32_t Y, uint32_t Z) override
 			{
 				mStatus = RequireOpen();
 				if (!mStatus)
 				{
-					return;
+					return mStatus;
 				}
 				if (!mShader || X == 0 || Y == 0 || Z == 0)
 				{
 					mStatus = InvalidState("Dispatch requires a compute pipeline and nonzero group counts.");
-					return;
+					return mStatus;
 				}
 				if (mbDeferred)
 				{
 					mOperations.push_back(
 					    [this, X, Y, Z]()
 					    {
-						    Dispatch(X, Y, Z);
-						    return mStatus;
+						    return Dispatch(X, Y, Z);
 					    });
-					return;
+					return {};
 				}
 				GArdaBorrowedList->DispatchComputeShader(X, Y, Z);
+				return {};
 			}
 
 			FArdaRHIStatus CopyBuffer(const FArdaProviderObjectRef& Destination,
@@ -906,7 +904,7 @@ namespace arda
 			eastl::vector<FArdaCudaKernel> mKernels;
 		};
 
-		class FArdaUnrealDevice final : public FArdaUnrealUnsupportedDevice, public IArdaCudaDeviceExtension
+		class FArdaUnrealDevice final : public IArdaGraphicsRuntimeDevice, public IArdaCudaDeviceExtension
 		{
 		public:
 			FArdaUnrealDevice()
@@ -1314,7 +1312,8 @@ namespace arda
 				return {Object, {}};
 			}
 
-			TArdaRHIResult<eastl::unique_ptr<IArdaProviderCommandList>> CreateCommandList(EArdaRHIQueueType Queue,
+			TArdaRHIResult<eastl::unique_ptr<IArdaGraphicsRuntimeCommandList>> CreateCommandList(
+			    EArdaRHIQueueType Queue,
 			    bool bImmediate) override
 			{
 				if (!GArdaBorrowedList || !IsInRenderingThread() || bArdaReplaying)
@@ -1328,7 +1327,7 @@ namespace arda
 				return {eastl::make_unique<FArdaUnrealCommands>(GArdaScopeGeneration, !bImmediate, mCudaInterop), {}};
 			}
 
-			TArdaRHIResult<uint64_t> ExecuteCommandList(IArdaProviderCommandList& CommandList,
+			TArdaRHIResult<uint64_t> ExecuteCommandList(IArdaGraphicsRuntimeCommandList& CommandList,
 			    EArdaRHIQueueType Queue) override
 			{
 				RunGarbageCollection();
@@ -1487,7 +1486,7 @@ namespace arda
 			uint64 mCompletedSubmission = 0;
 		};
 
-		class FArdaUnrealRuntime final : public IArdaBackendRuntime
+		class FArdaUnrealRuntime final : public IArdaGraphicsRuntimeDeviceContext
 		{
 		public:
 			FArdaSwapChainCreateResult CreateSwapChain(uint32_t, uint32_t, FArdaRHIDeviceRef) override
@@ -1518,20 +1517,21 @@ namespace arda
 			}
 		};
 
-		class FArdaUnrealBackend final : public IArdaBackendModule
+		class FArdaUnrealBackend final : public IArdaGraphicsRuntimeExtension
 		{
 		public:
 			FArdaUnrealBackend()
 			{
-				mDescriptor.mName = "unreal-rhi";
+				mDescriptor.mRuntimeId = "unreal-rhi";
 				mDescriptor.mDisplayName = "Unreal Engine RHI";
+				mDescriptor.mDescription = "In-process Unreal Engine RHI adapter.";
 				mDescriptor.mShaderBinaryFormat = EArdaShaderBinaryFormat::BackendDefined;
 				mDescriptor.mShaderArtifactExtension = ".ueshader";
 				mDescriptor.mShaderCompilerIdentity = "unreal-global-shader-map";
 				mDescriptor.mbSupportsExternalDevice = true;
 			}
 
-			const FArdaBackendModuleDescriptor& GetDescriptor() const noexcept override
+			const FArdaGraphicsRuntimeDesc& GetDesc() const noexcept override
 			{
 				return mDescriptor;
 			}
@@ -1541,12 +1541,12 @@ namespace arda
 				return {{}, Unsupported("Unreal selects the physical adapter before Arda initializes.")};
 			}
 
-			FArdaBackendDeviceCreateResult CreateDevice(const FArdaBackendConfiguration& Configuration,
+			FArdaGraphicsRuntimeDeviceCreateResult CreateDevice(const FArdaBackendConfiguration& Configuration,
 			    const FArdaAdapterId&,
 			    IArdaWindowSurface*,
 			    const IArdaExternalDeviceProvider* Provider) override
 			{
-				FArdaBackendDeviceCreateResult Result;
+				FArdaGraphicsRuntimeDeviceCreateResult Result;
 				FArdaExternalDeviceDesc External;
 				if (!GDynamicRHI || Configuration.mDeviceSource != EArdaDeviceSource::ExternalProvider || !Provider ||
 				    !Provider->GetExternalDeviceDesc(External) || External.mDevice.As<FDynamicRHI*>() != GDynamicRHI)
@@ -1564,8 +1564,8 @@ namespace arda
 					    "Unreal's portable RHI does not expose CUDA-in-Graphics capture; use a qualified ContextSwitch host bridge.";
 					return Result;
 				}
-				Result.mProviderDevice = eastl::move(UnrealDevice);
-				Result.mBackendRuntime = eastl::make_unique<FArdaUnrealRuntime>();
+				Result.mDevice = eastl::move(UnrealDevice);
+				Result.mContext = eastl::make_unique<FArdaUnrealRuntime>();
 				Result.mAdapter.mId.mBackendName = "unreal-rhi";
 				Result.mAdapter.mId.mValue = TCHAR_TO_UTF8(*GRHIAdapterName);
 				Result.mAdapter.mName = TCHAR_TO_UTF8(*GRHIAdapterName);
@@ -1582,22 +1582,26 @@ namespace arda
 			}
 
 		private:
-			FArdaBackendModuleDescriptor mDescriptor;
+			FArdaGraphicsRuntimeDesc mDescriptor;
 		};
 
-		FArdaUnrealBackend GArdaBackend;
+		eastl::shared_ptr<FArdaUnrealBackend> GArdaBackend;
 		FArdaUnrealExternalDevice GArdaExternalDevice;
 	}
 
 	bool RegisterUnrealRHIBackend()
 	{
-		if (!RegisterBackendModule(GArdaBackend))
+		if (!GArdaBackend)
+		{
+			GArdaBackend = eastl::make_shared<FArdaUnrealBackend>();
+		}
+		if (!GetArdaGraphicsRuntimeRegistry().RegisterRuntime(GArdaBackend))
 		{
 			return false;
 		}
 		if (!RegisterExternalDeviceProvider(GArdaExternalDevice))
 		{
-			(void)UnregisterBackendModule(GArdaBackend);
+			(void)GetArdaGraphicsRuntimeRegistry().UnregisterRuntime("unreal-rhi");
 			return false;
 		}
 		return true;
@@ -1605,7 +1609,7 @@ namespace arda
 
 	bool SetUnrealCudaInterop(eastl::shared_ptr<IArdaUnrealCudaInterop> Interop)
 	{
-		if (GetActiveBackendModule())
+		if (GetActiveGraphicsRuntime())
 		{
 			return false;
 		}
@@ -1624,7 +1628,10 @@ namespace arda
 
 	bool UnregisterUnrealRHIBackend()
 	{
-		return UnregisterExternalDeviceProvider(GArdaExternalDevice) && UnregisterBackendModule(GArdaBackend);
+		const bool bUnregProvider = UnregisterExternalDeviceProvider(GArdaExternalDevice);
+		const auto UnregStatus = GetArdaGraphicsRuntimeRegistry().UnregisterRuntime("unreal-rhi");
+		GArdaBackend.reset();
+		return bUnregProvider && static_cast<bool>(UnregStatus);
 	}
 
 	FArdaUnrealRHIScope::FArdaUnrealRHIScope(FRHICommandListImmediate& CommandList)

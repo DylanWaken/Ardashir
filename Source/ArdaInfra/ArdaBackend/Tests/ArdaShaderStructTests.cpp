@@ -1,6 +1,6 @@
 #include "ArdaTestBackend.h"
 #include "ArdaTestRhiHelpers.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 #include "RHI/Shaders/ArdaGlobalShaderMap.h"
 #include "RHI/Shaders/ArdaShaderCompiler.h"
 
@@ -32,8 +32,8 @@ namespace
 		{
 			return true;
 		}
-		const auto Modules = EnumerateBackendModules();
-		return !Modules.empty() && ResolveShaderTarget(Modules.front().mName.c_str(), OutTarget);
+		const auto Runtimes = GetArdaGraphicsRuntimeRegistry().GetRuntimeDescs();
+		return !Runtimes.empty() && ResolveShaderTarget(Runtimes.front().mRuntimeId.c_str(), OutTarget);
 	}
 
 	std::vector<std::string> GetProcessArguments()
@@ -566,8 +566,9 @@ TEST(ArdaShaderStructs, ParameterMetadataValidationFlatteningAndPushConstants)
 	EXPECT_EQ(MultiPush.BuildBindingLayoutDescs(PushLayouts).mCode, EArdaShaderStructError::MalformedPushConstants);
 
 	// Extension lookup and missing bytecode error.
-	EXPECT_STREQ(GetShaderArtifactExtension("native-d3d12"), FindBackendModule("native-d3d12") ? ".dxil" : "");
-	EXPECT_STREQ(GetShaderArtifactExtension("native-vulkan"), FindBackendModule("native-vulkan") ? ".spv" : "");
+	auto& GraphicsRegistry = GetArdaGraphicsRuntimeRegistry();
+	EXPECT_STREQ(GetShaderArtifactExtension("native-d3d12"), GraphicsRegistry.FindRuntime("native-d3d12") ? ".dxil" : "");
+	EXPECT_STREQ(GetShaderArtifactExtension("native-vulkan"), GraphicsRegistry.FindRuntime("native-vulkan") ? ".spv" : "");
 	const auto Missing = LoadShaderBytecode(std::filesystem::path(ARDA_BACKEND_TEST_SHADER_DIR) / "does-not-exist.spv");
 	EXPECT_FALSE(Missing);
 	EXPECT_EQ(Missing.mDiagnostic.mCode, EArdaGlobalShaderMapError::BytecodeMissing);
@@ -604,8 +605,9 @@ TEST(ArdaShaderStructs, BuildsCooksInvalidatesAndRollsBackShaderJobs)
 	    "{ Out.Store(0, CUSTOM_VALUE + QUALITY_LEVEL + USE_FEATURE); }\n");
 
 	eastl::vector<eastl::string> Backends;
-	const bool bHasD3D12 = FindBackendModule("native-d3d12") != nullptr;
-	const bool bHasVulkan = FindBackendModule("native-vulkan") != nullptr;
+	auto& GraphicsRegistry = GetArdaGraphicsRuntimeRegistry();
+	const bool bHasD3D12 = GraphicsRegistry.FindRuntime("native-d3d12") != nullptr;
+	const bool bHasVulkan = GraphicsRegistry.FindRuntime("native-vulkan") != nullptr;
 	if (bHasD3D12)
 	{
 		Backends.push_back("native-d3d12");

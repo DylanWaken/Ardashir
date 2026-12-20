@@ -11,6 +11,7 @@ target_link_libraries(ArdaCiGOperandExample PRIVATE
     Ardashir::ArdaNativeCompute
     Ardashir::ArdaDependencyGraph)
 add_dependencies(ArdaCiGOperandExample ArdaCiGFillPlugin)
+ardashir_deploy_graphics_extensions(ArdaCiGOperandExample)
 ardashir_deploy_compute_extensions(ArdaCiGOperandExample)
 target_compile_definitions(ArdaCiGOperandExample PRIVATE
     ARDA_CIG_KERNEL_EXTENSION_PATH="$<TARGET_FILE:ArdaCiGFillPlugin>")

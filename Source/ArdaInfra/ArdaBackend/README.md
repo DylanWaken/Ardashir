@@ -13,18 +13,24 @@ and shutdown. The lifecycle implementation lives in `Private/ArdaBackend.cpp`.
 `Private` mirrors the public categories for implementation and internal state.
 Find backend tests and their shader fixtures in `Tests`.
 
-Vulkan and D3D12 graphics modules and the CUDA host interop service are
-implemented in `ArdaBackendImpls`. Graphics modules implement the contracts in
-`RHI/Providers`. Compute Runtime Extensions (CUDA, CiG, NVAPI) and Kernel /
-Operator Extensions live in the separate `ArdaNativeCompute` module (`Source/ArdaInfra/ArdaNativeCompute`),
-where both are dynamically loaded at runtime as C-ABI shared libraries.
+Vulkan and D3D12 Graphics Runtime Extensions and the CUDA host interop service are
+implemented in `ArdaBackendImpls`. Graphics Runtime Extensions (`ArdaVulkanRuntimeExtension`,
+`ArdaD3D12RuntimeExtension`) are built as dynamically loaded shared libraries implementing
+`IArdaGraphicsRuntimeExtension`, `IArdaGraphicsRuntimeDevice`, and
+`IArdaGraphicsRuntimeCommandList` from `RHI/Extensions`, where every RHI operation defaults
+to `FArdaRHIStatus::Unimplemented` (`EArdaRHIResult::Unsupported`) until overridden.
+Compute Runtime Extensions (CUDA, CiG, NVAPI) and Kernel / Operator Extensions live in
+the separate `ArdaNativeCompute` module (`Source/ArdaInfra/ArdaNativeCompute`) and follow
+the exact same dynamic registry pattern (`GetArdaGraphicsRuntimeRegistry()` /
+`GetArdaComputeRuntimeRegistry()`).
 
 | Directory | Responsibility |
 | --- | --- |
 | `ArdaBackend.h` and `Private/ArdaBackend.cpp` | Process lifecycle, backend and external-provider registration, configuration, device selection and presentation startup. |
 | `RHI/Context` | Resource lifetime tracking, shader compiler, pipeline cache and allocator contexts. |
 | `RHI/Device` | Adapter identities, device interfaces and implementation, and device diagnostics. |
-| `RHI/Providers` | Module, provider device, command list and translated object contracts. |
+| `RHI/Extensions` | Unified Graphics Runtime Extension ABI (`ArdaGetGraphicsRuntimeExtensionV1`), dynamic registry (`FArdaGraphicsRuntimeRegistry`), and default-unimplemented `IArdaGraphicsRuntimeDevice` / `IArdaGraphicsRuntimeCommandList` contracts. |
+| `RHI/Providers` | Translated provider object/state structures and external device/resource provider contracts. |
 | `RHI/Resources` | Abstract resource and reference ownership, buffer/texture/view/sampler/framebuffer/acceleration structure categories and resource creation. |
 | `RHI/Pipelines` | Individual graphics, compute, meshlet, ray tracing and work graph pipelines; fixed function states, resolution and persistent pipeline caches. |
 | `RHI/Shaders` | Shader types and parameter structures, compiler invocation, registered shader maps/artifacts, binding layouts/sets, bindless descriptor tables and shader tables. |

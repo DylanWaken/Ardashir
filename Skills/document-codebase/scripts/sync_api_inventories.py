@@ -31,13 +31,23 @@ BACKEND_FACADE_HEADER = "Source/ArdaInfra/ArdaBackend/Public/ArdaBackend.h"
 
 CONTRACT_HEADERS = (
     (
-        "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaBackendProvider.h",
+        "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtension.h",
+        "arda",
+        "backend-modules",
+    ),
+    (
+        "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeExtensionAbi.h",
         "arda",
         "backend-modules",
     ),
     ("Source/ArdaInfra/ArdaBackend/Public/RHI/Scheduling/ArdaSwapChain.h", "arda", "presentation"),
     (
-        "Source/ArdaInfra/ArdaBackend/Public/RHI/Providers/ArdaRHIProviderDevice.h",
+        "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeDevice.h",
+        "arda",
+        "rhi-device",
+    ),
+    (
+        "Source/ArdaInfra/ArdaBackend/Public/RHI/Extensions/ArdaGraphicsRuntimeCommandList.h",
         "arda",
         "rhi-device",
     ),
@@ -423,6 +433,7 @@ def backend_specs(repo: Path) -> List[Tuple[str, str, str]]:
                 "Config": "rhi-types",
                 "Context": "rhi-device",
                 "Device": "rhi-device",
+                "Extensions": "backend-modules",
                 "Interop": "external-interop",
                 "Memory": "rhi-resources",
                 "Pipelines": "pipelines",

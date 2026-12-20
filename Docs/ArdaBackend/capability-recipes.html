@@ -868,7 +868,7 @@ const bool CustomPresent = Features-&gt;Supports(&quot;presentation.custom-prese
 	ASSERT_TRUE(Surface.IsValid());
 
 	FArdaExtendedDiagnosticCallback Diagnostics;
-	IArdaBackendModule* Module = FindBackendModule(&quot;native-d3d12&quot;);
+	auto Runtime = GetArdaGraphicsRuntimeRegistry().FindRuntime(&quot;native-d3d12&quot;);
 	ASSERT_NE(Module, nullptr);
 	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
 	Configuration.mBackendName = Module-&gt;GetDescriptor().mName;

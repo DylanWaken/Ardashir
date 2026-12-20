@@ -319,6 +319,11 @@ namespace arda
 		    &HostDispatchBatch};
 	}
 
+	const FArdaCudaHostInteropApiV1* GetArdaCudaHostInteropApi() noexcept
+	{
+		return &gCudaHostInteropApi;
+	}
+
 	void EnsureArdaCudaHostInteropRegistered()
 	{
 		static std::once_flag Once;

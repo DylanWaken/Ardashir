@@ -14,6 +14,8 @@
 #define VK_ENABLE_BETA_EXTENSIONS
 #define VULKAN_HPP_DISPATCH_LOADER_DYNAMIC 1
 #include <vulkan/vulkan.hpp>
+
+VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 #include <EASTL/weak_ptr.h>
 #include <atomic>
 #include <cstring>
@@ -286,25 +288,40 @@ namespace
 	class FArdaVulkanExternalAuditHooks
 	{
 	public:
+		static vk::detail::DispatchLoaderDynamic& ResolveDispatcher()
+		{
+			if (const auto Device = GetDevice())
+			{
+				if (auto* Dispatch = static_cast<vk::detail::DispatchLoaderDynamic*>(
+				        Device->QueryExtension("arda.vulkan.dispatch_loader.v1")))
+				{
+					return *Dispatch;
+				}
+			}
+			return VULKAN_HPP_DEFAULT_DISPATCHER;
+		}
+
 		FArdaVulkanExternalAuditHooks()
-		    : mOriginal(VULKAN_HPP_DEFAULT_DISPATCHER)
+		    : mTarget(&ResolveDispatcher()),
+		      mOriginal(*mTarget)
 		{
 			mActive = this;
-			VULKAN_HPP_DEFAULT_DISPATCHER.vkQueueWaitIdle = QueueWaitIdle;
-			VULKAN_HPP_DEFAULT_DISPATCHER.vkDeviceWaitIdle = DeviceWaitIdle;
-			VULKAN_HPP_DEFAULT_DISPATCHER.vkGetFenceStatus = GetFenceStatus;
-			VULKAN_HPP_DEFAULT_DISPATCHER.vkCmdDrawIndirect = DrawIndirect;
+			mTarget->vkQueueWaitIdle = QueueWaitIdle;
+			mTarget->vkDeviceWaitIdle = DeviceWaitIdle;
+			mTarget->vkGetFenceStatus = GetFenceStatus;
+			mTarget->vkCmdDrawIndirect = DrawIndirect;
 		}
 
 		~FArdaVulkanExternalAuditHooks()
 		{
-			VULKAN_HPP_DEFAULT_DISPATCHER = mOriginal;
+			*mTarget = mOriginal;
 			mActive = nullptr;
 		}
 
 		bool mbBlockRetirement = false;
 		std::vector<uint32_t> mDrawCounts;
 		std::vector<uint64_t> mDrawOffsets;
+		vk::detail::DispatchLoaderDynamic* mTarget = nullptr;
 		vk::detail::DispatchLoaderDynamic mOriginal;
 
 	private:

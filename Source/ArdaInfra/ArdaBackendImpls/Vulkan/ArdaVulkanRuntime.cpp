@@ -950,24 +950,25 @@ namespace arda::vk_detail
 		return ResetVulkanQueueObject(Object, mContext);
 	}
 
-	TArdaRHIResult<eastl::unique_ptr<IArdaProviderCommandList>> FArdaVulkanProviderDevice::CreateCommandList(
+	TArdaRHIResult<eastl::unique_ptr<IArdaGraphicsRuntimeCommandList>> FArdaVulkanProviderDevice::CreateCommandList(
 	    EArdaRHIQueueType Queue,
 	    bool)
 	{
 		if (!mCapabilities.IsQueueSupported(Queue))
 		{
-			return Fail<eastl::unique_ptr<IArdaProviderCommandList>>(FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
-			    "The requested Vulkan command queue is unavailable."));
+			return Fail<eastl::unique_ptr<IArdaGraphicsRuntimeCommandList>>(
+			    FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
+			        "The requested Vulkan command queue is unavailable."));
 		}
 		auto Commands = eastl::make_unique<FArdaVulkanCommandList>(*this, Queue);
 		if (auto Status = Commands->Initialize(); !Status)
 		{
-			return Fail<eastl::unique_ptr<IArdaProviderCommandList>>(eastl::move(Status));
+			return Fail<eastl::unique_ptr<IArdaGraphicsRuntimeCommandList>>(eastl::move(Status));
 		}
-		return {eastl::unique_ptr<IArdaProviderCommandList>(Commands.release()), {}};
+		return {eastl::unique_ptr<IArdaGraphicsRuntimeCommandList>(Commands.release()), {}};
 	}
 
-	TArdaRHIResult<uint64_t> FArdaVulkanProviderDevice::ExecuteCommandList(IArdaProviderCommandList& CommandList,
+	TArdaRHIResult<uint64_t> FArdaVulkanProviderDevice::ExecuteCommandList(IArdaGraphicsRuntimeCommandList& CommandList,
 	    EArdaRHIQueueType QueueType)
 	{
 		auto* Commands = static_cast<FArdaVulkanCommandList*>(&CommandList);
@@ -1650,10 +1651,10 @@ namespace arda::vk_detail
 		uint32_t mImageIndex = 0;
 	};
 
-	class FArdaVulkanBackendRuntime final : public IArdaBackendRuntime
+	class FArdaVulkanDeviceContext final : public IArdaGraphicsRuntimeDeviceContext
 	{
 	public:
-		~FArdaVulkanBackendRuntime() override
+		~FArdaVulkanDeviceContext() override
 		{
 			if (mProviderDevice)
 			{
@@ -1667,23 +1668,23 @@ namespace arda::vk_detail
 			mContext.reset();
 		}
 
-		static FArdaBackendDeviceCreateResult Create(const FArdaBackendConfiguration& Configuration,
+		static FArdaGraphicsRuntimeDeviceCreateResult Create(const FArdaBackendConfiguration& Configuration,
 		    const FArdaAdapterId& RequestedAdapter,
 		    IArdaWindowSurface* WindowSurface,
 		    const IArdaExternalDeviceProvider* ExternalProvider)
 		{
-			FArdaBackendDeviceCreateResult Result;
-			auto Runtime = eastl::make_unique<FArdaVulkanBackendRuntime>();
-			Result.mResult = Runtime->Initialize(Configuration, RequestedAdapter, WindowSurface, ExternalProvider);
+			FArdaGraphicsRuntimeDeviceCreateResult Result;
+			auto Context = eastl::make_unique<FArdaVulkanDeviceContext>();
+			Result.mResult = Context->Initialize(Configuration, RequestedAdapter, WindowSurface, ExternalProvider);
 			if (Result.mResult == EArdaInitializeResult::Success)
 			{
-				Result.mAdapter = Runtime->mAdapter;
-				Result.mProviderDevice = Runtime->mProviderDevice;
-				Result.mBackendRuntime = eastl::move(Runtime);
+				Result.mAdapter = Context->mAdapter;
+				Result.mDevice = Context->mProviderDevice;
+				Result.mContext = eastl::move(Context);
 			}
 			else
 			{
-				Result.mError = eastl::move(Runtime->mError);
+				Result.mError = eastl::move(Context->mError);
 			}
 			return Result;
 		}
@@ -2605,24 +2606,26 @@ namespace arda::vk_detail
 		eastl::shared_ptr<FArdaVulkanProviderDevice> mProviderDevice;
 	};
 
-	class FArdaVulkanBackendModule final : public IArdaBackendModule
+	class FArdaVulkanRuntimeExtension final : public IArdaGraphicsRuntimeExtension
 	{
 	public:
-		FArdaVulkanBackendModule()
+		FArdaVulkanRuntimeExtension()
 		{
-			mDescriptor.mName = "native-vulkan";
-			mDescriptor.mDisplayName = "Native Vulkan 1.4";
-			mDescriptor.mShaderBinaryFormat = EArdaShaderBinaryFormat::Spirv;
-			mDescriptor.mShaderArtifactExtension = ".spv";
-			mDescriptor.mShaderCompilerIdentity = "dxc-vulkan1.3-native-v2";
-			mDescriptor.mbSupportsOwnedDevice = true;
-			mDescriptor.mbSupportsExternalDevice = true;
-			mDescriptor.mPriority = 200;
+			mDesc.mRuntimeId = ArdaGraphicsRuntimeVulkanId;
+			mDesc.mDisplayName = "Native Vulkan 1.4";
+			mDesc.mDescription =
+			    "Vulkan 1.4 runtime supporting dynamic rendering, synchronization2, mesh shaders, ray tracing, and CUDA/CiG interop.";
+			mDesc.mShaderBinaryFormat = EArdaShaderBinaryFormat::Spirv;
+			mDesc.mShaderArtifactExtension = ".spv";
+			mDesc.mShaderCompilerIdentity = "dxc-vulkan1.3-native-v2";
+			mDesc.mbSupportsOwnedDevice = true;
+			mDesc.mbSupportsExternalDevice = true;
+			mDesc.mPriority = 200;
 		}
 
-		const FArdaBackendModuleDescriptor& GetDescriptor() const noexcept override
+		const FArdaGraphicsRuntimeDesc& GetDesc() const noexcept override
 		{
-			return mDescriptor;
+			return mDesc;
 		}
 
 		TArdaRHIResult<eastl::vector<FArdaAdapterInfo>> EnumerateAdapters() const override
@@ -2630,12 +2633,12 @@ namespace arda::vk_detail
 			return EnumerateVulkanAdapters();
 		}
 
-		FArdaBackendDeviceCreateResult CreateDevice(const FArdaBackendConfiguration& Configuration,
+		FArdaGraphicsRuntimeDeviceCreateResult CreateDevice(const FArdaBackendConfiguration& Configuration,
 		    const FArdaAdapterId& RequestedAdapter,
 		    IArdaWindowSurface* WindowSurface,
 		    const IArdaExternalDeviceProvider* ExternalProvider) override
 		{
-			return FArdaVulkanBackendRuntime::Create(Configuration, RequestedAdapter, WindowSurface, ExternalProvider);
+			return FArdaVulkanDeviceContext::Create(Configuration, RequestedAdapter, WindowSurface, ExternalProvider);
 		}
 
 		FArdaRHIStatus ConfigureShaderCompileInvocation(FArdaBackendShaderCompileInvocation& Invocation) const override
@@ -2675,26 +2678,51 @@ namespace arda::vk_detail
 		}
 
 	private:
-		FArdaBackendModuleDescriptor mDescriptor;
+		FArdaGraphicsRuntimeDesc mDesc;
 	};
 
-	FArdaVulkanBackendModule& GetVulkanModule()
+	FArdaRHIStatus VulkanExtensionInitialize(const FArdaGraphicsRuntimeHostApiV1* HostApi, void* OwnerToken)
 	{
-		static FArdaVulkanBackendModule Module;
-		return Module;
+		if (HostApi && HostApi->mRegisterHostInteropService)
+		{
+			return HostApi->mRegisterHostInteropService(OwnerToken,
+			    ArdaCudaHostInteropServiceId,
+			    GetArdaCudaHostInteropApi());
+		}
+		return {};
+	}
+
+	FArdaRHIStatus VulkanExtensionCreateRuntimes(const FArdaGraphicsRuntimeHostApiV1*,
+	    void*,
+	    eastl::vector<eastl::shared_ptr<IArdaGraphicsRuntimeExtension>>& OutRuntimes)
+	{
+		OutRuntimes.push_back(eastl::make_shared<FArdaVulkanRuntimeExtension>());
+		return {};
+	}
+
+	void VulkanExtensionShutdown(const FArdaGraphicsRuntimeHostApiV1* HostApi, void* OwnerToken)
+	{
+		if (HostApi && HostApi->mUnregisterHostInteropService)
+		{
+			HostApi->mUnregisterHostInteropService(OwnerToken,
+			    ArdaCudaHostInteropServiceId,
+			    GetArdaCudaHostInteropApi());
+		}
 	}
 }
 
-namespace arda
+extern "C" ARDA_GRAPHICS_EXTENSION_EXPORT const arda::FArdaGraphicsRuntimeExtensionDescriptorV1*
+ArdaGetGraphicsRuntimeExtensionV1()
 {
-	bool RegisterArdaVulkanBackend()
-	{
-		EnsureArdaCudaHostInteropRegistered();
-		return RegisterBackendModule(vk_detail::GetVulkanModule());
-	}
-
-	bool UnregisterArdaVulkanBackend()
-	{
-		return UnregisterBackendModule(vk_detail::GetVulkanModule());
-	}
+	static const arda::FArdaGraphicsRuntimeExtensionDescriptorV1 Descriptor{
+	    arda::ArdaGraphicsRuntimeExtensionAbiVersion,
+	    sizeof(arda::FArdaGraphicsRuntimeExtensionDescriptorV1),
+	    arda::ArdaGraphicsRuntimeRhiInterfaceVersion,
+	    0u,
+	    "arda.graphics.vulkan",
+	    "1.0.0",
+	    &arda::vk_detail::VulkanExtensionCreateRuntimes,
+	    &arda::vk_detail::VulkanExtensionInitialize,
+	    &arda::vk_detail::VulkanExtensionShutdown};
+	return &Descriptor;
 }

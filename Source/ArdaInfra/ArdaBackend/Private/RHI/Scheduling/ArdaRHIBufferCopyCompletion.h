@@ -2,7 +2,7 @@
 #pragma once
 
 #include "RHI/Scheduling/ArdaRHICommandList.h"
-#include "RHI/Providers/ArdaRHIProviderDevice.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeDevice.h"
 
 namespace arda::detail
 {

@@ -5,7 +5,7 @@
 #include "Graph/Node/ArdaNodeDefinition.h"
 #include "Inductor/Compiler/ArdaGraphRuleArchive.h"
 #include "Inductor/Compiler/ArdaInductorCompilerInternal.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 
 #include <gtest/gtest.h>
 #include <atomic>

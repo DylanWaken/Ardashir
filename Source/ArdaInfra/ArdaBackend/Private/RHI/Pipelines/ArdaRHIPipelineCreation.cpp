@@ -3,7 +3,7 @@
 namespace arda::detail
 {
 	template <typename TDesc>
-	FArdaRHIStatus ValidatePipelineAttachments(const TDesc& Desc, const IArdaRHIProviderDevice& Device)
+	FArdaRHIStatus ValidatePipelineAttachments(const TDesc& Desc, const IArdaGraphicsRuntimeDevice& Device)
 	{
 		const auto& Capabilities = Device.GetCapabilities();
 		if (Capabilities.mLimits.mMaxColorAttachments &&

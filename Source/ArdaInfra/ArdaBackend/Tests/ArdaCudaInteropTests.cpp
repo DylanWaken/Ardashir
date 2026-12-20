@@ -4,7 +4,7 @@
 #include "ArdaTestRhiHelpers.h"
 #include "CUDA/ArdaCudaModule.h"
 #include "CUDA/ArdaRHICuda.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 #include "RHI/Resources/ArdaCudaTextureBuffer.h"
 
 #include <gtest/gtest.h>

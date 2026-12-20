@@ -1,7 +1,7 @@
 #include "ArdaTestRhiHelpers.h"
 #include "ArdaTestValidation.h"
 #include "ArdaBackend.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 #include "RHI/Shaders/ArdaGlobalShaderMap.h"
 #include "RHI/Shaders/ArdaShaderDirectoriesPrivate.h"
 
@@ -60,10 +60,10 @@ namespace
 			(void)UnfreezeShaderSourceDirectories();
 			ASSERT_TRUE(ClearShaderSourceDirectories());
 			FArdaShaderTypeRegistration::ResetForTests();
-			const auto Modules = EnumerateBackendModules();
-			if (!Modules.empty())
+			const auto Runtimes = GetArdaGraphicsRuntimeRegistry().GetRuntimeDescs();
+			if (!Runtimes.empty())
 			{
-				ASSERT_TRUE(ConfigureBackend(Modules.front().mName.c_str()));
+				ASSERT_TRUE(ConfigureBackend(Runtimes.front().mRuntimeId.c_str()));
 			}
 		}
 

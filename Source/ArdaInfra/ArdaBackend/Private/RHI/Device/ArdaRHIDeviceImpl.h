@@ -2,7 +2,7 @@
 #pragma once
 
 #include "RHI/Device/ArdaRHIDevice.h"
-#include "RHI/Providers/ArdaRHIProviderDevice.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeDevice.h"
 #include "RHI/Config/ArdaRHIValidation.h"
 #include "RHI/Shaders/ArdaRHIBindingValidation.h"
 #include "RHI/Resources/ArdaRHITextureBufferImpl.h"
@@ -69,6 +69,8 @@ namespace arda::detail
 
 	class FArdaRHIDeviceImpl final : public FArdaResource, public IArdaRHIDevice
 	{
+		// Keep any dynamic graphics runtime extension library mapped until after mDevice and all caches destroy.
+		eastl::shared_ptr<const void> mLibraryLifetime;
 		const eastl::string mBackendName;
 		const eastl::string mShaderBinaryFormat;
 
@@ -93,10 +95,12 @@ namespace arda::detail
 			return mDevice ? mDevice->QueryExtension(ExtensionId) : nullptr;
 		}
 
-		explicit FArdaRHIDeviceImpl(eastl::shared_ptr<IArdaRHIProviderDevice> Device,
+		explicit FArdaRHIDeviceImpl(eastl::shared_ptr<IArdaGraphicsRuntimeDevice> Device,
 		    eastl::string BackendName = {},
-		    eastl::string ShaderBinaryFormat = {})
+		    eastl::string ShaderBinaryFormat = {},
+		    eastl::shared_ptr<const void> LibraryLifetime = {})
 		    : FArdaResource(EArdaRHIResourceType::Device, "RHIDevice", this),
+		      mLibraryLifetime(eastl::move(LibraryLifetime)),
 		      mBackendName(eastl::move(BackendName)),
 		      mShaderBinaryFormat(eastl::move(ShaderBinaryFormat)),
 		      mLifetimeTracker(eastl::make_shared<FArdaLifetimeTracker>()),
@@ -285,7 +289,7 @@ namespace arda::detail
 			return Resource && Resource->GetOwner() == mLifetimeTracker.get();
 		}
 
-		IArdaRHIProviderDevice& GetProviderDevice() const noexcept
+		IArdaGraphicsRuntimeDevice& GetProviderDevice() const noexcept
 		{
 			return *mDevice;
 		}
@@ -430,7 +434,7 @@ namespace arda::detail
 
 		mutable std::mutex mCacheMutex;
 		eastl::shared_ptr<FArdaLifetimeTracker> mLifetimeTracker;
-		eastl::shared_ptr<IArdaRHIProviderDevice> mDevice;
+		eastl::shared_ptr<IArdaGraphicsRuntimeDevice> mDevice;
 		const FArdaBackendFeatureListRef mFeatures;
 		FArdaGpuAllocator mAllocator;
 		bool mbPipelineCacheDetached = false;

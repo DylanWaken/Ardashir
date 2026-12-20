@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RHI/Providers/ArdaRHIProviderDevice.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeDevice.h"
 
 #include <EASTL/string.h>
 #include <EASTL/vector.h>
@@ -24,8 +24,9 @@ namespace arda
 
 	FArdaResourceProviderRegistry& GetResourceProviderRegistry();
 
-	/** Constructs ArdaBackend's RHI facade around one backend-provider device. */
-	[[nodiscard]] FArdaRHIDeviceRef CreateArdaRHIDevice(eastl::shared_ptr<IArdaRHIProviderDevice> Device,
+	/** Constructs ArdaBackend's RHI facade around one Graphics Runtime Extension device. */
+	[[nodiscard]] FArdaRHIDeviceRef CreateArdaRHIDevice(eastl::shared_ptr<IArdaGraphicsRuntimeDevice> Device,
 	    eastl::string BackendName = {},
-	    eastl::string ShaderBinaryFormat = {});
+	    eastl::string ShaderBinaryFormat = {},
+	    eastl::shared_ptr<const void> LibraryLifetime = {});
 }

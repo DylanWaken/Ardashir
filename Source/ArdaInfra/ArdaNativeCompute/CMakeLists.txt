@@ -116,6 +116,7 @@ endfunction()
 ardashir_add_module_tests(ArdaNativeCompute ArdaNativeComputeTests)
 if(TARGET ArdaNativeComputeTests)
     ardashir_test_validation(ArdaNativeComputeTests)
+    ardashir_deploy_graphics_extensions(ArdaNativeComputeTests)
     ardashir_deploy_compute_extensions(ArdaNativeComputeTests)
     target_link_libraries(ArdaNativeComputeTests PRIVATE Ardashir::ArdaBackendCuda)
 

@@ -55,6 +55,18 @@ namespace arda
 		{
 			return {Code, Message ? Message : ""};
 		}
+
+		/** Marks an RHI operation as explicitly unimplemented by a runtime extension. */
+		[[nodiscard]] static FArdaRHIStatus Unimplemented(const char* OperationName = nullptr)
+		{
+			if (OperationName && *OperationName)
+			{
+				eastl::string Message = OperationName;
+				Message += " is unimplemented by this runtime extension.";
+				return {EArdaRHIResult::Unsupported, eastl::move(Message)};
+			}
+			return {EArdaRHIResult::Unsupported, "Operation is unimplemented by this runtime extension."};
+		}
 	};
 
 	// ================================
@@ -79,4 +91,11 @@ namespace arda
 			return mStatus.IsSuccess();
 		}
 	};
+
+	/** Helper returning an unimplemented TArdaRHIResult<T> for optional RHI extension operations. */
+	template <typename T>
+	[[nodiscard]] inline TArdaRHIResult<T> MakeArdaRHIUnimplemented(const char* OperationName = nullptr)
+	{
+		return {{}, FArdaRHIStatus::Unimplemented(OperationName)};
+	}
 }

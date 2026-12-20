@@ -2,7 +2,7 @@
 #include "ArdaBackend.h"
 #include "RHI/Shaders/ArdaGlobalShaderMap.h"
 
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 #include "FileOperations/ArdaString.h"
 #include "RHI/Shaders/ArdaShaderCompiler.h"
 #include "RHI/Shaders/ArdaShaderDirectories.h"
@@ -50,8 +50,8 @@ namespace arda
 
 	const char* GetShaderArtifactExtension(const char* BackendName) noexcept
 	{
-		IArdaBackendModule* Module = FindBackendModule(BackendName);
-		return Module ? Module->GetDescriptor().mShaderArtifactExtension.c_str() : "";
+		const auto Runtime = GetArdaGraphicsRuntimeRegistry().FindRuntime(BackendName);
+		return Runtime ? Runtime->GetDesc().mShaderArtifactExtension.c_str() : "";
 	}
 
 	FArdaShaderBytecodeResult LoadShaderBytecode(const std::filesystem::path& Path)

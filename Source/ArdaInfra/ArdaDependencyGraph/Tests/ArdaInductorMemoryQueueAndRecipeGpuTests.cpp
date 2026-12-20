@@ -10,7 +10,7 @@
 #include "Graph/Node/ArdaNodeDefinition.h"
 #include "Inductor/Compiler/ArdaInductorCompilerInternal.h"
 #include "Inductor/Compiler/ArdaMemoryPlanner.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 #include "RHI/Shaders/ArdaGlobalShaderMap.h"
 #include "RHI/Shaders/ArdaShaderCompiler.h"
 #include "Recipes/ArdaInductorRulePolicy.h"

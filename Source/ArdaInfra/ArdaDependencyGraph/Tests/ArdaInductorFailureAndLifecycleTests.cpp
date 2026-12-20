@@ -278,7 +278,8 @@ namespace arda::inductor_failure_lifecycle_tests
 			return {{256, 256, 1}, {}};
 		}
 
-		TArdaRHIResult<eastl::unique_ptr<IArdaProviderCommandList>> CreateCommandList(EArdaRHIQueueType, bool) override
+		TArdaRHIResult<eastl::unique_ptr<IArdaGraphicsRuntimeCommandList>> CreateCommandList(EArdaRHIQueueType,
+		    bool) override
 		{
 			++mCommandListAttempts;
 			if (!mbSupportCommandList)
@@ -288,7 +289,7 @@ namespace arda::inductor_failure_lifecycle_tests
 			return {eastl::make_unique<FArdaRecordingCommandList>(mFailure), {}};
 		}
 
-		TArdaRHIResult<uint64_t> ExecuteCommandList(IArdaProviderCommandList&, EArdaRHIQueueType) override
+		TArdaRHIResult<uint64_t> ExecuteCommandList(IArdaGraphicsRuntimeCommandList&, EArdaRHIQueueType) override
 		{
 			if (auto Status = mFailure.Check("ExecuteCommandList"); !Status)
 			{

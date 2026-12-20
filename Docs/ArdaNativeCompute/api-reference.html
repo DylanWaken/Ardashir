@@ -764,6 +764,7 @@
 <li><a href="#api-arda-ensureardacudahostinteropregistered-397a90c4">arda::EnsureArdaCudaHostInteropRegistered <span class="api-kind">function</span></a></li>
 <li><a href="#api-arda-getardacudacapabilities-dc2112be">arda::GetArdaCudaCapabilities <span class="api-kind">function</span></a></li>
 <li><a href="#api-arda-getardacudaformatinfo-ca180757">arda::GetArdaCudaFormatInfo <span class="api-kind">function</span></a></li>
+<li><a href="#api-arda-getardacudahostinteropapi-f23167c3">arda::GetArdaCudaHostInteropApi <span class="api-kind">function</span></a></li>
 <li><a href="#api-arda-getardacudaresourceinfo-10fb6231">arda::GetArdaCudaResourceInfo <span class="api-kind">function</span></a></li>
 <li><a href="#api-arda-getardacudatensortypesupport-412b8842">arda::GetArdaCudaTensorTypeSupport <span class="api-kind">function</span></a></li>
 <li><a href="#api-arda-validateardacudabuffer-dcddcda3">arda::ValidateArdaCudaBuffer <span class="api-kind">function</span></a></li>
@@ -3923,6 +3924,10 @@
 <section class="api-entry" id="api-arda-getardacudaformatinfo-ca180757" tabindex="-1"><h5>arda::GetArdaCudaFormatInfo</h5><pre><code>[[nodiscard]] FArdaCudaFormatInfo GetArdaCudaFormatInfo(EArdaRHIFormat Format) noexcept</code></pre><p>Returns the shared format admission table entry; unsupported formats have zero channels.</p>
 <dl>
 <dt>Source</dt><dd>Source/ArdaInfra/ArdaBackendImpls/Cuda/Public/CUDA/ArdaRHICuda.h</dd>
+</dl></section>
+<section class="api-entry" id="api-arda-getardacudahostinteropapi-f23167c3" tabindex="-1"><h5>arda::GetArdaCudaHostInteropApi</h5><pre><code>[[nodiscard]] const FArdaCudaHostInteropApiV1* GetArdaCudaHostInteropApi() noexcept</code></pre><p>Returns the process-lifetime C-ABI CUDA host interop table for &quot;arda.interop.cuda.v1&quot;.</p>
+<dl>
+<dt>Source</dt><dd>Source/ArdaInfra/ArdaBackendImpls/Cuda/Public/CUDA/ArdaCudaHostInteropAbi.h</dd>
 </dl></section>
 <section class="api-entry" id="api-arda-getardacudaresourceinfo-10fb6231" tabindex="-1"><h5>arda::GetArdaCudaResourceInfo</h5><pre><code>[[nodiscard]] FArdaCudaResourceInfo GetArdaCudaResourceInfo(const IArdaRHIResource&amp; Resource) noexcept</code></pre><p>Queries CUDA resource sharing metadata through the resource&#x27;s extension interface.</p>
 <dl>

@@ -2,14 +2,22 @@
 #include "ArdaD3D12Features.h"
 #include "CUDA/ArdaCudaHostInteropAbi.h"
 
-extern "C"
-{
-	__declspec(dllexport) extern const UINT D3D12SDKVersion = 620;
-	__declspec(dllexport) extern const char* D3D12SDKPath = ".\\D3D12\\";
-}
-
 namespace arda::d3d12_detail
 {
+	namespace
+	{
+		const FArdaGraphicsRuntimeHostApiV1* gD3D12HostApi = nullptr;
+	}
+
+	eastl::shared_ptr<const IArdaComputePipelineExtensionHandler> FindD3D12ComputePipelineExtension(
+	    const char* ExtensionId)
+	{
+		if (gD3D12HostApi && gD3D12HostApi->mFindComputePipelineExtension)
+		{
+			return gD3D12HostApi->mFindComputePipelineExtension(ArdaGraphicsRuntimeD3D12Id, ExtensionId);
+		}
+		return FindArdaComputePipelineExtension(ArdaGraphicsRuntimeD3D12Id, ExtensionId);
+	}
 	FArdaAdapterInfo DescribeD3D12Adapter(const DXGI_ADAPTER_DESC1& Desc)
 	{
 		FArdaAdapterInfo Info;
@@ -789,14 +797,15 @@ namespace arda::d3d12_detail
 		return ResetD3D12QueueObject(Object);
 	}
 
-	TArdaRHIResult<eastl::unique_ptr<IArdaProviderCommandList>> FArdaD3D12ProviderDevice::CreateCommandList(
+	TArdaRHIResult<eastl::unique_ptr<IArdaGraphicsRuntimeCommandList>> FArdaD3D12ProviderDevice::CreateCommandList(
 	    EArdaRHIQueueType Queue,
 	    bool)
 	{
 		if (!GetQueue(Queue))
 		{
-			return Fail<eastl::unique_ptr<IArdaProviderCommandList>>(FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
-			    "The requested D3D12 command queue is unavailable."));
+			return Fail<eastl::unique_ptr<IArdaGraphicsRuntimeCommandList>>(
+			    FArdaRHIStatus::Error(EArdaRHIResult::Unsupported,
+			        "The requested D3D12 command queue is unavailable."));
 		}
 		const auto Type = Queue == EArdaRHIQueueType::Compute ? D3D12_COMMAND_LIST_TYPE_COMPUTE
 		    : Queue == EArdaRHIQueueType::Copy                ? D3D12_COMMAND_LIST_TYPE_COPY
@@ -804,12 +813,12 @@ namespace arda::d3d12_detail
 		auto Commands = eastl::make_unique<FArdaD3D12CommandList>(*this, Type);
 		if (auto Status = Commands->Initialize(); !Status)
 		{
-			return Fail<eastl::unique_ptr<IArdaProviderCommandList>>(eastl::move(Status));
+			return Fail<eastl::unique_ptr<IArdaGraphicsRuntimeCommandList>>(eastl::move(Status));
 		}
-		return {eastl::unique_ptr<IArdaProviderCommandList>(Commands.release()), {}};
+		return {eastl::unique_ptr<IArdaGraphicsRuntimeCommandList>(Commands.release()), {}};
 	}
 
-	TArdaRHIResult<uint64_t> FArdaD3D12ProviderDevice::ExecuteCommandList(IArdaProviderCommandList& CommandList,
+	TArdaRHIResult<uint64_t> FArdaD3D12ProviderDevice::ExecuteCommandList(IArdaGraphicsRuntimeCommandList& CommandList,
 	    EArdaRHIQueueType QueueType)
 	{
 		std::lock_guard<std::mutex> ExecutionLock(mExecutionMutex);
@@ -1313,10 +1322,10 @@ namespace arda::d3d12_detail
 		eastl::array<FArdaRHITextureRef, BufferCount> mTextures;
 	};
 
-	class FArdaD3D12BackendRuntime final : public IArdaBackendRuntime
+	class FArdaD3D12DeviceContext final : public IArdaGraphicsRuntimeDeviceContext
 	{
 	public:
-		~FArdaD3D12BackendRuntime() override
+		~FArdaD3D12DeviceContext() override
 		{
 			if (mProviderDevice)
 			{
@@ -1331,23 +1340,23 @@ namespace arda::d3d12_detail
 			mLifetimeToken.reset();
 		}
 
-		static FArdaBackendDeviceCreateResult Create(const FArdaBackendConfiguration& Configuration,
+		static FArdaGraphicsRuntimeDeviceCreateResult Create(const FArdaBackendConfiguration& Configuration,
 		    const FArdaAdapterId& RequestedAdapter,
 		    IArdaWindowSurface* WindowSurface,
 		    const IArdaExternalDeviceProvider* ExternalProvider)
 		{
-			FArdaBackendDeviceCreateResult Result;
-			auto Runtime = eastl::make_unique<FArdaD3D12BackendRuntime>();
-			Result.mResult = Runtime->Initialize(Configuration, RequestedAdapter, WindowSurface, ExternalProvider);
+			FArdaGraphicsRuntimeDeviceCreateResult Result;
+			auto Context = eastl::make_unique<FArdaD3D12DeviceContext>();
+			Result.mResult = Context->Initialize(Configuration, RequestedAdapter, WindowSurface, ExternalProvider);
 			if (Result.mResult == EArdaInitializeResult::Success)
 			{
-				Result.mAdapter = Runtime->mAdapter;
-				Result.mProviderDevice = Runtime->mProviderDevice;
-				Result.mBackendRuntime = eastl::move(Runtime);
+				Result.mAdapter = Context->mAdapter;
+				Result.mDevice = Context->mProviderDevice;
+				Result.mContext = eastl::move(Context);
 			}
 			else
 			{
-				Result.mError = eastl::move(Runtime->mError);
+				Result.mError = eastl::move(Context->mError);
 			}
 			return Result;
 		}
@@ -1659,23 +1668,25 @@ namespace arda::d3d12_detail
 		eastl::shared_ptr<FArdaD3D12ProviderDevice> mProviderDevice;
 	};
 
-	class FArdaD3D12BackendModule final : public IArdaBackendModule
+	class FArdaD3D12RuntimeExtension final : public IArdaGraphicsRuntimeExtension
 	{
 	public:
-		FArdaD3D12BackendModule()
+		FArdaD3D12RuntimeExtension()
 		{
-			mDescriptor.mName = "native-d3d12";
-			mDescriptor.mDisplayName = "Native Direct3D 12 (Agility SDK 1.620.2)";
-			mDescriptor.mShaderBinaryFormat = EArdaShaderBinaryFormat::Dxil;
-			mDescriptor.mShaderArtifactExtension = ".dxil";
-			mDescriptor.mbSupportsOwnedDevice = true;
-			mDescriptor.mbSupportsExternalDevice = true;
-			mDescriptor.mPriority = 200;
+			mDesc.mRuntimeId = ArdaGraphicsRuntimeD3D12Id;
+			mDesc.mDisplayName = "Native Direct3D 12 (Agility SDK 1.620.2)";
+			mDesc.mDescription =
+			    "Direct3D 12 runtime supporting Agility SDK 1.620.2, enhanced barriers, mesh shaders, ray tracing, work graphs, and CUDA/CiG interop.";
+			mDesc.mShaderBinaryFormat = EArdaShaderBinaryFormat::Dxil;
+			mDesc.mShaderArtifactExtension = ".dxil";
+			mDesc.mbSupportsOwnedDevice = true;
+			mDesc.mbSupportsExternalDevice = true;
+			mDesc.mPriority = 200;
 		}
 
-		const FArdaBackendModuleDescriptor& GetDescriptor() const noexcept override
+		const FArdaGraphicsRuntimeDesc& GetDesc() const noexcept override
 		{
-			return mDescriptor;
+			return mDesc;
 		}
 
 		TArdaRHIResult<eastl::vector<FArdaAdapterInfo>> EnumerateAdapters() const override
@@ -1683,12 +1694,12 @@ namespace arda::d3d12_detail
 			return EnumerateD3D12Adapters();
 		}
 
-		FArdaBackendDeviceCreateResult CreateDevice(const FArdaBackendConfiguration& Configuration,
+		FArdaGraphicsRuntimeDeviceCreateResult CreateDevice(const FArdaBackendConfiguration& Configuration,
 		    const FArdaAdapterId& RequestedAdapter,
 		    IArdaWindowSurface* WindowSurface,
 		    const IArdaExternalDeviceProvider* ExternalProvider) override
 		{
-			return FArdaD3D12BackendRuntime::Create(Configuration, RequestedAdapter, WindowSurface, ExternalProvider);
+			return FArdaD3D12DeviceContext::Create(Configuration, RequestedAdapter, WindowSurface, ExternalProvider);
 		}
 
 		FArdaRHIStatus ConfigureShaderCompileInvocation(FArdaBackendShaderCompileInvocation&) const override
@@ -1697,26 +1708,54 @@ namespace arda::d3d12_detail
 		}
 
 	private:
-		FArdaBackendModuleDescriptor mDescriptor;
+		FArdaGraphicsRuntimeDesc mDesc;
 	};
 
-	FArdaD3D12BackendModule& GetD3D12Module()
+	FArdaRHIStatus D3D12ExtensionInitialize(const FArdaGraphicsRuntimeHostApiV1* HostApi, void* OwnerToken)
 	{
-		static FArdaD3D12BackendModule Module;
-		return Module;
+		gD3D12HostApi = HostApi;
+		if (HostApi && HostApi->mRegisterHostInteropService)
+		{
+			return HostApi->mRegisterHostInteropService(OwnerToken,
+			    ArdaCudaHostInteropServiceId,
+			    GetArdaCudaHostInteropApi());
+		}
+		return {};
+	}
+
+	FArdaRHIStatus D3D12ExtensionCreateRuntimes(const FArdaGraphicsRuntimeHostApiV1* HostApi,
+	    void*,
+	    eastl::vector<eastl::shared_ptr<IArdaGraphicsRuntimeExtension>>& OutRuntimes)
+	{
+		gD3D12HostApi = HostApi;
+		OutRuntimes.push_back(eastl::make_shared<FArdaD3D12RuntimeExtension>());
+		return {};
+	}
+
+	void D3D12ExtensionShutdown(const FArdaGraphicsRuntimeHostApiV1* HostApi, void* OwnerToken)
+	{
+		if (HostApi && HostApi->mUnregisterHostInteropService)
+		{
+			HostApi->mUnregisterHostInteropService(OwnerToken,
+			    ArdaCudaHostInteropServiceId,
+			    GetArdaCudaHostInteropApi());
+		}
+		gD3D12HostApi = nullptr;
 	}
 }
 
-namespace arda
+extern "C" ARDA_GRAPHICS_EXTENSION_EXPORT const arda::FArdaGraphicsRuntimeExtensionDescriptorV1*
+ArdaGetGraphicsRuntimeExtensionV1()
 {
-	bool RegisterArdaD3D12Backend()
-	{
-		EnsureArdaCudaHostInteropRegistered();
-		return RegisterBackendModule(d3d12_detail::GetD3D12Module());
-	}
-
-	bool UnregisterArdaD3D12Backend()
-	{
-		return UnregisterBackendModule(d3d12_detail::GetD3D12Module());
-	}
+	static const arda::FArdaGraphicsRuntimeExtensionDescriptorV1 Descriptor{
+	    arda::ArdaGraphicsRuntimeExtensionAbiVersion,
+	    sizeof(arda::FArdaGraphicsRuntimeExtensionDescriptorV1),
+	    arda::ArdaGraphicsRuntimeRhiInterfaceVersion,
+	    0u,
+	    "arda.graphics.d3d12",
+	    "1.0.0",
+	    &arda::d3d12_detail::D3D12ExtensionCreateRuntimes,
+	    &arda::d3d12_detail::D3D12ExtensionInitialize,
+	    &arda::d3d12_detail::D3D12ExtensionShutdown};
+	return &Descriptor;
 }

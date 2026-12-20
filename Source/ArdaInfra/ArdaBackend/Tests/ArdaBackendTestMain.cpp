@@ -1,6 +1,6 @@
 #include "ArdaBackend.h"
 #include "ArdaTestValidation.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 #include "RHI/Shaders/ArdaShaderCompiler.h"
 
 #include <gtest/gtest.h>
@@ -200,16 +200,16 @@ namespace
 			ConfigureShaderCompiler(RuntimeConfiguration);
 
 			bool FoundShaderTarget = false;
-			for (const FArdaBackendModuleDescriptor& Module : EnumerateBackendModules())
+			for (const FArdaGraphicsRuntimeDesc& Runtime : GetArdaGraphicsRuntimeRegistry().GetRuntimeDescs())
 			{
-				if (Module.mShaderArtifactExtension.empty())
+				if (Runtime.mShaderArtifactExtension.empty())
 				{
 					continue;
 				}
 				FoundShaderTarget = true;
 				const FArdaShaderCompileResult Result =
 				    EnsureRegisteredShaderArtifacts(std::filesystem::path(ARDA_BACKEND_TEST_SHADER_DIR),
-				        Module.mName.c_str());
+				        Runtime.mRuntimeId.c_str());
 				if (!Result)
 				{
 					const char* Message = Result.mDiagnostics.empty() ? "Ardashir runtime shader compilation failed."
@@ -271,14 +271,14 @@ namespace
 			RuntimeConfiguration.mCommonArguments = {"-T", "cs_6_6", "-HV", "2021", "-enable-16bit-types"};
 			ConfigureShaderCompiler(RuntimeConfiguration);
 			ASSERT_TRUE(FArdaShaderTypeRegistration::CommitAll());
-			for (const auto& Module : EnumerateBackendModules())
+			for (const auto& Runtime : GetArdaGraphicsRuntimeRegistry().GetRuntimeDescs())
 			{
-				if (Module.mShaderArtifactExtension.empty())
+				if (Runtime.mShaderArtifactExtension.empty())
 				{
 					continue;
 				}
 				FArdaShaderTarget Target;
-				ASSERT_TRUE(ResolveShaderTarget(Module.mName.c_str(), Target));
+				ASSERT_TRUE(ResolveShaderTarget(Runtime.mRuntimeId.c_str(), Target));
 				for (const auto* Type : {&Subgroup.GetType(),
 				         &Float16.GetType(),
 				         &Int8.GetType(),
@@ -298,7 +298,7 @@ namespace
 					}
 					ConfigureShaderCompiler(ShaderConfiguration);
 					const auto Result =
-					    EnsureRegisteredShaderArtifact(*Type, Module.mName.c_str(), 0, ARDA_BACKEND_TEST_SHADER_DIR);
+					    EnsureRegisteredShaderArtifact(*Type, Runtime.mRuntimeId.c_str(), 0, ARDA_BACKEND_TEST_SHADER_DIR);
 					EXPECT_TRUE(Result) << (Result.mDiagnostics.empty() ? "Shader compilation failed"
 					                                                    : Result.mDiagnostics.front().mMessage.c_str());
 				}

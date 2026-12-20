@@ -2,7 +2,7 @@
 #pragma once
 
 #include "RHI/Scheduling/ArdaRHIBufferCopyCompletion.h"
-#include "RHI/Providers/ArdaRHIProviderCommandList.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeCommandList.h"
 #include "RHI/Config/ArdaRHIValidation.h"
 #include "RHI/Shaders/ArdaRHIBindingValidation.h"
 #include "RHI/Resources/ArdaRHITextureBufferImpl.h"
@@ -59,7 +59,7 @@ namespace arda::detail
 
 		FArdaCommandList(FArdaRHIDeviceImpl* Device,
 		    EArdaRHIQueueType Queue,
-		    eastl::unique_ptr<IArdaProviderCommandList> Native,
+		    eastl::unique_ptr<IArdaGraphicsRuntimeCommandList> Native,
 		    eastl::shared_ptr<FArdaLifetimeTracker> LifetimeTracker);
 
 		IArdaRHIDevice* GetDevice() const noexcept override;
@@ -190,7 +190,7 @@ namespace arda::detail
 				    Invalid("Push constants require nonempty DWORD-aligned data fitting every bound push block.");
 				return;
 			}
-			mNative->SetPushConstants(Data, Size);
+			LatchError(mNative->SetPushConstants(Data, Size));
 		}
 
 		void Draw(const FArdaRHIDrawArguments& Arguments) override;
@@ -245,7 +245,7 @@ namespace arda::detail
 			mNative->EndMarker();
 		}
 
-		IArdaProviderCommandList& GetNative() const noexcept
+		IArdaGraphicsRuntimeCommandList& GetNative() const noexcept
 		{
 			return *mNative;
 		}
@@ -300,7 +300,7 @@ namespace arda::detail
 		    const eastl::vector<FArdaRHIBindingLayoutRef>& Layouts) const;
 		TArdaRHIRef<FArdaRHIDeviceImpl> mDevice;
 		EArdaRHIQueueType mQueue = EArdaRHIQueueType::Graphics;
-		eastl::unique_ptr<IArdaProviderCommandList> mNative;
+		eastl::unique_ptr<IArdaGraphicsRuntimeCommandList> mNative;
 		FArdaRHIMeshletState mMeshletState;
 		FArdaRHIGraphicsState mGraphicsState;
 		EArdaPipelineKind mPipelineKind = EArdaPipelineKind::None;

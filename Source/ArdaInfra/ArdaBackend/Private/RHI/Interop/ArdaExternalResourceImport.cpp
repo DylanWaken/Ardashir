@@ -116,8 +116,8 @@ namespace arda
 			    Desc.mTexture,
 			    mTextureImportCache,
 			    mDevice->GetTextureImportTypeName(),
-			    &IArdaRHIProviderDevice::ImportTexture,
-			    &IArdaRHIProviderDevice::GetTextureMemoryRequirements);
+			    &IArdaGraphicsRuntimeDevice::ImportTexture,
+			    &IArdaGraphicsRuntimeDevice::GetTextureMemoryRequirements);
 		}
 
 		TArdaRHIResult<FArdaRHIBufferRef> FArdaRHIDeviceImpl::ImportNativeBuffer(
@@ -127,8 +127,8 @@ namespace arda
 			    Desc.mBuffer,
 			    mBufferImportCache,
 			    mDevice->GetBufferImportTypeName(),
-			    &IArdaRHIProviderDevice::ImportBuffer,
-			    &IArdaRHIProviderDevice::GetBufferMemoryRequirements);
+			    &IArdaGraphicsRuntimeDevice::ImportBuffer,
+			    &IArdaGraphicsRuntimeDevice::GetBufferMemoryRequirements);
 		}
 	}
 }

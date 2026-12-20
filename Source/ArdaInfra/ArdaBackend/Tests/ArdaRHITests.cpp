@@ -1,7 +1,7 @@
 #include "ArdaTestValidation.h"
 #include "ArdaBackend.h"
 #include "RHI/Config/ArdaRHICapabilities.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 #include "RHI/Resources/ArdaRHIRef.h"
 #include "RHI/Resources/ArdaRHIResource.h"
 
@@ -14,12 +14,12 @@ namespace
 
 	bool ConfigureLinkedBackend(FArdaBackendConfiguration& Configuration)
 	{
-		const auto Modules = EnumerateBackendModules();
-		if (Modules.empty())
+		const auto Runtimes = GetArdaGraphicsRuntimeRegistry().GetRuntimeDescs();
+		if (Runtimes.empty())
 		{
 			return false;
 		}
-		Configuration.mBackendName = Modules.front().mName;
+		Configuration.mBackendName = Runtimes.front().mRuntimeId;
 		return ConfigureBackend(Configuration);
 	}
 

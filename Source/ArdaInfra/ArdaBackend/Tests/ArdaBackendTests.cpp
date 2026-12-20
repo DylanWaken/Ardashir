@@ -1,7 +1,7 @@
 #include "ArdaTestBackend.h"
 #include "ArdaTestRhiHelpers.h"
 #include "ArdaBackend.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 #include "RHI/Interop/ArdaExternalInterop.h"
 #include "RHI/Resources/ArdaHash.h"
 
@@ -25,14 +25,16 @@ namespace
 	using namespace arda;
 	using namespace arda::test_helpers;
 
-	IArdaBackendModule* FindLinkedTestBackendModule()
+	eastl::shared_ptr<IArdaGraphicsRuntimeExtension> FindLinkedTestGraphicsRuntime()
 	{
-		if (IArdaBackendModule* Module = FindDefaultBackendModule())
+		auto& Registry = GetArdaGraphicsRuntimeRegistry();
+		if (auto Runtime = Registry.FindDefaultRuntime())
 		{
-			return Module;
+			return Runtime;
 		}
-		const auto Modules = EnumerateBackendModules();
-		return Modules.empty() ? nullptr : FindBackendModule(Modules.front().mName.c_str());
+		const auto Descs = Registry.GetRuntimeDescs();
+		return Descs.empty() ? eastl::shared_ptr<IArdaGraphicsRuntimeExtension>{}
+		                     : Registry.FindRuntime(Descs.front().mRuntimeId.c_str());
 	}
 
 	class FArdaExternalTestCleanup
@@ -146,23 +148,23 @@ namespace
 		}
 	};
 
-	class FArdaTestBackendModule final : public IArdaBackendModule
+	class FArdaTestGraphicsRuntime final : public IArdaGraphicsRuntimeExtension
 	{
 	public:
 		EArdaInitializeResult mCreateResult = EArdaInitializeResult::Failure;
 
-		explicit FArdaTestBackendModule(const char* Name)
+		explicit FArdaTestGraphicsRuntime(const char* Name)
 		{
-			mDescriptor.mName = Name;
-			mDescriptor.mDisplayName = "Test backend";
-			mDescriptor.mShaderBinaryFormat = EArdaShaderBinaryFormat::BackendDefined;
-			mDescriptor.mShaderArtifactExtension = ".testbin";
-			mDescriptor.mbSupportsOwnedDevice = true;
+			mDesc.mRuntimeId = Name;
+			mDesc.mDisplayName = "Test backend";
+			mDesc.mShaderBinaryFormat = EArdaShaderBinaryFormat::BackendDefined;
+			mDesc.mShaderArtifactExtension = ".testbin";
+			mDesc.mbSupportsOwnedDevice = true;
 		}
 
-		const FArdaBackendModuleDescriptor& GetDescriptor() const noexcept override
+		const FArdaGraphicsRuntimeDesc& GetDesc() const noexcept override
 		{
-			return mDescriptor;
+			return mDesc;
 		}
 
 		TArdaRHIResult<eastl::vector<FArdaAdapterInfo>> EnumerateAdapters() const override
@@ -170,12 +172,12 @@ namespace
 			return {};
 		}
 
-		FArdaBackendDeviceCreateResult CreateDevice(const FArdaBackendConfiguration&,
+		FArdaGraphicsRuntimeDeviceCreateResult CreateDevice(const FArdaBackendConfiguration&,
 		    const FArdaAdapterId&,
 		    IArdaWindowSurface*,
 		    const IArdaExternalDeviceProvider*) override
 		{
-			FArdaBackendDeviceCreateResult Res;
+			FArdaGraphicsRuntimeDeviceCreateResult Res;
 			Res.mResult = mCreateResult;
 			Res.mError = "Test device initialization result";
 			return Res;
@@ -187,7 +189,7 @@ namespace
 		}
 
 	private:
-		FArdaBackendModuleDescriptor mDescriptor;
+		FArdaGraphicsRuntimeDesc mDesc;
 	};
 
 	void VerifyAdvancedResources(IArdaRHIDevice& Device, const char* BackendName)
@@ -353,18 +355,21 @@ TEST(ArdaBackend, CoreUtilitiesRegistryAndCacheConfig)
 	EXPECT_FALSE(EmptyA || EmptyB);
 	EXPECT_STREQ(GetBackendModuleName(), "ArdaBackend");
 
-	// Native module separation.
-	IArdaBackendModule* Vulkan = FindBackendModule("native-vulkan");
-	IArdaBackendModule* D3D12 = FindBackendModule("native-d3d12");
+	// Dynamic graphics runtime extension separation.
+	auto& GraphicsRegistry = GetArdaGraphicsRuntimeRegistry();
+	const auto Vulkan = GraphicsRegistry.FindRuntime(ArdaGraphicsRuntimeVulkanId);
+	const auto D3D12 = GraphicsRegistry.FindRuntime(ArdaGraphicsRuntimeD3D12Id);
 #if defined(ARDA_TEST_NATIVE_VULKAN)
 	ASSERT_NE(Vulkan, nullptr);
-	EXPECT_EQ(Vulkan->GetDescriptor().mShaderArtifactExtension, ".spv");
+	EXPECT_EQ(Vulkan->GetDesc().mShaderArtifactExtension, ".spv");
+	EXPECT_EQ(GraphicsRegistry.GetRuntimeExtensionId(ArdaGraphicsRuntimeVulkanId), "arda.graphics.vulkan");
 #else
 	EXPECT_EQ(Vulkan, nullptr);
 #endif
 #if defined(ARDA_TEST_NATIVE_D3D12)
 	ASSERT_NE(D3D12, nullptr);
-	EXPECT_EQ(D3D12->GetDescriptor().mShaderArtifactExtension, ".dxil");
+	EXPECT_EQ(D3D12->GetDesc().mShaderArtifactExtension, ".dxil");
+	EXPECT_EQ(GraphicsRegistry.GetRuntimeExtensionId(ArdaGraphicsRuntimeD3D12Id), "arda.graphics.d3d12");
 	if (Vulkan)
 	{
 		EXPECT_NE(D3D12, Vulkan);
@@ -373,14 +378,15 @@ TEST(ArdaBackend, CoreUtilitiesRegistryAndCacheConfig)
 	EXPECT_EQ(D3D12, nullptr);
 #endif
 
-	// Custom backend module registration and init result propagation.
+	// Custom graphics runtime registration and init result propagation.
 	ShutdownBackend();
 	const FArdaBackendConfiguration Original = GetBackendConfiguration();
-	FArdaTestBackendModule Module("test-custom-rhi"), Collision("test-custom-rhi");
-	ASSERT_TRUE(RegisterBackendModule(Module));
-	EXPECT_TRUE(RegisterBackendModule(Module));
-	EXPECT_FALSE(RegisterBackendModule(Collision));
-	EXPECT_EQ(FindBackendModule("test-custom-rhi"), &Module);
+	auto Module = eastl::make_shared<FArdaTestGraphicsRuntime>("test-custom-rhi");
+	auto Collision = eastl::make_shared<FArdaTestGraphicsRuntime>("test-custom-rhi");
+	ASSERT_TRUE(GraphicsRegistry.RegisterRuntime(Module));
+	EXPECT_TRUE(GraphicsRegistry.RegisterRuntime(Module));
+	EXPECT_FALSE(GraphicsRegistry.RegisterRuntime(Collision));
+	EXPECT_EQ(GraphicsRegistry.FindRuntime("test-custom-rhi"), Module);
 	auto CustomCfg = MakeArdaTestBackendConfiguration();
 	CustomCfg.mBackendName = "test-custom-rhi";
 	CustomCfg.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
@@ -389,14 +395,14 @@ TEST(ArdaBackend, CoreUtilitiesRegistryAndCacheConfig)
 	         EArdaInitializeResult::Failure,
 	         EArdaInitializeResult::Unavailable})
 	{
-		Module.mCreateResult = Result;
+		Module->mCreateResult = Result;
 		EXPECT_FALSE(InitializeBackend());
 		EXPECT_EQ(GetBackendInitializeResult(), Result);
 		EXPECT_STREQ(GetBackendError().c_str(), "Test device initialization result");
 	}
 	ASSERT_TRUE(ConfigureBackend(Original));
-	EXPECT_TRUE(UnregisterBackendModule(Module));
-	EXPECT_EQ(FindBackendModule("test-custom-rhi"), nullptr);
+	EXPECT_TRUE(GraphicsRegistry.UnregisterRuntime("test-custom-rhi"));
+	EXPECT_EQ(GraphicsRegistry.FindRuntime("test-custom-rhi"), nullptr);
 
 	// Shader and pipeline cache configuration validation.
 	auto CacheCfg = MakeArdaTestBackendConfiguration();
@@ -441,10 +447,10 @@ TEST(ArdaBackend, ExternalDeviceAndResourceProviderRegistriesAndErrors)
 	EXPECT_TRUE(UnregisterExternalDeviceProvider(DevFirst));
 	EXPECT_EQ(GetExternalDeviceProvider(), nullptr);
 
-	IArdaBackendModule* Module = FindLinkedTestBackendModule();
-	ASSERT_NE(Module, nullptr);
+	const auto Runtime = FindLinkedTestGraphicsRuntime();
+	ASSERT_NE(Runtime, nullptr);
 	auto ExtCfg = MakeArdaTestBackendConfiguration();
-	ExtCfg.mBackendName = Module->GetDescriptor().mName;
+	ExtCfg.mBackendName = Runtime->GetDesc().mRuntimeId;
 	ExtCfg.mDeviceSource = EArdaDeviceSource::ExternalProvider;
 	ExtCfg.mbEnableValidation = false;
 	ASSERT_TRUE(ConfigureBackend(ExtCfg));
@@ -475,7 +481,7 @@ TEST(ArdaBackend, ExternalDeviceAndResourceProviderRegistriesAndErrors)
 	}
 	ResFirst.mBackendName = "not-the-configured-module";
 	EXPECT_EQ(ImportExternalBuffer(ResFirst.mName, 13).mStatus.mCode, EArdaRHIResult::WrongDevice);
-	ResFirst.mBackendName = Module->GetDescriptor().mName.c_str();
+	ResFirst.mBackendName = Runtime->GetDesc().mRuntimeId.c_str();
 	ResFirst.mBufferStatus = FArdaRHIStatus::Error(EArdaRHIResult::BackendFailure, "buf-err");
 	auto BufErr = ImportExternalBuffer(ResFirst.mName, 14);
 	EXPECT_EQ(BufErr.mStatus.mCode, EArdaRHIResult::BackendFailure);
@@ -666,14 +672,14 @@ TEST(ArdaBackend, D3D12ValidationInitializationAllowsDxgiDebugFallback)
 TEST(ArdaBackend, NativeLifetimeDescriptorsAndHostDeviceCopies)
 {
 	size_t TestedBackends = 0;
-	for (const FArdaBackendModuleDescriptor& Module : EnumerateBackendModules())
+	for (const FArdaGraphicsRuntimeDesc& Runtime : GetArdaGraphicsRuntimeRegistry().GetRuntimeDescs())
 	{
-		if (!Module.mbSupportsOwnedDevice)
+		if (!Runtime.mbSupportsOwnedDevice)
 		{
 			continue;
 		}
 		FArdaTestBackendScope Scope(false);
-		if (!Scope.Init(Module.mName.c_str(),
+		if (!Scope.Init(Runtime.mRuntimeId.c_str(),
 		        [](FArdaBackendConfiguration& C)
 		        {
 			        C.mbEnableValidation = false;
@@ -729,19 +735,19 @@ TEST(ArdaBackend, NativeLifetimeDescriptorsAndHostDeviceCopies)
 
 			auto VS = LoadShaderArtifact(*Device,
 			    ARDA_BACKEND_TEST_SHADER_DIR,
-			    Module.mName.c_str(),
+			    Runtime.mRuntimeId.c_str(),
 			    "ArdaPipelineStateTestVS",
 			    "PipelineStateTestVS",
 			    EArdaRHIShaderStage::Vertex);
 			auto PS = LoadShaderArtifact(*Device,
 			    ARDA_BACKEND_TEST_SHADER_DIR,
-			    Module.mName.c_str(),
+			    Runtime.mRuntimeId.c_str(),
 			    "ArdaPipelineStateTestPS",
 			    "PipelineStateTestPS",
 			    EArdaRHIShaderStage::Pixel);
 			auto CS = LoadShaderArtifact(*Device,
 			    ARDA_BACKEND_TEST_SHADER_DIR,
-			    Module.mName.c_str(),
+			    Runtime.mRuntimeId.c_str(),
 			    "ArdaShaderStructTest",
 			    "ShaderStructTestCS",
 			    EArdaRHIShaderStage::Compute);
@@ -1012,4 +1018,293 @@ TEST(ArdaBackend, InitializesVulkanDevice)
 #else
 	VerifyDeviceInitialization("native-vulkan");
 #endif
+}
+
+TEST(ArdaBackend, GraphicsRuntimeRegistryDynamicLoadingAndValidation)
+{
+	FArdaGraphicsRuntimeRegistry Registry;
+	const uint64_t InitialEpoch = Registry.GetMutationEpoch();
+
+	// Reject malformed descriptors and mismatched ABI / RHI interface versions.
+	EXPECT_EQ(Registry.RegisterRuntimeExtension(nullptr).mCode, EArdaRHIResult::InvalidArgument);
+
+	FArdaGraphicsRuntimeExtensionDescriptorV1 BadAbi;
+	BadAbi.mAbiVersion = 999u;
+	BadAbi.mExtensionId = "test.bad.abi";
+	EXPECT_EQ(Registry.RegisterRuntimeExtension(&BadAbi).mCode, EArdaRHIResult::Unsupported);
+
+	FArdaGraphicsRuntimeExtensionDescriptorV1 BadRhi;
+	BadRhi.mRhiInterfaceVersion = 1u;
+	BadRhi.mExtensionId = "test.bad.rhi";
+	EXPECT_EQ(Registry.RegisterRuntimeExtension(&BadRhi).mCode, EArdaRHIResult::Unsupported);
+
+	FArdaGraphicsRuntimeExtensionDescriptorV1 NoFactory;
+	NoFactory.mExtensionId = "test.no.factory";
+	EXPECT_EQ(Registry.RegisterRuntimeExtension(&NoFactory).mCode, EArdaRHIResult::InvalidArgument);
+
+	// Register a valid descriptor in-process and verify epoch + unload lifecycle.
+	FArdaGraphicsRuntimeExtensionDescriptorV1 GoodExt;
+	GoodExt.mExtensionId = "test.graphics.descriptor";
+	GoodExt.mExtensionVersion = "1.0.0";
+	GoodExt.mCreateRuntimes = [](const FArdaGraphicsRuntimeHostApiV1*,
+	                              void*,
+	                              eastl::vector<eastl::shared_ptr<IArdaGraphicsRuntimeExtension>>& OutRuntimes)
+	{
+		OutRuntimes.push_back(eastl::make_shared<FArdaTestGraphicsRuntime>("test-descriptor-runtime"));
+		return FArdaRHIStatus::Success();
+	};
+	ASSERT_TRUE(Registry.RegisterRuntimeExtension(&GoodExt));
+	EXPECT_GT(Registry.GetMutationEpoch(), InitialEpoch);
+	EXPECT_EQ(Registry.GetRuntimeExtensionId("test-descriptor-runtime"), "test.graphics.descriptor");
+	EXPECT_EQ(Registry.UnregisterRuntime("test-descriptor-runtime").mCode, EArdaRHIResult::InvalidState);
+	EXPECT_EQ(Registry.RegisterRuntimeExtension(&GoodExt).mCode, EArdaRHIResult::InvalidArgument);
+	ASSERT_TRUE(Registry.UnloadRuntimeExtension("test.graphics.descriptor"));
+	EXPECT_EQ(Registry.FindRuntime("test-descriptor-runtime"), nullptr);
+
+	// Dynamically discover and load built-in graphics extension shared libraries into an isolated registry.
+	const auto ProcessExtensions = GetArdaGraphicsRuntimeRegistry().GetLoadedExtensionIds();
+	const auto ProcessRuntimes = GetArdaGraphicsRuntimeRegistry().GetRuntimeIds();
+#if defined(ARDA_TEST_NATIVE_VULKAN)
+	EXPECT_NE(eastl::find(ProcessExtensions.begin(), ProcessExtensions.end(), eastl::string("arda.graphics.vulkan")),
+	    ProcessExtensions.end());
+	EXPECT_NE(eastl::find(ProcessRuntimes.begin(), ProcessRuntimes.end(), eastl::string(ArdaGraphicsRuntimeVulkanId)),
+	    ProcessRuntimes.end());
+#endif
+#if defined(_WIN32) && defined(ARDA_TEST_NATIVE_D3D12)
+	EXPECT_NE(eastl::find(ProcessExtensions.begin(), ProcessExtensions.end(), eastl::string("arda.graphics.d3d12")),
+	    ProcessExtensions.end());
+	EXPECT_NE(eastl::find(ProcessRuntimes.begin(), ProcessRuntimes.end(), eastl::string(ArdaGraphicsRuntimeD3D12Id)),
+	    ProcessRuntimes.end());
+#endif
+}
+
+TEST(ArdaBackend, UnimplementedGraphicsRuntimeDefaultsReturnUnsupported)
+{
+	struct FArdaMinimalObject final : IArdaProviderObject
+	{
+		const void* GetIdentity() const noexcept override
+		{
+			return this;
+		}
+	};
+
+	class FArdaMinimalCommandList final : public IArdaGraphicsRuntimeCommandList
+	{
+	public:
+		bool IsOpen() const noexcept override
+		{
+			return mbOpen;
+		}
+
+		FArdaRHIStatus Open() override
+		{
+			mbOpen = true;
+			return {};
+		}
+
+		FArdaRHIStatus Close() override
+		{
+			mbOpen = false;
+			return {};
+		}
+
+		FArdaRHIStatus Reset() override
+		{
+			mbOpen = false;
+			return {};
+		}
+
+		FArdaRHIStatus SetComputeState(const FArdaProviderComputeState&) override
+		{
+			return {};
+		}
+
+	private:
+		bool mbOpen = false;
+	};
+
+	class FArdaMinimalDevice final : public IArdaGraphicsRuntimeDevice
+	{
+	public:
+		FArdaMinimalDevice()
+		{
+			mCapabilities.mLimits.mMaxComputeWorkGroupCount[0] = 65535;
+			mCapabilities.mLimits.mMaxComputeWorkGroupCount[1] = 65535;
+			mCapabilities.mLimits.mMaxComputeWorkGroupCount[2] = 65535;
+		}
+
+		const FArdaRHICapabilities& GetCapabilities() const noexcept override
+		{
+			return mCapabilities;
+		}
+
+		FArdaProviderObjectResult CreateShader(const FArdaRHIShaderDesc&) override
+		{
+			return {eastl::make_shared<FArdaMinimalObject>(), {}};
+		}
+
+		FArdaProviderObjectResult CreateBindingLayout(const FArdaRHIBindingLayoutDesc&) override
+		{
+			return {eastl::make_shared<FArdaMinimalObject>(), {}};
+		}
+
+		FArdaProviderObjectResult CreateBindingSet(const FArdaRHIBindingSetDesc&,
+		    const FArdaProviderObjectRef&,
+		    const eastl::vector<FArdaProviderBinding>&) override
+		{
+			return {eastl::make_shared<FArdaMinimalObject>(), {}};
+		}
+
+		FArdaProviderObjectResult CreateComputePipeline(const FArdaProviderComputePipelineCreateInfo&) override
+		{
+			return {eastl::make_shared<FArdaMinimalObject>(), {}};
+		}
+
+		TArdaRHIResult<eastl::unique_ptr<IArdaGraphicsRuntimeCommandList>> CreateCommandList(EArdaRHIQueueType,
+		    bool) override
+		{
+			return {eastl::make_unique<FArdaMinimalCommandList>(), {}};
+		}
+
+		FArdaRHIStatus WaitForIdle() override
+		{
+			return {};
+		}
+
+	private:
+		FArdaRHICapabilities mCapabilities;
+	};
+
+	class FArdaMinimalContext final : public IArdaGraphicsRuntimeDeviceContext
+	{
+	};
+
+	class FArdaMinimalRuntime final : public IArdaGraphicsRuntimeExtension
+	{
+	public:
+		FArdaMinimalRuntime()
+		{
+			mDesc.mRuntimeId = "test-minimal-unimplemented";
+			mDesc.mDisplayName = "Minimal Unimplemented Test Runtime";
+			mDesc.mShaderBinaryFormat = EArdaShaderBinaryFormat::BackendDefined;
+			mDesc.mShaderArtifactExtension = ".minbin";
+			mDesc.mbSupportsOwnedDevice = true;
+		}
+
+		const FArdaGraphicsRuntimeDesc& GetDesc() const noexcept override
+		{
+			return mDesc;
+		}
+
+		FArdaGraphicsRuntimeDeviceCreateResult CreateDevice(const FArdaBackendConfiguration&,
+		    const FArdaAdapterId&,
+		    IArdaWindowSurface*,
+		    const IArdaExternalDeviceProvider*) override
+		{
+			FArdaAdapterInfo Adapter;
+			Adapter.mId = {mDesc.mRuntimeId, "minimal-0"};
+			Adapter.mName = "Minimal Unimplemented Adapter";
+			return {EArdaInitializeResult::Success,
+			    eastl::move(Adapter),
+			    eastl::make_unique<FArdaMinimalContext>(),
+			    eastl::make_shared<FArdaMinimalDevice>(),
+			    {}};
+		}
+
+	private:
+		FArdaGraphicsRuntimeDesc mDesc;
+	};
+
+	ShutdownBackend();
+	const auto OriginalCfg = GetBackendConfiguration();
+	auto& Registry = GetArdaGraphicsRuntimeRegistry();
+	auto Minimal = eastl::make_shared<FArdaMinimalRuntime>();
+	ASSERT_TRUE(Registry.RegisterRuntime(Minimal));
+
+	struct FArdaCleanupGuard
+	{
+		FArdaBackendConfiguration mOriginal;
+		~FArdaCleanupGuard()
+		{
+			ShutdownBackend();
+			(void)GetArdaGraphicsRuntimeRegistry().UnregisterRuntime("test-minimal-unimplemented");
+			(void)ConfigureBackend(mOriginal);
+		}
+	} Guard{OriginalCfg};
+
+	// EnumerateAdapters defaults to Unimplemented -> Unsupported.
+	EXPECT_EQ(EnumerateAdapters("test-minimal-unimplemented").mStatus.mCode, EArdaRHIResult::Unsupported);
+
+	FArdaBackendConfiguration Config;
+	Config.mBackendName = "test-minimal-unimplemented";
+	Config.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
+	Config.mPipelineCacheDirectory.clear();
+	ASSERT_TRUE(ConfigureBackend(Config)) << GetBackendError().c_str();
+	ASSERT_TRUE(InitializeBackend()) << GetBackendError().c_str();
+
+	const auto Device = GetDevice();
+	ASSERT_TRUE(Device);
+
+	// Unimplemented device operations cleanly report EArdaRHIResult::Unsupported.
+	FArdaRHIBufferDesc BufDesc;
+	BufDesc.mByteSize = 64;
+	BufDesc.mUsage = EArdaRHIBufferUsage::UnorderedAccess;
+	const auto Buf = Device->CreateBuffer(BufDesc);
+	EXPECT_EQ(Buf.mStatus.mCode, EArdaRHIResult::Unsupported);
+	EXPECT_NE(Buf.mStatus.mMessage.find("unimplemented"), eastl::string::npos);
+
+	FArdaRHITextureDesc TexDesc;
+	TexDesc.mWidth = 4;
+	TexDesc.mHeight = 4;
+	TexDesc.mFormat = EArdaRHIFormat::RGBA8UNorm;
+	TexDesc.mUsage = EArdaRHITextureUsage::ShaderResource;
+	EXPECT_EQ(Device->CreateTexture(TexDesc).mStatus.mCode, EArdaRHIResult::Unsupported);
+	EXPECT_EQ(Device->CreateSampler(FArdaRHISamplerDesc{}).mStatus.mCode, EArdaRHIResult::Unsupported);
+	EXPECT_EQ(Device->CreateEventQuery().mStatus.mCode, EArdaRHIResult::Unsupported);
+	EXPECT_EQ(Device->CreateTimerQuery().mStatus.mCode, EArdaRHIResult::Unsupported);
+	EXPECT_EQ(Device->CreateGpuFence().mStatus.mCode, EArdaRHIResult::Unsupported);
+
+	// Unimplemented void-signature command list calls (Dispatch, SetPushConstants) latch Unsupported on Close().
+	const uint8_t DummyCode[4] = {1, 2, 3, 4};
+	FArdaRHIShaderDesc ShaderDesc;
+	ShaderDesc.mStage = EArdaRHIShaderStage::Compute;
+	ShaderDesc.mBytecode = DummyCode;
+	ShaderDesc.mBytecodeSize = sizeof(DummyCode);
+	ShaderDesc.mEntryPoint = "Main";
+	auto Shader = Device->CreateShader(ShaderDesc);
+	ASSERT_TRUE(Shader);
+
+	FArdaRHIBindingLayoutDesc LayoutDesc;
+	LayoutDesc.mVisibility = EArdaRHIShaderStage::Compute;
+	FArdaRHIBindingLayoutItem PushItem;
+	PushItem.mType = EArdaRHIBindingType::PushConstants;
+	PushItem.mArraySize = 16;
+	LayoutDesc.mItems.push_back(PushItem);
+	auto Layout = Device->CreateBindingLayout(LayoutDesc);
+	ASSERT_TRUE(Layout);
+
+	FArdaRHIComputePipelineDesc PipeDesc;
+	PipeDesc.mComputeShader = Shader.mValue;
+	PipeDesc.mBindingLayouts.push_back(Layout.mValue);
+	auto Pipe = Device->CreateComputePipeline(PipeDesc);
+	ASSERT_TRUE(Pipe);
+
+	auto Cmd = Device->CreateCommandList(EArdaRHIQueueType::Graphics);
+	ASSERT_TRUE(Cmd);
+	ASSERT_TRUE(Cmd.mValue->Open());
+	FArdaRHIComputeState ComputeState;
+	ComputeState.mPipeline = Pipe.mValue;
+	ASSERT_TRUE(Cmd.mValue->SetComputeState(ComputeState));
+	Cmd.mValue->Dispatch(1, 1, 1);
+	const auto CloseDispatchStatus = Cmd.mValue->Close();
+	EXPECT_EQ(CloseDispatchStatus.mCode, EArdaRHIResult::Unsupported);
+	EXPECT_NE(CloseDispatchStatus.mMessage.find("unimplemented"), eastl::string::npos);
+
+	ASSERT_TRUE(Cmd.mValue->Reset());
+	ASSERT_TRUE(Cmd.mValue->SetComputeState(ComputeState));
+	const uint32_t PushData[4] = {1, 2, 3, 4};
+	Cmd.mValue->SetPushConstants(PushData, sizeof(PushData));
+	const auto ClosePushStatus = Cmd.mValue->Close();
+	EXPECT_EQ(ClosePushStatus.mCode, EArdaRHIResult::Unsupported);
+	EXPECT_NE(ClosePushStatus.mMessage.find("unimplemented"), eastl::string::npos);
 }

@@ -3,7 +3,7 @@
 #include "RHI/Pipelines/ArdaRHIProviderPipelineCache.h"
 
 #include "RHI/Resources/ArdaHash.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 #include "FileOperations/ArdaFileOperations.h"
 
 #include <cctype>

@@ -38,6 +38,7 @@ set_target_properties(PixelSortShaders PROPERTIES FOLDER "Ardashir/Tests/Example
 if(ARDASHIR_BACKEND_D3D12)
     ardashir_deploy_d3d12_agility(PixelSort)
 endif()
+ardashir_deploy_graphics_extensions(PixelSort)
 ardashir_deploy_compute_extensions(PixelSort)
 ardashir_test_validation(PixelSort OPTIONAL)
 

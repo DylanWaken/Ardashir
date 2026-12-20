@@ -1,6 +1,6 @@
 #include "ArdaTestBackend.h"
 #include "ArdaBackend.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 
 #include <gtest/gtest.h>
 
@@ -300,17 +300,17 @@ namespace arda
 
 		TEST_F(FArdaVulkanAdapterTest, ModuleRejectsForeignAndIncompleteAdapterIdentities)
 		{
-			auto* Module = FindBackendModule("native-vulkan");
-			ASSERT_NE(Module, nullptr);
+			const auto Runtime = GetArdaGraphicsRuntimeRegistry().FindRuntime("native-vulkan");
+			ASSERT_NE(Runtime, nullptr);
 			for (const FArdaAdapterId& Adapter : {FArdaAdapterId{"native-d3d12", "luid:123"},
 			         FArdaAdapterId{"native-vulkan", ""},
 			         FArdaAdapterId{"", "uuid:123"}})
 			{
-				const auto Result = Module->CreateDevice(mConfiguration, Adapter, nullptr, nullptr);
+				const auto Result = Runtime->CreateDevice(mConfiguration, Adapter, nullptr, nullptr);
 				EXPECT_EQ(Result.mResult, EArdaInitializeResult::Failure);
 				EXPECT_FALSE(Result.mError.empty());
-				EXPECT_FALSE(Result.mBackendRuntime);
-				EXPECT_FALSE(Result.mProviderDevice);
+				EXPECT_FALSE(Result.mContext);
+				EXPECT_FALSE(Result.mDevice);
 			}
 		}
 	}

@@ -180,7 +180,7 @@ namespace arda
 		void InitImpl(const char* BackendName, eastl::function<void(FArdaBackendConfiguration&)> Configure)
 		{
 			ShutdownBackend();
-			if (BackendName && !FindBackendModule(BackendName))
+			if (BackendName && !GetArdaGraphicsRuntimeRegistry().FindRuntime(BackendName))
 			{
 				GTEST_SKIP() << "Backend not built: " << BackendName;
 			}
@@ -212,7 +212,7 @@ namespace arda
 		void SetUp() override
 		{
 			ShutdownBackend();
-			if (!FindBackendModule(GetParam()))
+			if (!GetArdaGraphicsRuntimeRegistry().FindRuntime(GetParam()))
 			{
 				GTEST_SKIP() << "Backend not built";
 			}

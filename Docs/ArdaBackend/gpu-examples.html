@@ -130,7 +130,7 @@
 ctest --test-dir build -C Debug -R ArdaBackend --output-on-failure</code></pre>
 <p>Use the platform's actual executable directory for direct --gtest_filter runs. Shader artifacts and fixtures are deployed by the test build. Missing validation skips dependent GPU tests; see <a href="validation.html">validation setup and failure diagnosis</a>. A capability skip is not evidence that the skipped operation ran.</p></section><section id="fixture"><h2>Shared fixture and application replacements</h2><p>The workloads below are functions in the same anonymous namespace as this source-backed scaffold. It defines FArdaExtendedDiagnosticCallback, FArdaExtendedBackendCleanup, LoadExtendedShaderArtifact, CreateExtendedShader and the Expect*State checks. In an application, replace GoogleTest assertions with checked status handling; use a diagnostic sink that lives through ShutdownBackend, an RAII shutdown guard, and a bytecode loader rooted in your deployed shader directory.</p><p>ARDASHIR_BUILD_TESTS deploys artifacts and defines ARDA_BACKEND_TEST_SHADER_DIR. The shared ArdaTestBackend.h macro returns a GoogleTest skip only for ValidationUnavailable; see <a href="validation.html#results">validation result handling</a>. Other assertions must remain failures. The lifetime-only example uses CreateArtifactShader for the same artifact-loading operation, FArdaCollectingDiagnosticCallback for error counting, and FArdaExternalTestCleanup for shutdown/provider cleanup; use the scaffold equivalents when adapting it without external providers. Windows presentation examples additionally use the native surface class below.</p><details><summary>Headers, diagnostic sink, shutdown guard, loader and state assertions</summary><pre><code class="language-cpp">#include &quot;ArdaTestBackend.h&quot;
 #include &quot;ArdaBackend.h&quot;
-#include &quot;RHI/Providers/ArdaBackendProvider.h&quot;
+#include &quot;RHI/Extensions/ArdaGraphicsRuntimeExtension.h&quot;
 #include &quot;../../ArdaBackendImpls/ArdaGpuTimestamp.h&quot;
 #include &quot;RHI/Pipelines/ArdaPipelineStateCache.h&quot;
 #include &quot;RHI/Shaders/ArdaGlobalShaderMap.h&quot;
@@ -866,7 +866,7 @@ float4 BindingSpacePS()
 </code></pre></details></section>
 <section id="shader-artifacts"><h2>Build the exact shader variants</h2><p>ArdaLocalRayTracingTest is compiled from ArdaRayTracingTest.hlsl with ARDA_LOCAL_RECORDS defined by EnableLocalRecords. This selects the native local-record ABI; the ordinary ArdaRayTracingTest variant uses fallback constants. Preserve that distinction when testing local argument bytes: omitting the define can produce the expected constants without reading the host records.</p><p>The source-backed test environment below pairs each artifact name, source, entry point and compilation hook, then calls EnsureRegisteredShaderArtifacts for each linked backend. This also supplies the resource-collection and graphics-fallback variants used above. CMake supplies the source and output directory definitions; application deployments should use their own writable compiler cache and deployable artifact directory. See <a href="shaders.html">shader registration and compilation</a> for the application workflow.</p><details><summary>Artifact registrations and compilation environment</summary><pre><code class="language-cpp">#include &quot;ArdaBackend.h&quot;
 #include &quot;ArdaTestValidation.h&quot;
-#include &quot;RHI/Providers/ArdaBackendProvider.h&quot;
+#include &quot;RHI/Extensions/ArdaGraphicsRuntimeExtension.h&quot;
 #include &quot;RHI/Shaders/ArdaShaderCompiler.h&quot;
 
 #include &lt;gtest/gtest.h&gt;
@@ -1072,7 +1072,7 @@ namespace
 			ConfigureShaderCompiler(RuntimeConfiguration);
 
 			bool FoundShaderTarget = false;
-			for (const FArdaBackendModuleDescriptor&amp; Module : EnumerateBackendModules())
+			for (const FArdaGraphicsRuntimeDesc&amp; Runtime : GetArdaGraphicsRuntimeRegistry().GetRuntimeDescs())
 			{
 				if (Module.mShaderArtifactExtension.empty())
 				{
@@ -1143,7 +1143,7 @@ namespace
 			RuntimeConfiguration.mCommonArguments = {&quot;-T&quot;, &quot;cs_6_6&quot;, &quot;-HV&quot;, &quot;2021&quot;, &quot;-enable-16bit-types&quot;};
 			ConfigureShaderCompiler(RuntimeConfiguration);
 			ASSERT_TRUE(FArdaShaderTypeRegistration::CommitAll());
-			for (const auto&amp; Module : EnumerateBackendModules())
+			for (const auto&amp; Runtime : GetArdaGraphicsRuntimeRegistry().GetRuntimeDescs())
 			{
 				if (Module.mShaderArtifactExtension.empty())
 				{
@@ -1198,7 +1198,7 @@ int main(int ArgumentCount, char** Arguments)
 	ShutdownBackend();
 	FArdaExtendedDiagnosticCallback Diagnostics;
 	FArdaExtendedBackendCleanup Cleanup;
-	IArdaBackendModule* Module = FindBackendModule(BackendName);
+	auto Runtime = GetArdaGraphicsRuntimeRegistry().FindRuntime(BackendName);
 	ASSERT_NE(Module, nullptr);
 
 	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
@@ -1426,7 +1426,7 @@ int main(int ArgumentCount, char** Arguments)
 
 	FArdaExternalTestCleanup Cleanup;
 	size_t TestedBackends = 0;
-	for (const FArdaBackendModuleDescriptor&amp; Module : EnumerateBackendModules())
+	for (const FArdaGraphicsRuntimeDesc&amp; Runtime : GetArdaGraphicsRuntimeRegistry().GetRuntimeDescs())
 	{
 		if (!Module.mbSupportsOwnedDevice)
 		{
@@ -1670,7 +1670,7 @@ int main(int ArgumentCount, char** Arguments)
 	ShutdownBackend();
 	FArdaExtendedDiagnosticCallback Diagnostics;
 	FArdaExtendedBackendCleanup Cleanup;
-	IArdaBackendModule* Module = FindBackendModule(BackendName);
+	auto Runtime = GetArdaGraphicsRuntimeRegistry().FindRuntime(BackendName);
 	ASSERT_NE(Module, nullptr);
 	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
 	Configuration.mBackendName = Module-&gt;GetDescriptor().mName;
@@ -1924,7 +1924,7 @@ int main(int ArgumentCount, char** Arguments)
 	ShutdownBackend();
 	FArdaExtendedDiagnosticCallback Diagnostics;
 	FArdaExtendedBackendCleanup Cleanup;
-	IArdaBackendModule* Module = FindBackendModule(BackendName);
+	auto Runtime = GetArdaGraphicsRuntimeRegistry().FindRuntime(BackendName);
 	ASSERT_NE(Module, nullptr);
 	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
 	Configuration.mBackendName = Module-&gt;GetDescriptor().mName;
@@ -2028,7 +2028,7 @@ int main(int ArgumentCount, char** Arguments)
 	ShutdownBackend();
 	FArdaExtendedDiagnosticCallback Diagnostics;
 	FArdaExtendedBackendCleanup Cleanup;
-	IArdaBackendModule* Module = FindBackendModule(BackendName);
+	auto Runtime = GetArdaGraphicsRuntimeRegistry().FindRuntime(BackendName);
 	ASSERT_NE(Module, nullptr);
 	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
 	Configuration.mBackendName = BackendName;
@@ -2168,7 +2168,7 @@ int main(int ArgumentCount, char** Arguments)
 	ShutdownBackend();
 	FArdaExtendedDiagnosticCallback Diagnostics;
 	FArdaExtendedBackendCleanup Cleanup;
-	IArdaBackendModule* Module = FindBackendModule(BackendName);
+	auto Runtime = GetArdaGraphicsRuntimeRegistry().FindRuntime(BackendName);
 	ASSERT_NE(Module, nullptr);
 	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
 	Configuration.mBackendName = Module-&gt;GetDescriptor().mName;
@@ -2335,7 +2335,7 @@ int main(int ArgumentCount, char** Arguments)
 	ShutdownBackend();
 	FArdaExtendedDiagnosticCallback Diagnostics;
 	FArdaExtendedBackendCleanup Cleanup;
-	IArdaBackendModule* Module = FindBackendModule(BackendName);
+	auto Runtime = GetArdaGraphicsRuntimeRegistry().FindRuntime(BackendName);
 	ASSERT_NE(Module, nullptr);
 	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
 	Configuration.mBackendName = Module-&gt;GetDescriptor().mName;
@@ -2469,7 +2469,7 @@ int main(int ArgumentCount, char** Arguments)
 	ShutdownBackend();
 	FArdaExtendedDiagnosticCallback Diagnostics;
 	FArdaExtendedBackendCleanup Cleanup;
-	IArdaBackendModule* Module = FindBackendModule(BackendName);
+	auto Runtime = GetArdaGraphicsRuntimeRegistry().FindRuntime(BackendName);
 	ASSERT_NE(Module, nullptr);
 	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
 	Configuration.mBackendName = Module-&gt;GetDescriptor().mName;
@@ -2606,7 +2606,7 @@ int main(int ArgumentCount, char** Arguments)
 	ShutdownBackend();
 	FArdaExtendedDiagnosticCallback Diagnostics;
 	FArdaExtendedBackendCleanup Cleanup;
-	IArdaBackendModule* Module = FindBackendModule(BackendName);
+	auto Runtime = GetArdaGraphicsRuntimeRegistry().FindRuntime(BackendName);
 	ASSERT_NE(Module, nullptr);
 	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
 	Configuration.mBackendName = Module-&gt;GetDescriptor().mName;
@@ -3078,7 +3078,7 @@ int main(int ArgumentCount, char** Arguments)
 	ShutdownBackend();
 	FArdaExtendedDiagnosticCallback Diagnostics;
 	FArdaExtendedBackendCleanup Cleanup;
-	IArdaBackendModule* Module = FindBackendModule(&quot;native-d3d12&quot;);
+	auto Runtime = GetArdaGraphicsRuntimeRegistry().FindRuntime(&quot;native-d3d12&quot;);
 	ASSERT_NE(Module, nullptr);
 	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
 	Configuration.mBackendName = Module-&gt;GetDescriptor().mName;
@@ -3755,7 +3755,7 @@ int main(int ArgumentCount, char** Arguments)
 	ShutdownBackend();
 	FArdaExtendedDiagnosticCallback Diagnostics;
 	FArdaExtendedBackendCleanup Cleanup;
-	IArdaBackendModule* Module = FindBackendModule(BackendName);
+	auto Runtime = GetArdaGraphicsRuntimeRegistry().FindRuntime(BackendName);
 	ASSERT_NE(Module, nullptr);
 	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
 	Configuration.mBackendName = Module-&gt;GetDescriptor().mName;
@@ -3912,7 +3912,7 @@ int main(int ArgumentCount, char** Arguments)
 	ShutdownBackend();
 	FArdaExtendedDiagnosticCallback Diagnostics;
 	FArdaExtendedBackendCleanup Cleanup;
-	IArdaBackendModule* Module = FindBackendModule(BackendName);
+	auto Runtime = GetArdaGraphicsRuntimeRegistry().FindRuntime(BackendName);
 	ASSERT_NE(Module, nullptr);
 	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
 	Configuration.mBackendName = BackendName;
@@ -4189,7 +4189,7 @@ int main(int ArgumentCount, char** Arguments)
 	ASSERT_TRUE(Surface.IsValid());
 
 	FArdaExtendedDiagnosticCallback Diagnostics;
-	IArdaBackendModule* Module = FindBackendModule(&quot;native-d3d12&quot;);
+	auto Runtime = GetArdaGraphicsRuntimeRegistry().FindRuntime(&quot;native-d3d12&quot;);
 	ASSERT_NE(Module, nullptr);
 	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
 	Configuration.mBackendName = Module-&gt;GetDescriptor().mName;
@@ -4336,7 +4336,7 @@ int main(int ArgumentCount, char** Arguments)
 	ShutdownBackend();
 	FArdaExtendedDiagnosticCallback Diagnostics;
 	FArdaExtendedBackendCleanup Cleanup;
-	IArdaBackendModule* Module = FindBackendModule(BackendName);
+	auto Runtime = GetArdaGraphicsRuntimeRegistry().FindRuntime(BackendName);
 	ASSERT_NE(Module, nullptr);
 	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
 	Configuration.mBackendName = Module-&gt;GetDescriptor().mName;
@@ -4595,7 +4595,7 @@ int main(int ArgumentCount, char** Arguments)
 	ShutdownBackend();
 	FArdaExtendedDiagnosticCallback Diagnostics;
 	FArdaExtendedBackendCleanup Cleanup;
-	IArdaBackendModule* Module = FindBackendModule(BackendName);
+	auto Runtime = GetArdaGraphicsRuntimeRegistry().FindRuntime(BackendName);
 	ASSERT_NE(Module, nullptr);
 	FArdaBackendConfiguration Configuration = arda::MakeArdaTestBackendConfiguration();
 	Configuration.mBackendName = Module-&gt;GetDescriptor().mName;

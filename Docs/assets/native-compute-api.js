@@ -1822,6 +1822,27 @@ window.ArdaNativeComputeApi = {
       "sourceLine": 128
     },
     {
+      "id": "api-arda-getardacudahostinteropapi-f23167c3",
+      "name": "GetArdaCudaHostInteropApi",
+      "qualifiedName": "arda::GetArdaCudaHostInteropApi",
+      "kind": "function",
+      "component": "cuda",
+      "page": "api-reference.html",
+      "signature": "[[nodiscard]] const FArdaCudaHostInteropApiV1* GetArdaCudaHostInteropApi() noexcept",
+      "summary": "Returns the process-lifetime C-ABI CUDA host interop table for \"arda.interop.cuda.v1\".",
+      "details": "Returns the process-lifetime C-ABI CUDA host interop table for \"arda.interop.cuda.v1\".",
+      "source": "Source/ArdaInfra/ArdaBackendImpls/Cuda/Public/CUDA/ArdaCudaHostInteropAbi.h",
+      "params": [],
+      "returns": "",
+      "ownership": "",
+      "errors": "",
+      "threading": "",
+      "related": [
+        "arda"
+      ],
+      "sourceLine": 180
+    },
+    {
       "id": "api-arda-ensureardacudahostinteropregistered-397a90c4",
       "name": "EnsureArdaCudaHostInteropRegistered",
       "qualifiedName": "arda::EnsureArdaCudaHostInteropRegistered",
@@ -1840,7 +1861,7 @@ window.ArdaNativeComputeApi = {
       "related": [
         "arda"
       ],
-      "sourceLine": 180
+      "sourceLine": 183
     },
     {
       "id": "api-arda-eardacudamoduleformat-95da79a9",

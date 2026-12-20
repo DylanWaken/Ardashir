@@ -148,10 +148,10 @@
                 <td><code>#include "ArdaGraph.h"</code></td>
               </tr>
               <tr>
-                <td>Select concrete graphics/compute provider binaries (D3D12, Vulkan, CUDA/CiG, NVAPI) at build time</td>
+                <td>Build and deploy dynamic Graphics Runtime Extensions (Vulkan 1.4, D3D12 Agility SDK) and CUDA host interop</td>
                 <td><strong>ArdaBackendImpls</strong></td>
-                <td>Linked automatically via root CMake options</td>
-                <td>Provider headers only when extending providers</td>
+                <td>Deployed via <code>ardashir_deploy_graphics_extensions(Target)</code></td>
+                <td>Extension headers in <code>RHI/Extensions/</code> when authoring custom runtimes</td>
               </tr>
             </tbody>
           </table>
@@ -168,10 +168,14 @@ target_link_libraries(MyApp PRIVATE
     Ardashir::ArdaMath              # Eigen-backed camera, projection, and HLSL packing
 )
 
-# Root CMake configure options select which concrete providers are linked in:
-#   -DARDASHIR_BACKEND_VULKAN=ON
-#   -DARDASHIR_BACKEND_D3D12=ON    (Windows)
-#   -DARDASHIR_ENABLE_CUDA=ON      (optional CUDA / CiG provider)</code></pre>
+# Deploy dynamic Graphics &amp; Compute Runtime Extensions next to your executable:
+ardashir_deploy_graphics_extensions(MyApp)
+ardashir_deploy_compute_extensions(MyApp)
+
+# Root CMake configure options select which dynamic extensions are built:
+#   -DARDASHIR_BACKEND_VULKAN=ON   (ArdaVulkanRuntimeExtension)
+#   -DARDASHIR_BACKEND_D3D12=ON    (ArdaD3D12RuntimeExtension on Windows)
+#   -DARDASHIR_ENABLE_CUDA=ON      (ArdaCudaRuntimeExtension)</code></pre>
         <p>All public types live in <code>namespace arda</code>. Operations that can fail return either <a href="../ArdaBackend/api-reference.html#api-arda-rhi-fardarhistatus-a19f9625"><code>FArdaRHIStatus</code></a> or <a href="../ArdaBackend/api-reference.html#api-arda-rhi-tardarhiresult-3000786e"><code>TArdaRHIResult&lt;T&gt;</code></a> (with <code>.mValue</code> and <code>.mStatus</code>), both convertible to <code>bool</code>.</p>
       </section>
 

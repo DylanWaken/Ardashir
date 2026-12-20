@@ -2463,21 +2463,23 @@ namespace arda
 	{
 		static FArdaComputeRuntimeRegistry& Instance = []() -> FArdaComputeRuntimeRegistry&
 		{
-			static FArdaComputeRuntimeRegistry Registry;
-			auto Contributor = eastl::make_shared<FArdaRuntimeRegistryFeatureContributor>(Registry);
+			// Intentionally immortal for process lifetime so dynamic compute extension DLLs never
+			// race other static registries during atexit teardown.
+			auto* Registry = new FArdaComputeRuntimeRegistry();
+			auto Contributor = eastl::make_shared<FArdaRuntimeRegistryFeatureContributor>(*Registry);
 			(void)RegisterArdaRHIDeviceFeatureContributor(eastl::move(Contributor));
 
 			const auto ExeDir = GetArdaExecutableDirectory();
 			if (!ExeDir.empty())
 			{
-				Registry.AddSearchDirectory(ExeDir / "ComputeExtensions" / "Runtimes");
+				Registry->AddSearchDirectory(ExeDir / "ComputeExtensions" / "Runtimes");
 			}
 			for (const auto& EnvDir : GetArdaExtensionEnvDirectories("ARDA_RUNTIME_EXTENSION_DIR"))
 			{
-				Registry.AddSearchDirectory(EnvDir);
+				Registry->AddSearchDirectory(EnvDir);
 			}
-			Registry.DiscoverExtensions();
-			return Registry;
+			Registry->DiscoverExtensions();
+			return *Registry;
 		}();
 		return Instance;
 	}

@@ -11,7 +11,7 @@
 #include "RHI/Interop/ArdaExternalInterop.h"
 #include "RHI/Interop/ArdaHostInteropService.h"
 #include "RHI/Scheduling/ArdaSwapChain.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 #include "RHI/Pipelines/ArdaRHIProviderPipelineCache.h"
 #include "RHI/Pipelines/ArdaPipelineStateCache.h"
 #include "RHI/Shaders/ArdaShaderCompiler.h"
@@ -49,9 +49,9 @@ namespace arda
 	[[nodiscard]] bool ConfigureBackend(const FArdaBackendConfiguration& Configuration);
 
 	/**
-     * Selects a registered backend module by stable name.
-     * @param BackendName Name returned by EnumerateBackendModules.
-     * @return True when the named module exists and configuration was accepted.
+     * Selects a registered Graphics Runtime Extension by stable runtime ID.
+     * @param BackendName Runtime ID registered in GetArdaGraphicsRuntimeRegistry() (e.g. "native-d3d12", "native-vulkan").
+     * @return True when the named runtime exists and configuration was accepted.
      */
 	[[nodiscard]] bool ConfigureBackend(const char* BackendName);
 
@@ -131,45 +131,17 @@ namespace arda
 	[[nodiscard]] const char* GetBackendModuleName() noexcept;
 
 	// ================================
-	// Graphics backend modules and shader targets
+	// Graphics runtime selection and shader targets
 	// ================================
 
-	/**
-     * Registers a linkable backend module by its stable descriptor name.
-     * Re-registering the same object is idempotent; name collisions are rejected.
-     * @param Module Module that remains alive until it is unregistered.
-     * @return True when the module is registered.
-     */
-	[[nodiscard]] bool RegisterBackendModule(IArdaBackendModule& Module);
-
-	/**
-     * Removes an inactive backend module from the process registry.
-     * @param Module Exact module object previously registered.
-     * @return True when absent or successfully removed.
-     */
-	[[nodiscard]] bool UnregisterBackendModule(IArdaBackendModule& Module);
-
-	/**
-     * Finds a registered backend by stable name.
-     * @param Name Stable module name.
-     * @return Non-owning module pointer, or null.
-     */
-	[[nodiscard]] IArdaBackendModule* FindBackendModule(const char* Name) noexcept;
-
-	/** @return The highest-priority registered backend module, or null. */
-	[[nodiscard]] IArdaBackendModule* FindDefaultBackendModule() noexcept;
-
-	/** Resolves a registered module into an immutable shader target. */
+	/** Resolves a registered Graphics Runtime Extension into an immutable shader target. */
 	[[nodiscard]] bool ResolveShaderTarget(const char* BackendName, FArdaShaderTarget& OutTarget) noexcept;
 
-	/** Resolves the highest-priority registered module into a shader target. */
+	/** Resolves the highest-priority registered Graphics Runtime Extension into a shader target. */
 	[[nodiscard]] bool ResolveDefaultShaderTarget(FArdaShaderTarget& OutTarget) noexcept;
 
-	/** @return Copies of all registered descriptors in stable name order. */
-	[[nodiscard]] eastl::vector<FArdaBackendModuleDescriptor> EnumerateBackendModules();
-
-	/** @return Selected module after initialization, or null. */
-	[[nodiscard]] const IArdaBackendModule* GetActiveBackendModule() noexcept;
+	/** @return Selected Graphics Runtime Extension after initialization, or null. */
+	[[nodiscard]] eastl::shared_ptr<IArdaGraphicsRuntimeExtension> GetActiveGraphicsRuntime() noexcept;
 
 	// ================================
 	// External device providers

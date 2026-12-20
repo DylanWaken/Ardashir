@@ -2,7 +2,7 @@
 #include "ArdaTestBackend.h"
 #include "CUDA/ArdaCudaExtensions.h"
 #include "NativeCompute/ArdaNativeCompute.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 
 #include <EASTL/algorithm.h>
 #include <gtest/gtest.h>

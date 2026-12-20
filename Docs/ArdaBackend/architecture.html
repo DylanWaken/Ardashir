@@ -180,7 +180,7 @@
             <dt>Public RHI layer — <code>arda</code></dt>
             <dd>Defines descriptors, capabilities, result types, resource interfaces, command lists, and the device creation/submission surface.</dd>
             <dt>Backend provider contract</dt>
-            <dd><code>IArdaBackendModule</code> advertises a linked implementation and creates an <code>IArdaBackendRuntime</code> plus an RHI provider. The runtime owns module-private lifetime and presentation state; <code>FArdaRHIDeviceRef</code> is the public device.</dd>
+            <dd><code>IArdaGraphicsRuntimeExtension</code> advertises a dynamically loaded or in-process runtime and creates an <code>IArdaGraphicsRuntimeDeviceContext</code> plus an <code>IArdaGraphicsRuntimeDevice</code>. The context owns extension-private lifetime and presentation state; <code>FArdaRHIDeviceRef</code> is the unified public device.</dd>
             <dt>Linked implementation layer</dt>
             <dd>Converts Arda descriptors and calls to a native API or a host <a class="term" data-term="engine-rhi" href="../glossary.html#term-engine-rhi">engine RHI</a>, wraps returned objects, and carries device identity.</dd>
             <dt>Native backend layer</dt>

@@ -3,7 +3,7 @@
 #include "ArdaGpuTimestamp.h"
 #include "RHI/Config/ArdaAssert.h"
 #include "RHI/Device/ArdaRHIDevice.h"
-#include "RHI/Providers/ArdaRHIProviderDevice.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeDevice.h"
 #include "RHI/Resources/ArdaRHISubresources.h"
 #include "RHI/Scheduling/ArdaSwapChain.h"
 
@@ -359,7 +359,7 @@ namespace arda::backend_detail
 	class FArdaSwapChainBase : public IArdaSwapChain
 	{
 	public:
-		FArdaSwapChainBase(eastl::shared_ptr<IArdaRHIProviderDevice> ProviderDevice,
+		FArdaSwapChainBase(eastl::shared_ptr<IArdaGraphicsRuntimeDevice> ProviderDevice,
 		    FArdaRHIDeviceRef ArdaDevice,
 		    uint32_t Width,
 		    uint32_t Height,
@@ -495,7 +495,7 @@ namespace arda::backend_detail
 			return true;
 		}
 
-		eastl::shared_ptr<IArdaRHIProviderDevice> mProviderDevice;
+		eastl::shared_ptr<IArdaGraphicsRuntimeDevice> mProviderDevice;
 		FArdaRHIDeviceRef mArdaDevice;
 		EArdaRHIFormat mFormat = EArdaRHIFormat::BGRA8UNorm;
 		uint32_t mWidth = 0;

@@ -10,8 +10,8 @@ A modular C++17 runtime for cross-API graphics (**Direct3D 12** & **Vulkan 1.4**
 
 | Module | Path | Role |
 | --- | --- | --- |
-| **ArdaBackend** | [`Source/ArdaInfra/ArdaBackend`](Source/ArdaInfra/ArdaBackend) | Cross-API RHI (devices, resources, shaders, pipelines, commands, presentation). |
-| **ArdaBackendImpls** | [`Source/ArdaInfra/ArdaBackendImpls`](Source/ArdaInfra/ArdaBackendImpls) | Native Vulkan 1.4, D3D12 Agility SDK, and pure-RHI CUDA host interop implementations. |
+| **ArdaBackend** | [`Source/ArdaInfra/ArdaBackend`](Source/ArdaInfra/ArdaBackend) | Unified cross-API RHI (devices, resources, shaders, pipelines, commands, presentation) and dynamic **Graphics Runtime Extension** registry (`FArdaGraphicsRuntimeRegistry`). |
+| **ArdaBackendImpls** | [`Source/ArdaInfra/ArdaBackendImpls`](Source/ArdaInfra/ArdaBackendImpls) | Dynamically loaded **Vulkan 1.4** (`ArdaVulkanRuntimeExtension`) and **Direct3D 12** (`ArdaD3D12RuntimeExtension`) Graphics Runtime Extensions plus pure-RHI CUDA host interop. |
 | **ArdaNativeCompute** | [`Source/ArdaInfra/ArdaNativeCompute`](Source/ArdaInfra/ArdaNativeCompute) | Modular native compute with dynamically loaded **Runtime Extensions** (CUDA, CiG, NVAPI) and **Kernel Extensions**, unified by single-source-of-truth operands (`FArdaComputeOperand`) and optional SPIR-V/DXIL shader fallbacks. |
 | **ArdaDependencyGraph** | [`Source/ArdaInfra/ArdaDependencyGraph`](Source/ArdaInfra/ArdaDependencyGraph) | Persistent GPU dependency graphs compiled by **ArdaInductor** (hazards, barriers, batching, async queues, VRAM aliasing, self-contained v4 `.ardagpu` model packages). |
 | **ArdaGraph** & **ArdaMath** | [`Source/ArdaInfra`](Source/ArdaInfra) | Generic directed graph containers and Eigen-based CPU graphics math. |
@@ -42,15 +42,22 @@ ctest --test-dir build-linux --output-on-failure
 
 **Common CMake options:**
 - `-DARDASHIR_ENABLE_CUDA=ON` — enable CUDA host interop and dynamic CUDA / CiG Runtime Extension (optional `-DARDASHIR_CUDA_INCLUDE_DIR=...`; no `nvcc` required for the core build).
-- `-DARDASHIR_BACKEND_D3D12=OFF` / `-DARDASHIR_BACKEND_VULKAN=OFF` — toggle native graphics backends.
+- `-DARDASHIR_BACKEND_D3D12=OFF` / `-DARDASHIR_BACKEND_VULKAN=OFF` — toggle building the dynamic D3D12 / Vulkan Graphics Runtime Extensions (`GraphicsExtensions/Runtimes/`).
 - `-DARDASHIR_ENABLE_GPU_VALIDATION=OFF` — build tests/examples without validation layers (optional SDK helper: `python SetupGraphicsSDK.py`).
 - `-DARDASHIR_BUILD_TESTS=OFF` — skip GoogleTest targets.
 
-## Native Compute in 10 Lines
+## Unified Runtime Extensions (Graphics & Native Compute)
 
-Runtime Extensions (e.g. `cuda`, `cuda-in-graphics`, `nvapi`) and Kernel Extensions are standalone C-ABI shared libraries loaded at runtime—either auto-discovered from `ComputeExtensions/{Runtimes,Kernels}` or loaded explicitly:
+Graphics runtimes (`native-vulkan`, `native-d3d12`, `unreal-rhi`) and native compute runtimes (`cuda`, `cuda-in-graphics`, `nvapi`, plus Kernel Extensions) share one unified dynamic extension registry pattern—auto-discovered from `<exe_dir>/{GraphicsExtensions,ComputeExtensions}/Runtimes` or loaded explicitly:
 
 ```cpp
+// Graphics Runtime Extensions (Vulkan / D3D12 auto-discovered from GraphicsExtensions/Runtimes/):
+auto& Graphics = arda::GetArdaGraphicsRuntimeRegistry();
+Graphics.LoadRuntimeExtension("GraphicsExtensions/Runtimes/ArdaVulkanRuntimeExtension.dll");
+arda::ConfigureBackend(arda::ArdaGraphicsRuntimeVulkanId);
+arda::InitializeBackend();
+
+// Compute Runtime & Kernel Extensions (CUDA / CiG / NVAPI auto-discovered from ComputeExtensions/Runtimes/):
 auto& Compute = arda::GetArdaNativeCompute();
 Compute.LoadRuntime("ComputeExtensions/Runtimes/ArdaCudaRuntimeExtension.dll");
 Compute.LoadKernel("MyKernels.dll");
@@ -64,7 +71,7 @@ auto Invocation = arda::FArdaComputeInvocation::Create()
 Compute.Record("my.fill.v1", *CommandList, Invocation);
 ```
 
-See [ArdaNativeCompute Guide](Docs/ArdaNativeCompute/index.html) and [Runtime & Kernel Extensions](Docs/ArdaNativeCompute/providers.html) for authoring custom extensions.
+See [Graphics Runtime Extensions](Docs/ArdaBackend/backend-modules.html), [ArdaNativeCompute Guide](Docs/ArdaNativeCompute/index.html), and [Runtime & Kernel Extensions](Docs/ArdaNativeCompute/providers.html) for authoring custom extensions.
 
 ## Examples & Profiling
 

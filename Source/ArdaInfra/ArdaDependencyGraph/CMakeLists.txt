@@ -22,6 +22,7 @@ if(ARDASHIR_BUILD_TESTS)
     target_compile_definitions(ArdaGraphTests PRIVATE
         ARDA_RDG_RECIPE_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Tests/Recipes/Nodes/Shaders")
     ardashir_test_validation(ArdaGraphTests)
+    ardashir_deploy_graphics_extensions(ArdaGraphTests)
     ardashir_deploy_compute_extensions(ArdaGraphTests)
     target_include_directories(ArdaGraphTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Private")
     target_compile_definitions(ArdaGraphTests PRIVATE

@@ -34,8 +34,14 @@ namespace
 		    eastl::shared_ptr<FArdaAllocatorObjectCounts> Counts)
 		    : mType(Type),
 		      mByteSize(ByteSize),
-		      mCounts(eastl::move(Counts))
+		      mCounts(eastl::move(Counts)),
+		      mIdentity(NextIdentity())
 		{
+		}
+
+		const void* GetIdentity() const noexcept override
+		{
+			return mIdentity;
 		}
 
 		~FArdaAllocatorObject() override
@@ -57,15 +63,22 @@ namespace
 		FArdaRHIMemoryAllocationInfo GetMemoryAllocationInfo() const noexcept override
 		{
 			return mHeap ? mHeap->GetMemoryAllocationInfo()
-			             : FArdaRHIMemoryAllocationInfo{this, mByteSize, mByteSize != 0};
+			             : FArdaRHIMemoryAllocationInfo{mIdentity, mByteSize, mByteSize != 0};
 		}
 
 		FArdaProviderObjectRef mHeap;
 
 	private:
+		static const void* NextIdentity() noexcept
+		{
+			static std::atomic<uintptr_t> Next{0x10000};
+			return reinterpret_cast<const void*>(Next.fetch_add(16, std::memory_order_relaxed));
+		}
+
 		EArdaRHIResourceType mType;
 		uint64_t mByteSize;
 		eastl::shared_ptr<FArdaAllocatorObjectCounts> mCounts;
+		const void* mIdentity = nullptr;
 	};
 
 	class FArdaAllocatorProvider final : public FArdaStubProviderDevice
@@ -314,7 +327,7 @@ namespace
 		bool mbFailSwapChainCreation = false;
 	};
 
-	class FArdaTestPresentationRuntime final : public IArdaBackendRuntime
+	class FArdaTestPresentationRuntime final : public IArdaGraphicsRuntimeDeviceContext
 	{
 	public:
 		explicit FArdaTestPresentationRuntime(FArdaTestPresentationState& State)
@@ -334,7 +347,7 @@ namespace
 			EXPECT_FALSE(IsBackendInitialized());
 			EXPECT_FALSE(GetDevice());
 			EXPECT_TRUE(GetDevices().empty());
-			EXPECT_EQ(GetActiveBackendModule(), nullptr);
+			EXPECT_EQ(GetActiveGraphicsRuntime(), nullptr);
 			if (mState.mbFailSwapChainCreation)
 			{
 				return {{}, "Injected swap chain creation failure."};
@@ -346,19 +359,19 @@ namespace
 		FArdaTestPresentationState& mState;
 	};
 
-	class FArdaTestPresentationModule final : public IArdaBackendModule
+	class FArdaTestPresentationModule final : public IArdaGraphicsRuntimeExtension
 	{
 	public:
 		FArdaTestPresentationModule()
 		{
-			mDescriptor.mName = "test-presentation";
+			mDescriptor.mRuntimeId = "test-presentation";
 			mDescriptor.mDisplayName = "Presentation test backend";
 			mDescriptor.mShaderBinaryFormat = EArdaShaderBinaryFormat::BackendDefined;
 			mDescriptor.mShaderArtifactExtension = ".testbin";
 			mDescriptor.mbSupportsOwnedDevice = true;
 		}
 
-		const FArdaBackendModuleDescriptor& GetDescriptor() const noexcept override
+		const FArdaGraphicsRuntimeDesc& GetDesc() const noexcept override
 		{
 			++mDescriptorReads;
 			static_cast<void>(IsBackendInitialized());
@@ -370,7 +383,7 @@ namespace
 			return {{GetAdapter("test-adapter"), GetAdapter("second-adapter")}, {}};
 		}
 
-		FArdaBackendDeviceCreateResult CreateDevice(const FArdaBackendConfiguration&,
+		FArdaGraphicsRuntimeDeviceCreateResult CreateDevice(const FArdaBackendConfiguration&,
 		    const FArdaAdapterId& RequestedAdapter,
 		    IArdaWindowSurface*,
 		    const IArdaExternalDeviceProvider*) override
@@ -398,12 +411,12 @@ namespace
 		FArdaAdapterInfo GetAdapter(const char* Id) const
 		{
 			FArdaAdapterInfo Adapter;
-			Adapter.mId = {mDescriptor.mName, Id};
+			Adapter.mId = {mDescriptor.mRuntimeId, Id};
 			Adapter.mName = "Test adapter";
 			return Adapter;
 		}
 
-		FArdaBackendModuleDescriptor mDescriptor;
+		FArdaGraphicsRuntimeDesc mDescriptor;
 	};
 
 	class FArdaBackendPresentationTest : public testing::Test
@@ -413,9 +426,10 @@ namespace
 		{
 			ShutdownBackend();
 			mOriginalConfiguration = GetBackendConfiguration();
-			ASSERT_TRUE(RegisterBackendModule(mModule));
+			mModule = eastl::make_shared<FArdaTestPresentationModule>();
+			ASSERT_TRUE(GetArdaGraphicsRuntimeRegistry().RegisterRuntime(mModule));
 			FArdaBackendConfiguration Config;
-			Config.mBackendName = mModule.GetDescriptor().mName;
+			Config.mBackendName = mModule->GetDesc().mRuntimeId;
 			Config.mShaderCompilationMode = EArdaShaderCompilationMode::LoadOnly;
 			Config.mPipelineCacheDirectory.clear();
 			ASSERT_TRUE(ConfigureBackend(Config)) << GetBackendError().c_str();
@@ -424,14 +438,15 @@ namespace
 		void TearDown() override
 		{
 			ShutdownBackend();
-			EXPECT_TRUE(UnregisterBackendModule(mModule));
-			if (!mOriginalConfiguration.mBackendName.empty() || FindDefaultBackendModule())
+			EXPECT_TRUE(GetArdaGraphicsRuntimeRegistry().UnregisterRuntime("test-presentation"));
+			if (!mOriginalConfiguration.mBackendName.empty() ||
+			    GetArdaGraphicsRuntimeRegistry().FindDefaultRuntime())
 			{
 				EXPECT_TRUE(ConfigureBackend(mOriginalConfiguration));
 			}
 		}
 
-		FArdaTestPresentationModule mModule;
+		eastl::shared_ptr<FArdaTestPresentationModule> mModule;
 		FArdaTestWindowSurface mSurface;
 		FArdaBackendConfiguration mOriginalConfiguration;
 	};
@@ -516,11 +531,11 @@ namespace
 
 	TEST_F(FArdaBackendPresentationTest, DuplicateInitAndFailedSwapChainPreserveState)
 	{
-		const auto Reads = mModule.mDescriptorReads;
-		EXPECT_EQ(FindBackendModule("test-presentation"), &mModule);
+		const auto Reads = mModule->mDescriptorReads;
+		EXPECT_EQ(GetArdaGraphicsRuntimeRegistry().FindRuntime("test-presentation").get(), mModule.get());
 		FArdaShaderTarget Target;
 		EXPECT_TRUE(ResolveShaderTarget("test-presentation", Target));
-		EXPECT_EQ(mModule.mDescriptorReads, Reads);
+		EXPECT_EQ(mModule->mDescriptorReads, Reads);
 
 		eastl::unique_ptr<IArdaSwapChain> SwapChain;
 		ASSERT_EQ(InitializeBackendForPresentation(mSurface, 32, 24, SwapChain), EArdaInitializeResult::Success);
@@ -530,24 +545,24 @@ namespace
 		EXPECT_EQ(InitializeBackendForPresentation(mSurface, 64, 48, SwapChain), EArdaInitializeResult::Failure);
 		EXPECT_EQ(SwapChain.get(), OrigSwap);
 		EXPECT_EQ(GetDevice(), OrigDev);
-		EXPECT_EQ(mModule.mState.mSwapChainAttempts, 1u);
+		EXPECT_EQ(mModule->mState.mSwapChainAttempts, 1u);
 
 		ShutdownBackend();
-		mModule.mState.mbFailSwapChainCreation = true;
-		const auto DestroyedBefore = mModule.mState.mDestroyedRuntimes;
+		mModule->mState.mbFailSwapChainCreation = true;
+		const auto DestroyedBefore = mModule->mState.mDestroyedRuntimes;
 		bool bOrigDestroyed = false;
 		SwapChain = eastl::make_unique<FArdaTestSwapChain>(16, 12, &bOrigDestroyed);
 		OrigSwap = SwapChain.get();
 		EXPECT_EQ(InitializeBackendForPresentation(mSurface, 32, 24, SwapChain), EArdaInitializeResult::Failure);
 		EXPECT_STREQ(GetBackendError().c_str(), "Injected swap chain creation failure.");
-		EXPECT_EQ(mModule.mState.mDestroyedRuntimes, DestroyedBefore + 1);
+		EXPECT_EQ(mModule->mState.mDestroyedRuntimes, DestroyedBefore + 1);
 		EXPECT_EQ(SwapChain.get(), OrigSwap);
 		EXPECT_FALSE(bOrigDestroyed || IsBackendInitialized() || GetDevice() || !GetDevices().empty());
 
-		mModule.mState.mbFailSwapChainCreation = false;
+		mModule->mState.mbFailSwapChainCreation = false;
 		ASSERT_EQ(InitializeBackendForPresentation(mSurface, 32, 24, SwapChain), EArdaInitializeResult::Success);
 		EXPECT_TRUE(SwapChain && bOrigDestroyed && IsBackendInitialized() && GetDevice());
-		EXPECT_EQ(GetActiveBackendModule(), &mModule);
+		EXPECT_EQ(GetActiveGraphicsRuntime().get(), mModule.get());
 	}
 
 	TEST_F(FArdaBackendPresentationTest, PerDeviceFeaturesAndRequirementValidation)

@@ -3,7 +3,7 @@ include_guard(GLOBAL)
 # Keep ownership visible in the source tree. Compatibility folders and flat RHI
 # headers must not silently reappear when new backend code is added.
 function(ardashir_validate_backend_layout BackendRoot)
-    set(ArdaRhiModules Device Providers Resources Pipelines Shaders
+    set(ArdaRhiModules Device Extensions Providers Resources Pipelines Shaders
         Memory Interop Scheduling Config)
     foreach(Visibility Public Private)
         if(Visibility STREQUAL "Public")

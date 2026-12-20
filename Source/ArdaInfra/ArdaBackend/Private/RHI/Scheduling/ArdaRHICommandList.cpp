@@ -7,7 +7,7 @@ namespace arda::detail
 {
 	FArdaCommandList::FArdaCommandList(FArdaRHIDeviceImpl* Device,
 	    EArdaRHIQueueType Queue,
-	    eastl::unique_ptr<IArdaProviderCommandList> Native,
+	    eastl::unique_ptr<IArdaGraphicsRuntimeCommandList> Native,
 	    eastl::shared_ptr<FArdaLifetimeTracker> LifetimeTracker)
 	    : FArdaResource(EArdaRHIResourceType::CommandList, "CommandList", Device, eastl::move(LifetimeTracker)),
 	      mDevice(Device),

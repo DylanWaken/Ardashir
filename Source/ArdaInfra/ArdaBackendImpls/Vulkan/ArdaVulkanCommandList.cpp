@@ -319,7 +319,7 @@ namespace arda::vk_detail
 			{
 				return Status;
 			}
-			SetPushConstants(Constants.data(), Constants.size());
+			(void)SetPushConstants(Constants.data(), Constants.size());
 		}
 		return {};
 	}
@@ -1905,7 +1905,7 @@ namespace arda::vk_detail
 		return SetGraphicsState(Graphics);
 	}
 
-	void FArdaVulkanCommandList::SetPushConstants(const void* Data, size_t Size)
+	FArdaRHIStatus FArdaVulkanCommandList::SetPushConstants(const void* Data, size_t Size)
 	{
 		const FArdaVulkanPipeline* Pipeline = mBoundGraphics ? mBoundGraphics
 		    : mBoundCompute                                  ? mBoundCompute
@@ -1920,6 +1920,7 @@ namespace arda::vk_detail
 			    static_cast<uint32_t>(eastl::min<size_t>(Size, Pipeline->mPushSize)),
 			    Data);
 		}
+		return {};
 	}
 
 	FArdaRHIStatus FArdaVulkanCommandList::EnsureRendering()
@@ -1944,35 +1945,37 @@ namespace arda::vk_detail
 			mRecordingError = Status;
 			return Status;
 		}
-		SetPushConstants(Constants.data(), Constants.size());
+		(void)SetPushConstants(Constants.data(), Constants.size());
 		return {};
 	}
 
-	void FArdaVulkanCommandList::Draw(const FArdaRHIDrawArguments& Arguments)
+	FArdaRHIStatus FArdaVulkanCommandList::Draw(const FArdaRHIDrawArguments& Arguments)
 	{
 		if (auto Status = EnsureRendering(); !Status)
 		{
-			mRecordingError = eastl::move(Status);
-			return;
+			mRecordingError = Status;
+			return Status;
 		}
 		mCommandBuffer.draw(Arguments.mVertexCount,
 		    Arguments.mInstanceCount,
 		    Arguments.mStartVertex,
 		    Arguments.mStartInstance);
+		return {};
 	}
 
-	void FArdaVulkanCommandList::DrawIndexed(const FArdaRHIDrawArguments& Arguments)
+	FArdaRHIStatus FArdaVulkanCommandList::DrawIndexed(const FArdaRHIDrawArguments& Arguments)
 	{
 		if (auto Status = EnsureRendering(); !Status)
 		{
-			mRecordingError = eastl::move(Status);
-			return;
+			mRecordingError = Status;
+			return Status;
 		}
 		mCommandBuffer.drawIndexed(Arguments.mVertexCount,
 		    Arguments.mInstanceCount,
 		    Arguments.mStartIndex,
 		    static_cast<int32_t>(Arguments.mStartVertex),
 		    Arguments.mStartInstance);
+		return {};
 	}
 
 	FArdaRHIStatus FArdaVulkanCommandList::DrawIndirect(const FArdaProviderObjectRef& Arguments,
@@ -2017,9 +2020,10 @@ namespace arda::vk_detail
 		return {};
 	}
 
-	void FArdaVulkanCommandList::Dispatch(uint32_t X, uint32_t Y, uint32_t Z)
+	FArdaRHIStatus FArdaVulkanCommandList::Dispatch(uint32_t X, uint32_t Y, uint32_t Z)
 	{
 		mCommandBuffer.dispatch(X, Y, Z);
+		return {};
 	}
 
 	FArdaRHIStatus FArdaVulkanCommandList::DispatchIndirect(const FArdaProviderObjectRef& Arguments, uint64_t Offset)

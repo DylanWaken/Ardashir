@@ -265,13 +265,15 @@ namespace arda
 		return Result;
 	}
 
-	FArdaRHIDeviceRef CreateArdaRHIDevice(eastl::shared_ptr<IArdaRHIProviderDevice> Device,
+	FArdaRHIDeviceRef CreateArdaRHIDevice(eastl::shared_ptr<IArdaGraphicsRuntimeDevice> Device,
 	    eastl::string BackendName,
-	    eastl::string ShaderBinaryFormat)
+	    eastl::string ShaderBinaryFormat,
+	    eastl::shared_ptr<const void> LibraryLifetime)
 	{
 		return Device ? FArdaRHIDeviceRef(new detail::FArdaRHIDeviceImpl(eastl::move(Device),
 		                    eastl::move(BackendName),
-		                    eastl::move(ShaderBinaryFormat)))
+		                    eastl::move(ShaderBinaryFormat),
+		                    eastl::move(LibraryLifetime)))
 		              : FArdaRHIDeviceRef{};
 	}
 }

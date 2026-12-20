@@ -7,7 +7,7 @@
 #include "RHI/Config/ArdaBackendFeatures.h"
 #include "RHI/Interop/ArdaExternalInterop.h"
 #include "RHI/Pipelines/ArdaRHIProviderPipelineCache.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 #include "RHI/Providers/ArdaCudaContextProvider.h"
 #include "RHI/Providers/ArdaExternalDeviceProvider.h"
 
@@ -1276,7 +1276,7 @@ namespace arda::vk_detail
 
 	class FArdaVulkanProviderDevice;
 
-	class FArdaVulkanCommandList final : public IArdaProviderCommandList, public IArdaCudaCommandListExtension
+	class FArdaVulkanCommandList final : public IArdaGraphicsRuntimeCommandList, public IArdaCudaCommandListExtension
 	{
 	public:
 		struct FArdaTextureTracking
@@ -1451,12 +1451,12 @@ namespace arda::vk_detail
 		FArdaRHIStatus SetComputeState(const FArdaProviderComputeState&) override;
 		FArdaRHIStatus SetMeshletState(const FArdaProviderMeshletState&) override;
 		FArdaRHIStatus SetRayTracingState(const FArdaProviderRayTracingState&) override;
-		void SetPushConstants(const void*, size_t) override;
-		void Draw(const FArdaRHIDrawArguments&) override;
-		void DrawIndexed(const FArdaRHIDrawArguments&) override;
+		FArdaRHIStatus SetPushConstants(const void*, size_t) override;
+		FArdaRHIStatus Draw(const FArdaRHIDrawArguments&) override;
+		FArdaRHIStatus DrawIndexed(const FArdaRHIDrawArguments&) override;
 		FArdaRHIStatus DrawIndirect(const FArdaProviderObjectRef&, uint64_t, uint32_t, uint32_t) override;
 		FArdaRHIStatus DrawIndexedIndirect(const FArdaProviderObjectRef&, uint64_t, uint32_t, uint32_t) override;
-		void Dispatch(uint32_t, uint32_t, uint32_t) override;
+		FArdaRHIStatus Dispatch(uint32_t, uint32_t, uint32_t) override;
 		FArdaRHIStatus DispatchIndirect(const FArdaProviderObjectRef&, uint64_t) override;
 		FArdaRHIStatus DispatchMesh(uint32_t, uint32_t, uint32_t) override;
 		FArdaRHIStatus DispatchRays(uint32_t, uint32_t, uint32_t) override;
@@ -1598,7 +1598,7 @@ namespace arda::vk_detail
 		bool mbDescriptorHeapsBound = false;
 	};
 
-	class FArdaVulkanProviderDevice final : public IArdaRHIProviderDevice, public IArdaCudaDeviceExtension
+	class FArdaVulkanProviderDevice final : public IArdaGraphicsRuntimeDevice, public IArdaCudaDeviceExtension
 	{
 	public:
 		FArdaVulkanProviderDevice(eastl::shared_ptr<FArdaVulkanContext> Context,
@@ -1615,16 +1615,36 @@ namespace arda::vk_detail
 
 		void* QueryExtension(const char* ExtensionId) noexcept override
 		{
-			return ExtensionId && std::strcmp(ExtensionId, ArdaCudaDeviceExtensionId) == 0
-			    ? static_cast<IArdaCudaDeviceExtension*>(this)
-			    : nullptr;
+			if (!ExtensionId)
+			{
+				return nullptr;
+			}
+			if (std::strcmp(ExtensionId, ArdaCudaDeviceExtensionId) == 0)
+			{
+				return static_cast<IArdaCudaDeviceExtension*>(this);
+			}
+			if (std::strcmp(ExtensionId, "arda.vulkan.dispatch_loader.v1") == 0)
+			{
+				return &VULKAN_HPP_DEFAULT_DISPATCHER;
+			}
+			return nullptr;
 		}
 
 		const void* QueryExtension(const char* ExtensionId) const noexcept override
 		{
-			return ExtensionId && std::strcmp(ExtensionId, ArdaCudaDeviceExtensionId) == 0
-			    ? static_cast<const IArdaCudaDeviceExtension*>(this)
-			    : nullptr;
+			if (!ExtensionId)
+			{
+				return nullptr;
+			}
+			if (std::strcmp(ExtensionId, ArdaCudaDeviceExtensionId) == 0)
+			{
+				return static_cast<const IArdaCudaDeviceExtension*>(this);
+			}
+			if (std::strcmp(ExtensionId, "arda.vulkan.dispatch_loader.v1") == 0)
+			{
+				return &VULKAN_HPP_DEFAULT_DISPATCHER;
+			}
+			return nullptr;
 		}
 
 		FArdaRHIStatus ValidateExternalComputeTexture(const FArdaRHITextureDesc& Desc) const override
@@ -1749,8 +1769,9 @@ namespace arda::vk_detail
 		TArdaRHIResult<bool> PollGpuFence(const FArdaProviderObjectRef&) override;
 		FArdaRHIStatus WaitGpuFence(const FArdaProviderObjectRef&) override;
 		FArdaRHIStatus ResetGpuFence(const FArdaProviderObjectRef&) override;
-		TArdaRHIResult<eastl::unique_ptr<IArdaProviderCommandList>> CreateCommandList(EArdaRHIQueueType, bool) override;
-		TArdaRHIResult<uint64_t> ExecuteCommandList(IArdaProviderCommandList&, EArdaRHIQueueType) override;
+		TArdaRHIResult<eastl::unique_ptr<IArdaGraphicsRuntimeCommandList>> CreateCommandList(EArdaRHIQueueType,
+		    bool) override;
+		TArdaRHIResult<uint64_t> ExecuteCommandList(IArdaGraphicsRuntimeCommandList&, EArdaRHIQueueType) override;
 		FArdaRHIStatus QueueWait(EArdaRHIQueueType, EArdaRHIQueueType, uint64_t) override;
 		FArdaRHIStatus WaitForSubmission(uint64_t) override;
 		TArdaRHIResult<bool> PollSubmission(uint64_t) override;

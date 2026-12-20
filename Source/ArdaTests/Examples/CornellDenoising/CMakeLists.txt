@@ -6,6 +6,7 @@ ardashir_test_validation(CornellDenoising OPTIONAL)
 if(WIN32 AND ARDASHIR_BACKEND_D3D12)
     ardashir_deploy_d3d12_agility(CornellDenoising)
 endif()
+ardashir_deploy_graphics_extensions(CornellDenoising)
 ardashir_deploy_compute_extensions(CornellDenoising)
 set_target_properties(CornellDenoising PROPERTIES FOLDER "Ardashir/Tests/Examples/CornellDenoising")
 

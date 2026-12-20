@@ -138,13 +138,7 @@
           <div class="glossary-entry__meta"><h3>Backend</h3><span class="category">Project</span></div>
           <p>The implementation layer that translates engine-facing operations to a lower-level system.</p>
           <p><strong>In Ardashir:</strong> ArdaBackend owns the graphics abstraction boundary, resource creation, shader integration, and pipeline setup.</p>
-          <div class="glossary-related"><strong>Related:</strong><ul class="related-links"><li><a href="#term-rhi">RHI</a></li><li><a href="#term-backend-module">Backend module</a></li><li><a href="#term-native-import">Native import</a></li></ul></div>
-        </article>
-        <article class="glossary-entry" id="term-backend-module" data-glossary-entry data-category="Project" data-search="Backend module Project A linkable implementation that satisfies ArdaBackend&#x27;s provider contract for device creation, RHI access, presentation, and shader compilation. Ardashir links native Vulkan and D3D12 modules today and can add an engine-RHI module without changing renderer-facing code.">
-          <div class="glossary-entry__meta"><h3>Backend module</h3><span class="category">Project</span></div>
-          <p>A linkable implementation that satisfies ArdaBackend&#x27;s provider contract for device creation, RHI access, presentation, and shader compilation.</p>
-          <p><strong>In Ardashir:</strong> Ardashir links native Vulkan and D3D12 modules today and can add an engine-RHI module without changing renderer-facing code.</p>
-          <div class="glossary-related"><strong>Related:</strong><ul class="related-links"><li><a href="#term-backend">Backend</a></li><li><a href="#term-provider-contract">Provider contract</a></li><li><a href="#term-link-time-registration">Link-time registration</a></li></ul></div>
+          <div class="glossary-related"><strong>Related:</strong><ul class="related-links"><li><a href="#term-rhi">RHI</a></li><li><a href="#term-backend-module">Graphics Runtime Extension</a></li><li><a href="#term-native-import">Native import</a></li></ul></div>
         </article>
         <article class="glossary-entry" id="term-barrier" data-glossary-entry data-category="Graphics" data-search="Barrier Graphics An ordering and visibility operation that makes resource usage transitions safe. ArdaBackend emits or tracks native barriers when resources change state or access pattern.">
           <div class="glossary-entry__meta"><h3>Barrier</h3><span class="category">Graphics</span></div>
@@ -331,7 +325,7 @@
           <div class="glossary-entry__meta"><h3>Engine RHI</h3><span class="category">Graphics</span></div>
           <p>A rendering hardware interface owned by a host engine rather than directly by an application library.</p>
           <p><strong>In Ardashir:</strong> An ArdaBackend module can adapt Unreal, Unity, Godot, or another host RHI by accepting named external objects and exposing Arda&#x27;s backend-neutral device facade.</p>
-          <div class="glossary-related"><strong>Related:</strong><ul class="related-links"><li><a href="#term-rhi">RHI</a></li><li><a href="#term-native-import">Native import</a></li><li><a href="#term-backend-module">Backend module</a></li></ul></div>
+          <div class="glossary-related"><strong>Related:</strong><ul class="related-links"><li><a href="#term-rhi">RHI</a></li><li><a href="#term-native-import">Native import</a></li><li><a href="#term-backend-module">Graphics Runtime Extension</a></li></ul></div>
         </article>
         <article class="glossary-entry" id="term-epilogue" data-glossary-entry data-category="Project" data-search="Epilogue Project A synthetic final graph node that anchors observable outputs and graph-exit state requirements. ArdaInductor generates exit transitions needed to restore persistent resource entry states for subsequent execution.">
           <div class="glossary-entry__meta"><h3>Epilogue</h3><span class="category">Project</span></div>
@@ -418,6 +412,12 @@
           <p><strong>In Ardashir:</strong> Unreal FGPUScene manages primitive, instance and optional payload data. It is not all mesh storage or every GI representation.</p>
           <div class="glossary-related"><strong>Related:</strong><ul class="related-links"><li><a href="#term-scene-primitive">Scene primitive</a></li><li><a href="#term-scene-instance">Scene instance</a></li><li><a href="#term-resource">Resource</a></li></ul></div>
         </article>
+        <article class="glossary-entry" id="term-backend-module" data-glossary-entry data-category="Project" data-search="Graphics Runtime Extension Project A dynamically loaded or in-process graphics implementation satisfying ArdaBackend&#x27;s unified RHI contract for device creation, RHI execution, presentation, and shader compilation. Ardashir builds ArdaVulkanRuntimeExtension and ArdaD3D12RuntimeExtension as dynamic libraries discovered at runtime via GetArdaGraphicsRuntimeRegistry() and supports in-process adapters such as ArdashirUnreal.">
+          <div class="glossary-entry__meta"><h3>Graphics Runtime Extension</h3><span class="category">Project</span></div>
+          <p>A dynamically loaded or in-process graphics implementation satisfying ArdaBackend&#x27;s unified RHI contract for device creation, RHI execution, presentation, and shader compilation.</p>
+          <p><strong>In Ardashir:</strong> Ardashir builds ArdaVulkanRuntimeExtension and ArdaD3D12RuntimeExtension as dynamic libraries discovered at runtime via GetArdaGraphicsRuntimeRegistry() and supports in-process adapters such as ArdashirUnreal.</p>
+          <div class="glossary-related"><strong>Related:</strong><ul class="related-links"><li><a href="#term-backend">Backend</a></li><li><a href="#term-provider-contract">Provider contract</a></li><li><a href="#term-rhi">RHI</a></li></ul></div>
+        </article>
         <article class="glossary-entry" id="term-hash" data-glossary-entry data-category="Computer science" data-search="Hash Computer science A fixed-size value derived from data for fast lookup or change detection. ArdaBackend uses hashes as cache keys only when all state affecting the result is represented.">
           <div class="glossary-entry__meta"><h3>Hash</h3><span class="category">Computer science</span></div>
           <p>A fixed-size value derived from data for fast lookup or change detection.</p>
@@ -489,7 +489,7 @@
           <div class="glossary-entry__meta"><h3>Link-time registration</h3><span class="category">Software architecture</span></div>
           <p>Build-generated wiring that references registration entry points from libraries selected by the link configuration.</p>
           <p><strong>In Ardashir:</strong> ArdaBackend generates calls from ARDASHIR_BACKEND_REGISTRATION_FUNCTIONS, preventing an otherwise unreferenced static backend library from being discarded.</p>
-          <div class="glossary-related"><strong>Related:</strong><ul class="related-links"><li><a href="#term-backend-module">Backend module</a></li><li><a href="#term-provider-contract">Provider contract</a></li><li><a href="#term-singleton">Singleton</a></li></ul></div>
+          <div class="glossary-related"><strong>Related:</strong><ul class="related-links"><li><a href="#term-backend-module">Graphics Runtime Extension</a></li><li><a href="#term-provider-contract">Provider contract</a></li><li><a href="#term-singleton">Singleton</a></li></ul></div>
         </article>
         <article class="glossary-entry" id="term-list-scheduling" data-glossary-entry data-category="Computer science" data-search="List scheduling Computer science A scheduling heuristic that repeatedly selects a ready operation according to a priority rule. An operation becomes ready when its required predecessors have been selected. ArdaInductor constructs deterministic starting orders using critical-path priority or estimated memory released minus memory first needed. The allocator checks each completed seed against the memory constraints; the heuristic alone does not prove feasibility or the best schedule.">
           <div class="glossary-entry__meta"><h3>List scheduling</h3><span class="category">Computer science</span></div>
@@ -547,11 +547,11 @@
           <p><strong>In Ardashir:</strong> ArdaBackend resource views select mip ranges for sampling, rendering, copies, and barriers.</p>
           <div class="glossary-related"><strong>Related:</strong><ul class="related-links"><li><a href="#term-texture-array">Texture array</a></li><li><a href="#term-resource-state">Resource state</a></li><li><a href="#term-format">Format</a></li></ul></div>
         </article>
-        <article class="glossary-entry" id="term-module-identity" data-glossary-entry data-category="Software architecture" data-search="Module identity Software architecture A stable registry name that identifies one concrete backend implementation. FArdaBackendModuleDescriptor::mName is the only backend selection and routing identity; capabilities describe optional behavior.">
+        <article class="glossary-entry" id="term-module-identity" data-glossary-entry data-category="Software architecture" data-search="Module identity Software architecture A stable registry name that identifies one concrete backend implementation. FArdaGraphicsRuntimeDesc::mRuntimeId is the only backend selection and routing identity; capabilities describe optional behavior.">
           <div class="glossary-entry__meta"><h3>Module identity</h3><span class="category">Software architecture</span></div>
           <p>A stable registry name that identifies one concrete backend implementation.</p>
-          <p><strong>In Ardashir:</strong> FArdaBackendModuleDescriptor::mName is the only backend selection and routing identity; capabilities describe optional behavior.</p>
-          <div class="glossary-related"><strong>Related:</strong><ul class="related-links"><li><a href="#term-backend-module">Backend module</a></li><li><a href="#term-backend">Backend</a></li><li><a href="#term-shader">Shader</a></li></ul></div>
+          <p><strong>In Ardashir:</strong> FArdaGraphicsRuntimeDesc::mRuntimeId is the only backend selection and routing identity; capabilities describe optional behavior.</p>
+          <div class="glossary-related"><strong>Related:</strong><ul class="related-links"><li><a href="#term-backend-module">Graphics Runtime Extension</a></li><li><a href="#term-backend">Backend</a></li><li><a href="#term-shader">Shader</a></li></ul></div>
         </article>
         <article class="glossary-entry" id="term-native-import" data-glossary-entry data-category="Project" data-search="Native import Project Wrapping an externally created native graphics object for use through an abstraction layer. ArdaBackend imports selected D3D12 or Vulkan textures and buffers from truthful descriptors, retains optional lifetime tokens, and leaves host ownership and synchronization explicit.">
           <div class="glossary-entry__meta"><h3>Native import</h3><span class="category">Project</span></div>
@@ -613,11 +613,11 @@
           <p><strong>In Ardashir:</strong> ArdaInductor may generate native entry commands to establish imported resource states. They are execution details and are not authorable graph nodes.</p>
           <div class="glossary-related"><strong>Related:</strong><ul class="related-links"><li><a href="#term-epilogue">Epilogue</a></li><li><a href="#term-producer">Producer</a></li><li><a href="#term-registration-order">Registration order</a></li></ul></div>
         </article>
-        <article class="glossary-entry" id="term-provider-contract" data-glossary-entry data-category="Software architecture" data-search="Provider contract Software architecture The versioned interface a replaceable implementation must satisfy to participate in a host system. IArdaBackendModule and IArdaBackendRuntime define the contract between backend-neutral ArdaBackend core and a linked graphics implementation.">
+        <article class="glossary-entry" id="term-provider-contract" data-glossary-entry data-category="Software architecture" data-search="Provider contract Software architecture The versioned interface a replaceable implementation must satisfy to participate in a host system. IArdaGraphicsRuntimeExtension, IArdaGraphicsRuntimeDeviceContext, IArdaGraphicsRuntimeDevice, and IArdaGraphicsRuntimeCommandList define the contract between backend-neutral ArdaBackend core and a dynamically loaded or in-process graphics runtime.">
           <div class="glossary-entry__meta"><h3>Provider contract</h3><span class="category">Software architecture</span></div>
           <p>The versioned interface a replaceable implementation must satisfy to participate in a host system.</p>
-          <p><strong>In Ardashir:</strong> IArdaBackendModule and IArdaBackendRuntime define the contract between backend-neutral ArdaBackend core and a linked graphics implementation.</p>
-          <div class="glossary-related"><strong>Related:</strong><ul class="related-links"><li><a href="#term-backend-module">Backend module</a></li><li><a href="#term-abi">ABI</a></li><li><a href="#term-rhi">RHI</a></li></ul></div>
+          <p><strong>In Ardashir:</strong> IArdaGraphicsRuntimeExtension, IArdaGraphicsRuntimeDeviceContext, IArdaGraphicsRuntimeDevice, and IArdaGraphicsRuntimeCommandList define the contract between backend-neutral ArdaBackend core and a dynamically loaded or in-process graphics runtime.</p>
+          <div class="glossary-related"><strong>Related:</strong><ul class="related-links"><li><a href="#term-backend-module">Graphics Runtime Extension</a></li><li><a href="#term-abi">ABI</a></li><li><a href="#term-rhi">RHI</a></li></ul></div>
         </article>
         <article class="glossary-entry" id="term-pso" data-glossary-entry data-category="Graphics" data-search="PSO Graphics Pipeline state object: an immutable compiled bundle of shaders and fixed-function settings. ArdaBackend caches PSOs to avoid repeated expensive pipeline creation.">
           <div class="glossary-entry__meta"><h3>PSO</h3><span class="category">Graphics</span></div>
@@ -756,7 +756,7 @@
           <div class="glossary-entry__meta"><h3>RHI</h3><span class="category">Graphics</span></div>
           <p>A rendering hardware interface: an abstraction over graphics APIs and GPU devices.</p>
           <p><strong>In Ardashir:</strong> Ardashir uses an RHI boundary so rendering code can target multiple native graphics APIs.</p>
-          <div class="glossary-related"><strong>Related:</strong><ul class="related-links"><li><a href="#term-backend">Backend</a></li><li><a href="#term-backend-module">Backend module</a></li><li><a href="#term-device">Device</a></li></ul></div>
+          <div class="glossary-related"><strong>Related:</strong><ul class="related-links"><li><a href="#term-backend">Backend</a></li><li><a href="#term-backend-module">Graphics Runtime Extension</a></li><li><a href="#term-device">Device</a></li></ul></div>
         </article>
         <article class="glossary-entry" id="term-sample-count-msaa" data-glossary-entry data-category="Graphics" data-search="Sample count / MSAA Graphics The number of coverage samples stored per pixel; multisample anti-aliasing uses more than one. ArdaBackend keeps pipeline and framebuffer sample counts compatible.">
           <div class="glossary-entry__meta"><h3>Sample count / MSAA</h3><span class="category">Graphics</span></div>

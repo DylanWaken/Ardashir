@@ -6,7 +6,7 @@
 #include "CUDA/ArdaCudaProviderCommands.h"
 #include "RHI/Interop/ArdaExternalInterop.h"
 #include "RHI/Pipelines/ArdaRHIProviderPipelineCache.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 #include "RHI/Providers/ArdaCudaContextProvider.h"
 #include "RHI/Providers/ArdaExternalDeviceProvider.h"
 
@@ -774,7 +774,10 @@ namespace arda::d3d12_detail
 
 	class FArdaD3D12ProviderDevice;
 
-	class FArdaD3D12CommandList final : public IArdaProviderCommandList, public IArdaCudaCommandListExtension
+	[[nodiscard]] eastl::shared_ptr<const IArdaComputePipelineExtensionHandler> FindD3D12ComputePipelineExtension(
+	    const char* ExtensionId);
+
+	class FArdaD3D12CommandList final : public IArdaGraphicsRuntimeCommandList, public IArdaCudaCommandListExtension
 	{
 	public:
 		bool IsOpen() const noexcept override
@@ -924,12 +927,12 @@ namespace arda::d3d12_detail
 		FArdaRHIStatus SetComputeState(const FArdaProviderComputeState&) override;
 		FArdaRHIStatus SetMeshletState(const FArdaProviderMeshletState&) override;
 		FArdaRHIStatus SetRayTracingState(const FArdaProviderRayTracingState&) override;
-		void SetPushConstants(const void*, size_t) override;
-		void Draw(const FArdaRHIDrawArguments&) override;
-		void DrawIndexed(const FArdaRHIDrawArguments&) override;
+		FArdaRHIStatus SetPushConstants(const void*, size_t) override;
+		FArdaRHIStatus Draw(const FArdaRHIDrawArguments&) override;
+		FArdaRHIStatus DrawIndexed(const FArdaRHIDrawArguments&) override;
 		FArdaRHIStatus DrawIndirect(const FArdaProviderObjectRef&, uint64_t, uint32_t, uint32_t) override;
 		FArdaRHIStatus DrawIndexedIndirect(const FArdaProviderObjectRef&, uint64_t, uint32_t, uint32_t) override;
-		void Dispatch(uint32_t, uint32_t, uint32_t) override;
+		FArdaRHIStatus Dispatch(uint32_t, uint32_t, uint32_t) override;
 		FArdaRHIStatus DispatchIndirect(const FArdaProviderObjectRef&, uint64_t) override;
 		FArdaRHIStatus DispatchMesh(uint32_t, uint32_t, uint32_t) override;
 		FArdaRHIStatus DispatchRays(uint32_t, uint32_t, uint32_t) override;
@@ -1138,7 +1141,7 @@ namespace arda::d3d12_detail
 		bool mbAutomaticBarriers = true;
 	};
 
-	class FArdaD3D12ProviderDevice final : public IArdaRHIProviderDevice, public IArdaCudaDeviceExtension
+	class FArdaD3D12ProviderDevice final : public IArdaGraphicsRuntimeDevice, public IArdaCudaDeviceExtension
 	{
 	public:
 		FArdaD3D12ProviderDevice(ComPtr<ID3D12Device> Device,
@@ -1172,7 +1175,7 @@ namespace arda::d3d12_detail
 
 		FArdaRHIStatus CheckComputePipelineExtension(const FArdaRHIComputePipelineExtension& Extension) const override
 		{
-			const auto Handler = FindArdaComputePipelineExtension("native-d3d12", Extension.mId.c_str());
+			const auto Handler = FindD3D12ComputePipelineExtension(Extension.mId.c_str());
 			if (!Handler || !Handler->IsAvailable() ||
 			    (Handler->GetRequiredVendorId() && Handler->GetRequiredVendorId() != mAdapterVendorId))
 			{
@@ -1184,7 +1187,7 @@ namespace arda::d3d12_detail
 
 		FArdaRHIStatus CheckComputePipelineExtensionAvailability(const char* Id) const override
 		{
-			const auto Handler = FindArdaComputePipelineExtension("native-d3d12", Id);
+			const auto Handler = FindD3D12ComputePipelineExtension(Id);
 			if (!Handler || !Handler->IsAvailable() ||
 			    (Handler->GetRequiredVendorId() && Handler->GetRequiredVendorId() != mAdapterVendorId))
 			{
@@ -1338,8 +1341,9 @@ namespace arda::d3d12_detail
 		TArdaRHIResult<bool> PollGpuFence(const FArdaProviderObjectRef&) override;
 		FArdaRHIStatus WaitGpuFence(const FArdaProviderObjectRef&) override;
 		FArdaRHIStatus ResetGpuFence(const FArdaProviderObjectRef&) override;
-		TArdaRHIResult<eastl::unique_ptr<IArdaProviderCommandList>> CreateCommandList(EArdaRHIQueueType, bool) override;
-		TArdaRHIResult<uint64_t> ExecuteCommandList(IArdaProviderCommandList&, EArdaRHIQueueType) override;
+		TArdaRHIResult<eastl::unique_ptr<IArdaGraphicsRuntimeCommandList>> CreateCommandList(EArdaRHIQueueType,
+		    bool) override;
+		TArdaRHIResult<uint64_t> ExecuteCommandList(IArdaGraphicsRuntimeCommandList&, EArdaRHIQueueType) override;
 		FArdaRHIStatus QueueWait(EArdaRHIQueueType, EArdaRHIQueueType, uint64_t) override;
 		FArdaRHIStatus WaitForSubmission(uint64_t) override;
 		TArdaRHIResult<bool> PollSubmission(uint64_t) override;

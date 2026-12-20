@@ -3,7 +3,7 @@
  */
 #pragma once
 
-#include "RHI/Providers/ArdaRHIProviderDevice.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeDevice.h"
 #include "RHI/Resources/ArdaRHIAccelerationStructures.h"
 #include "RHI/Resources/ArdaRHIBuffer.h"
 #include "RHI/Resources/ArdaRHITexture.h"
@@ -261,7 +261,7 @@ namespace arda
 	};
 
 	/** No-op provider command list; subclasses override OnStatusCommand or individual commands. */
-	class FArdaStubProviderCommandList : public IArdaProviderCommandList
+	class FArdaStubProviderCommandList : public IArdaGraphicsRuntimeCommandList
 	{
 	public:
 		virtual FArdaRHIStatus OnStatusCommand(const char*)
@@ -405,20 +405,24 @@ namespace arda
 		{
 		}
 
-		void SetPushConstants(const void*, size_t) override
+		FArdaRHIStatus SetPushConstants(const void*, size_t) override
 		{
+			return {};
 		}
 
-		void Draw(const FArdaRHIDrawArguments&) override
+		FArdaRHIStatus Draw(const FArdaRHIDrawArguments&) override
 		{
+			return {};
 		}
 
-		void DrawIndexed(const FArdaRHIDrawArguments&) override
+		FArdaRHIStatus DrawIndexed(const FArdaRHIDrawArguments&) override
 		{
+			return {};
 		}
 
-		void Dispatch(uint32_t, uint32_t, uint32_t) override
+		FArdaRHIStatus Dispatch(uint32_t, uint32_t, uint32_t) override
 		{
+			return {};
 		}
 
 		void BeginMarker(const char*) override
@@ -446,7 +450,7 @@ namespace arda
 	};
 
 	/** Reject-by-default provider device stub; subclasses override only the entry points they exercise. */
-	class FArdaStubProviderDevice : public IArdaRHIProviderDevice
+	class FArdaStubProviderDevice : public IArdaGraphicsRuntimeDevice
 	{
 	public:
 		FArdaRHICapabilities mCapabilities;
@@ -549,12 +553,13 @@ namespace arda
 			++mNativeAttempts;
 		}
 
-		TArdaRHIResult<eastl::unique_ptr<IArdaProviderCommandList>> CreateCommandList(EArdaRHIQueueType, bool) override
+		TArdaRHIResult<eastl::unique_ptr<IArdaGraphicsRuntimeCommandList>> CreateCommandList(EArdaRHIQueueType,
+		    bool) override
 		{
 			return {{}, OnUnhandledCall()};
 		}
 
-		TArdaRHIResult<uint64_t> ExecuteCommandList(IArdaProviderCommandList&, EArdaRHIQueueType) override
+		TArdaRHIResult<uint64_t> ExecuteCommandList(IArdaGraphicsRuntimeCommandList&, EArdaRHIQueueType) override
 		{
 			return {{}, OnUnhandledCall()};
 		}

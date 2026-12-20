@@ -5,7 +5,7 @@
 #include "ArdaMath.h"
 #include "RHI/Pipelines/ArdaPipelineStateCache.h"
 #include "RHI/Pipelines/ArdaRHIFixedFunctionStates.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 #include "RHI/Providers/ArdaProviderCommandTypes.h"
 #include "RHI/Resources/ArdaRHITensor.h"
 #include "../../ArdaBackendImpls/ArdaSparseMapping.h"

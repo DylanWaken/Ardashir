@@ -1,7 +1,7 @@
 #include "ArdaBackend.h"
 #include "ArdaTestBackend.h"
 #include "ArdaTestRhiHelpers.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 
 #include <gtest/gtest.h>
 #include <limits>

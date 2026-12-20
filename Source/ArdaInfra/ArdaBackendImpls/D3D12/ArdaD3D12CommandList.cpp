@@ -128,7 +128,7 @@ namespace arda::d3d12_detail
 			{
 				return Status;
 			}
-			SetPushConstants(Constants.data(), Constants.size());
+			(void)SetPushConstants(Constants.data(), Constants.size());
 		}
 		return {};
 	}
@@ -1570,11 +1570,11 @@ namespace arda::d3d12_detail
 		return SetGraphicsState(Graphics);
 	}
 
-	void FArdaD3D12CommandList::SetPushConstants(const void* Data, size_t Size)
+	FArdaRHIStatus FArdaD3D12CommandList::SetPushConstants(const void* Data, size_t Size)
 	{
 		if (!Data || Size == 0)
 		{
-			return;
+			return {};
 		}
 		FArdaD3D12Pipeline* Pipeline = mBoundGraphicsPipeline ? mBoundGraphicsPipeline
 		    : mBoundComputePipeline                           ? mBoundComputePipeline
@@ -1582,7 +1582,7 @@ namespace arda::d3d12_detail
 		                                                      : nullptr;
 		if (!Pipeline)
 		{
-			return;
+			return {};
 		}
 		mPushConstants.assign(static_cast<const uint8_t*>(Data), static_cast<const uint8_t*>(Data) + Size);
 		for (uint32_t Root : Pipeline->mPushConstantRoots)
@@ -1598,23 +1598,26 @@ namespace arda::d3d12_detail
 				mCommandList->SetComputeRoot32BitConstants(Root, Count, Data, 0);
 			}
 		}
+		return {};
 	}
 
-	void FArdaD3D12CommandList::Draw(const FArdaRHIDrawArguments& Arguments)
+	FArdaRHIStatus FArdaD3D12CommandList::Draw(const FArdaRHIDrawArguments& Arguments)
 	{
 		mCommandList->DrawInstanced(Arguments.mVertexCount,
 		    Arguments.mInstanceCount,
 		    Arguments.mStartVertex,
 		    Arguments.mStartInstance);
+		return {};
 	}
 
-	void FArdaD3D12CommandList::DrawIndexed(const FArdaRHIDrawArguments& Arguments)
+	FArdaRHIStatus FArdaD3D12CommandList::DrawIndexed(const FArdaRHIDrawArguments& Arguments)
 	{
 		mCommandList->DrawIndexedInstanced(Arguments.mVertexCount,
 		    Arguments.mInstanceCount,
 		    Arguments.mStartIndex,
 		    static_cast<INT>(Arguments.mStartVertex),
 		    Arguments.mStartInstance);
+		return {};
 	}
 
 	FArdaRHIStatus FArdaD3D12CommandList::ExecuteIndirect(const FArdaProviderObjectRef& Arguments,
@@ -1660,9 +1663,10 @@ namespace arda::d3d12_detail
 		return ExecuteIndirect(Arguments, Offset, DrawCount, Stride, D3D12_INDIRECT_ARGUMENT_TYPE_DRAW_INDEXED);
 	}
 
-	void FArdaD3D12CommandList::Dispatch(uint32_t X, uint32_t Y, uint32_t Z)
+	FArdaRHIStatus FArdaD3D12CommandList::Dispatch(uint32_t X, uint32_t Y, uint32_t Z)
 	{
 		mCommandList->Dispatch(X, Y, Z);
+		return {};
 	}
 
 	FArdaRHIStatus FArdaD3D12CommandList::DispatchIndirect(const FArdaProviderObjectRef& Arguments, uint64_t Offset)

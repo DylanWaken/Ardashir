@@ -1,7 +1,7 @@
 #include "ArdaTestBackend.h"
 #include "ArdaTestRhiHelpers.h"
 #include "ArdaBackend.h"
-#include "RHI/Providers/ArdaBackendProvider.h"
+#include "RHI/Extensions/ArdaGraphicsRuntimeExtension.h"
 #include "../../ArdaBackendImpls/ArdaGpuTimestamp.h"
 #include "RHI/Pipelines/ArdaPipelineStateCache.h"
 #include "RHI/Shaders/ArdaGlobalShaderMap.h"

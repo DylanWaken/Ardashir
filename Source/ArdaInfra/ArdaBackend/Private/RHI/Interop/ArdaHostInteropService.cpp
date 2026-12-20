@@ -16,8 +16,8 @@ namespace arda
 
 		FArdaHostInteropServiceRegistry& GetHostInteropServiceRegistry()
 		{
-			static FArdaHostInteropServiceRegistry Instance;
-			return Instance;
+			static auto* Instance = new FArdaHostInteropServiceRegistry();
+			return *Instance;
 		}
 	}
 
